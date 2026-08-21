@@ -1,0 +1,199 @@
+{
+ "laptop": {
+  "wifi_interfaces": "Hay 1 interfaz en el sistema: \n\n    Nombre                   : Wi-Fi\n    Descripci+¦n            : Intel(R) Wi-Fi 6 AX200 160MHz\n    GUID                   : 9f187dda-076a-4da3-8875-62b010c7b604\n    Direcci+¦n       : 9c:fc:e8:ef:eb:6f\n    Tipo de interfaz         : Principal\n    Estado                  : conectado\n    SSID                   : DIGIFIBRA-PLUS-D339\n    AP BSSID               : 7c:77:16:b7:a9:62\n    Banda                 : 5 GHz\n    Canal: 100\n    cifrado Akm conectado: [ akm = 00-0f-ac:02, cifrado = 00-0f-ac:04 ]\n    Tipo de red            : Infraestructura\n    Tipo de radio          : 802.11ax\n    Autenticaci+¦n          : WPA2-Personal\n    Cifrado                : CCMP\n    Modo de conexi+¦n       : Conexi+¦n autom+ítica\n    Velocidad de recepci+¦n (Mbps)   : 1201\n    Velocidad de transmisi+¦n (Mbps) : 1201\n    Se+¦al                           : 97% \n    Rssi           : -32\n    Perfil                 : DIGIFIBRA-PLUS-D339 \n    MSCS de QoS configurado: 0\n    Asignaci+¦n de QoS configurada: 0\n    Asignaci+¦n de QoS permitida por la directiva : 0",
+  "wifi_networks": "Nombre de interfaz : Wi-Fi \nActualmente hay 1 redes visibles. \n\nSSID 1 : DIGIFIBRA-PLUS-D339\n    Tipo de red             : Infraestructura\n    Autenticaci+¦n           : WPA2-Personal\n    Cifrado                 : CCMP \n    BSSID 1                 : 7c:77:16:b7:a9:62\n         Se+¦al             : 99%  \n         Tipo de radio         : 802.11ax\n         Banda               : 5 GHz\n         Canal            : 100 \n         Carga Bss:\n             Estaciones conectadas:          4\n             Uso del canal:          52 (20 %)\n             Capacidad disponible media: 31250 (1000000 us/s)\nmscs QoS          admitidos: 0\n         Asignaci+¦n de QoS admitida: 0\n  Velocidades b+ísicas (Mbps): 6 12 24\n    Otras velocidades (Mbps): 9 18 36 48 54",
+  "model": {
+   "Manufacturer": "Micro-Star International Co., Ltd.",
+   "Model": "Please change product name",
+   "TotalPhysicalMemory": 16533635072,
+   "NumberOfProcessors": 1
+  },
+  "cpu": {
+   "Name": "AMD Ryzen 7 4800H with Radeon Graphics         ",
+   "NumberOfCores": 8,
+   "NumberOfLogicalProcessors": 16,
+   "MaxClockSpeed": 2900,
+   "CurrentClockSpeed": 2900,
+   "LoadPercentage": 13
+  },
+  "gpu": [
+   {
+    "Name": "Radeon RX 5500M",
+    "AdapterRAM": 4278190080,
+    "DriverVersion": "27.20.11023.15001",
+    "DriverDate": "/Date(1623024000000)/",
+    "CurrentHorizontalResolution": null,
+    "CurrentVerticalResolution": null,
+    "CurrentRefreshRate": null
+   },
+   {
+    "Name": "AMD Radeon(TM) Graphics",
+    "AdapterRAM": 536870912,
+    "DriverVersion": "27.20.11023.15001",
+    "DriverDate": "/Date(1623024000000)/",
+    "CurrentHorizontalResolution": 1920,
+    "CurrentVerticalResolution": 1080,
+    "CurrentRefreshRate": 144
+   }
+  ],
+  "memory": [
+   {
+    "Manufacturer": "Samsung",
+    "Capacity": 8589934592,
+    "Speed": 3200,
+    "DeviceLocator": "DIMM 0",
+    "PartNumber": "M471A1K43DB1-CWE    "
+   },
+   {
+    "Manufacturer": "Samsung",
+    "Capacity": 8589934592,
+    "Speed": 3200,
+    "DeviceLocator": "DIMM 0",
+    "PartNumber": "M471A1K43DB1-CWE    "
+   }
+  ],
+  "disks": {
+   "FriendlyName": "WDC PC SN730 SDBPNTY-1T00-1032",
+   "MediaType": "SSD",
+   "BusType": "NVMe",
+   "Size": 1024209543168,
+   "HealthStatus": "Healthy",
+   "OperationalStatus": "OK"
+  },
+  "reliability": {
+   "DeviceId": "0",
+   "Temperature": 36,
+   "TemperatureMax": 84,
+   "Wear": 0,
+   "ReadErrorsTotal": null,
+   "WriteErrorsTotal": null,
+   "PowerOnHours": null
+  },
+  "volumes": {
+   "DriveLetter": "C",
+   "FileSystemLabel": "",
+   "FileSystem": "NTFS",
+   "HealthStatus": "Healthy",
+   "SizeRemaining": 726695608320,
+   "Size": 988053540864
+  },
+  "battery": {
+   "Name": "MS-17FK",
+   "EstimatedChargeRemaining": 92,
+   "BatteryStatus": 2,
+   "DesignVoltage": 12945,
+   "EstimatedRunTime": 71582788
+  }
+ },
+ "desktop": {
+  "wifi_interfaces": "El Servicio de configuraci+¦n autom+ítica inal+ímbrica (wlansvc) no se est+í\nejecutando.",
+  "wifi_networks": "El Servicio de configuraci+¦n autom+ítica inal+ímbrica (wlansvc) no se est+í\nejecutando.",
+  "model": {
+   "Manufacturer": "ASUS",
+   "Model": "System Product Name",
+   "TotalPhysicalMemory": 33515200512,
+   "NumberOfProcessors": 1
+  },
+  "cpu": {
+   "Name": "AMD Ryzen 5 7600X 6-Core Processor             ",
+   "NumberOfCores": 6,
+   "NumberOfLogicalProcessors": 12,
+   "MaxClockSpeed": 4701,
+   "CurrentClockSpeed": 4701,
+   "LoadPercentage": 26
+  },
+  "gpu": [
+   {
+    "Name": "NVIDIA GeForce RTX 4080 SUPER",
+    "AdapterRAM": 4293918720,
+    "DriverVersion": "32.0.15.9186",
+    "DriverDate": "/Date(1768867200000)/",
+    "CurrentHorizontalResolution": 1920,
+    "CurrentVerticalResolution": 1080,
+    "CurrentRefreshRate": 239
+   },
+   {
+    "Name": "AMD Radeon(TM) Graphics",
+    "AdapterRAM": 536870912,
+    "DriverVersion": "32.0.21043.5001",
+    "DriverDate": "/Date(1772496000000)/",
+    "CurrentHorizontalResolution": null,
+    "CurrentVerticalResolution": null,
+    "CurrentRefreshRate": null
+   }
+  ],
+  "memory": [
+   {
+    "Manufacturer": "Acer",
+    "Capacity": 17179869184,
+    "Speed": 4800,
+    "DeviceLocator": "DIMM 1",
+    "PartNumber": "BL.9BWWR.378                  "
+   },
+   {
+    "Manufacturer": "Acer",
+    "Capacity": 17179869184,
+    "Speed": 4800,
+    "DeviceLocator": "DIMM 1",
+    "PartNumber": "BL.9BWWR.378                  "
+   }
+  ],
+  "disks": [
+   {
+    "FriendlyName": "Samsung SSD 990 PRO 2TB",
+    "MediaType": "SSD",
+    "BusType": "NVMe",
+    "Size": 2000398934016,
+    "HealthStatus": "Healthy",
+    "OperationalStatus": "OK"
+   },
+   {
+    "FriendlyName": "Kingston DataTraveler 3.0",
+    "MediaType": "Unspecified",
+    "BusType": "USB",
+    "Size": 123983626752,
+    "HealthStatus": "Healthy",
+    "OperationalStatus": "OK"
+   }
+  ],
+  "reliability": [
+   {
+    "DeviceId": "0",
+    "Temperature": 44,
+    "TemperatureMax": 82,
+    "Wear": 0,
+    "ReadErrorsTotal": null,
+    "WriteErrorsTotal": null,
+    "PowerOnHours": null
+   },
+   {
+    "DeviceId": "1",
+    "Temperature": 0,
+    "TemperatureMax": 0,
+    "Wear": 0,
+    "ReadErrorsTotal": null,
+    "WriteErrorsTotal": null,
+    "PowerOnHours": null
+   }
+  ],
+  "volumes": [
+   {
+    "DriveLetter": "C",
+    "FileSystemLabel": "",
+    "FileSystem": "NTFS",
+    "HealthStatus": "Healthy",
+    "SizeRemaining": 808242294784,
+    "Size": 1999411081216
+   },
+   {
+    "DriveLetter": "D",
+    "FileSystemLabel": "ANGEL MUÐOZ",
+    "FileSystem": "FAT32",
+    "HealthStatus": "Healthy",
+    "SizeRemaining": 30957928448,
+    "Size": 34347155456
+   }
+  ],
+  "battery": null
+ }
+}

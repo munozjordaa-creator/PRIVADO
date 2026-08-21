@@ -1,0 +1,150 @@
+{
+ "laptop_security": [
+  {
+   "TimeCreated": "/Date(1787258358375)/",
+   "Id": 4672,
+   "LevelDisplayName": "Información",
+   "ProviderName": "Microsoft-Windows-Security-Auditing",
+   "Message": "Se asignaron privilegios especiales a un nuevo inicio de sesión.  Sujeto: \tId. de seguridad:\t\tS-1-5-18 \tNombre de cuenta:\t\tSYSTEM \tDominio de cuenta:\t\tNT AUTHORITY \tId. de inicio de sesión:\t\t0x3E7  Privilegios:\t\tSeAssignPrimaryTokenPrivilege \t\t\tSeTcbPrivilege \t\t\tSeSecurityPrivilege \t\t\tSeTakeOwnershipPrivilege \t\t\tSeLoadDriverPrivilege \t\t\tSeBackupPrivilege \t\t\tSeRestorePrivilege \t\t\tSeDebugPrivilege \t\t\tSeAuditPrivilege \t\t\tSeSystemEnvironmentPrivilege \t\t\tSeImpersonatePrivilege \t\t\tSeDelegateSessionUserImpersonatePrivilege"
+  },
+  {
+   "TimeCreated": "/Date(1787258358375)/",
+   "Id": 4624,
+   "LevelDisplayName": "Información",
+   "ProviderName": "Microsoft-Windows-Security-Auditing",
+   "Message": "Se inició sesión correctamente en una cuenta.  Firmante: \tId. de seguridad:\t\tS-1-5-18 \tNombre de cuenta:\t\tMSI-ANGEL$ \tDominio de cuenta:\t\tWORKGROUP \tId. de inicio de sesión:\t\t0x3E7  Información de inicio de sesión: \tTipo de inicio de sesión:\t\t5 \tModo de administrador restringido:\t- \tCredential Guard remota:\t- \tCuenta virtual:\t\tNo \tToken elevado:\t\tSí  Nivel de suplantación:\t\tSuplantación  Nuevo inicio de sesión: \tId. de seguridad:\t\tS-1-5-18 \tNombre de cuenta:\t\tSYSTEM \tDominio de cuenta:\t\tNT AUTHORITY \tId. de inicio de sesión:\t\t0x3E7 \tInicio de sesión vinculado:\t\t0x0 \tNombre de cuenta de red:\t- \tDominio de cuenta de red:\t- \tGUID de inicio de sesión:\t\t{00000000-0000-0000-0000-000000000000}  Información de proceso: \tId. de proceso:\t\t0x588 \tNombre de proceso:\t\tC:\\Windows\\System32\\services.exe  Información de red: \tNombre de estación de trabajo:\t- \tDirección de red de origen:\t- \tPuerto de origen:\t\t-  Información de autenticación detallada: \tProceso de inicio de sesión:\t\tAdvapi   \tPaquete de autenticación:\tNegotiate \tServicios transitados:\t- \tNombre de paquete (solo NTLM):\t- \tLongitud de clave:\t\t0  Este evento se genera cuando se crea una sesión de inicio. Lo genera el equipo al que se tuvo acceso.  Los campos de firmante indican la cuenta del sistema local que solicitó el inicio de sesión. Suele ser un servicio como el servicio de servidor o un proceso local como Winlogon.exe o Services.exe.  El campo Tipo de inicio de sesión indica la clase de inicio de sesión que se realizó. Los tipos más comunes son 2 (interactivo) y 3 (red).  Los campos Nuevo inicio de sesión indican la cuenta para la que se creó el nuevo inicio de sesión, es decir, aquella en la que se inició la sesión.  Los campos de red indican dónde se originó una solicitud de inicio de sesión remota. Nombre de estación de trabajo no está siempre disponible y se puede dejar en blanco en algunos casos.  El campo de nivel de suplantación indica en qué medida un proceso en la sesión de inicio de sesión puede suplantar.  Los campos de información de autenticación proporcionan información detallada sobre esta solicitud de inicio de sesión específica. \t- GUID de inicio de sesión es un identificador único que se puede usar para correlacionar este evento con un evento KDC. \t- Servicios transitados indica los servicios intermedios que participaron en esta solicitud de inicio de sesión. \t- Nombre de paquete indica el subprotocolo que se usó entre los protocolos NTLM. \t- Longitud de clave indica la longitud de la clave de sesión generada. Será 0 si no se solicitó una clave de sesión."
+  },
+  {
+   "TimeCreated": "/Date(1787258279147)/",
+   "Id": 5379,
+   "LevelDisplayName": "Información",
+   "ProviderName": "Microsoft-Windows-Security-Auditing",
+   "Message": "Las credenciales del Administrador de credenciales se leyeron.  Asunto: \tId. de seguridad:\t\tS-1-5-21-1639245011-144077533-610356289-1001 \tNombre de la cuenta:\t\tmunoz \tDominio de la cuenta:\t\tMSI-ANGEL \tId. de inicio de sesión:\t\t0x9507B7B \tOperación de lectura:\t\tLeer la credencial  Este evento se produce cuando un usuario realiza una operación de lectura en las credenciales almacenadas en el Administrador de credenciales."
+  },
+  {
+   "TimeCreated": "/Date(1787258279145)/",
+   "Id": 5379,
+   "LevelDisplayName": "Información",
+   "ProviderName": "Microsoft-Windows-Security-Auditing",
+   "Message": "Las credenciales del Administrador de credenciales se leyeron.  Asunto: \tId. de seguridad:\t\tS-1-5-21-1639245011-144077533-610356289-1001 \tNombre de la cuenta:\t\tmunoz \tDominio de la cuenta:\t\tMSI-ANGEL \tId. de inicio de sesión:\t\t0x9507B7B \tOperación de lectura:\t\tLeer la credencial  Este evento se produce cuando un usuario realiza una operación de lectura en las credenciales almacenadas en el Administrador de credenciales."
+  },
+  {
+   "TimeCreated": "/Date(1787258275095)/",
+   "Id": 5379,
+   "LevelDisplayName": "Información",
+   "ProviderName": "Microsoft-Windows-Security-Auditing",
+   "Message": "Las credenciales del Administrador de credenciales se leyeron.  Asunto: \tId. de seguridad:\t\tS-1-5-21-1639245011-144077533-610356289-1001 \tNombre de la cuenta:\t\tmunoz \tDominio de la cuenta:\t\tMSI-ANGEL \tId. de inicio de sesión:\t\t0x9507B7B \tOperación de lectura:\t\tEnumerar las credenciales  Este evento se produce cuando un usuario realiza una operación de lectura en las credenciales almacenadas en el Administrador de credenciales."
+  }
+ ],
+ "laptop_system": [
+  {
+   "TimeCreated": "/Date(1787258325284)/",
+   "Id": 7040,
+   "LevelDisplayName": "Información",
+   "ProviderName": "Service Control Manager",
+   "Message": "El tipo de inicio del servicio Servicio de transferencia inteligente en segundo plano (BITS) se cambió de inicio automático a inicio por solicitud."
+  },
+  {
+   "TimeCreated": "/Date(1787258200692)/",
+   "Id": 7040,
+   "LevelDisplayName": "Información",
+   "ProviderName": "Service Control Manager",
+   "Message": "El tipo de inicio del servicio Servicio de transferencia inteligente en segundo plano (BITS) se cambió de inicio por solicitud a inicio automático."
+  },
+  {
+   "TimeCreated": "/Date(1787258178393)/",
+   "Id": 566,
+   "LevelDisplayName": "Información",
+   "ProviderName": "Microsoft-Windows-Kernel-Power",
+   "Message": "La sesión del sistema ha cambiado de 17 a 19.  Motivo InputAccelerometer   BootId: 26"
+  },
+  {
+   "TimeCreated": "/Date(1787258141450)/",
+   "Id": 7040,
+   "LevelDisplayName": "Información",
+   "ProviderName": "Service Control Manager",
+   "Message": "El tipo de inicio del servicio Servicio de transferencia inteligente en segundo plano (BITS) se cambió de inicio automático a inicio por solicitud."
+  },
+  {
+   "TimeCreated": "/Date(1787258043769)/",
+   "Id": 566,
+   "LevelDisplayName": "Información",
+   "ProviderName": "Microsoft-Windows-Kernel-Power",
+   "Message": "La sesión del sistema ha cambiado de 16 a 17.  Motivo SessionUnlock   BootId: 26"
+  }
+ ],
+ "desktop_security": [
+  {
+   "TimeCreated": "/Date(1787257646697)/",
+   "Id": 5379,
+   "LevelDisplayName": "Información",
+   "ProviderName": "Microsoft-Windows-Security-Auditing",
+   "Message": "Las credenciales del Administrador de credenciales se leyeron.  Asunto: \tId. de seguridad:\t\tS-1-5-21-3607096581-2574394297-3348704172-1001 \tNombre de la cuenta:\t\tmunoz \tDominio de la cuenta:\t\tDESKTOP-I54S8LF \tId. de inicio de sesión:\t\t0x3F1BD \tOperación de lectura:\t\tEnumerar las credenciales  Este evento se produce cuando un usuario realiza una operación de lectura en las credenciales almacenadas en el Administrador de credenciales."
+  },
+  {
+   "TimeCreated": "/Date(1787257646697)/",
+   "Id": 5379,
+   "LevelDisplayName": "Información",
+   "ProviderName": "Microsoft-Windows-Security-Auditing",
+   "Message": "Las credenciales del Administrador de credenciales se leyeron.  Asunto: \tId. de seguridad:\t\tS-1-5-21-3607096581-2574394297-3348704172-1001 \tNombre de la cuenta:\t\tmunoz \tDominio de la cuenta:\t\tDESKTOP-I54S8LF \tId. de inicio de sesión:\t\t0x3F1BD \tOperación de lectura:\t\tEnumerar las credenciales  Este evento se produce cuando un usuario realiza una operación de lectura en las credenciales almacenadas en el Administrador de credenciales."
+  },
+  {
+   "TimeCreated": "/Date(1787257646697)/",
+   "Id": 5379,
+   "LevelDisplayName": "Información",
+   "ProviderName": "Microsoft-Windows-Security-Auditing",
+   "Message": "Las credenciales del Administrador de credenciales se leyeron.  Asunto: \tId. de seguridad:\t\tS-1-5-21-3607096581-2574394297-3348704172-1001 \tNombre de la cuenta:\t\tmunoz \tDominio de la cuenta:\t\tDESKTOP-I54S8LF \tId. de inicio de sesión:\t\t0x3F1BD \tOperación de lectura:\t\tEnumerar las credenciales  Este evento se produce cuando un usuario realiza una operación de lectura en las credenciales almacenadas en el Administrador de credenciales."
+  },
+  {
+   "TimeCreated": "/Date(1787257646696)/",
+   "Id": 5379,
+   "LevelDisplayName": "Información",
+   "ProviderName": "Microsoft-Windows-Security-Auditing",
+   "Message": "Las credenciales del Administrador de credenciales se leyeron.  Asunto: \tId. de seguridad:\t\tS-1-5-21-3607096581-2574394297-3348704172-1001 \tNombre de la cuenta:\t\tmunoz \tDominio de la cuenta:\t\tDESKTOP-I54S8LF \tId. de inicio de sesión:\t\t0x3F1BD \tOperación de lectura:\t\tEnumerar las credenciales  Este evento se produce cuando un usuario realiza una operación de lectura en las credenciales almacenadas en el Administrador de credenciales."
+  },
+  {
+   "TimeCreated": "/Date(1787257646696)/",
+   "Id": 5379,
+   "LevelDisplayName": "Información",
+   "ProviderName": "Microsoft-Windows-Security-Auditing",
+   "Message": "Las credenciales del Administrador de credenciales se leyeron.  Asunto: \tId. de seguridad:\t\tS-1-5-21-3607096581-2574394297-3348704172-1001 \tNombre de la cuenta:\t\tmunoz \tDominio de la cuenta:\t\tDESKTOP-I54S8LF \tId. de inicio de sesión:\t\t0x3F1BD \tOperación de lectura:\t\tEnumerar las credenciales  Este evento se produce cuando un usuario realiza una operación de lectura en las credenciales almacenadas en el Administrador de credenciales."
+  }
+ ],
+ "desktop_system": [
+  {
+   "TimeCreated": "/Date(1787257645058)/",
+   "Id": 16,
+   "LevelDisplayName": "Información",
+   "ProviderName": "Microsoft-Windows-Kernel-General",
+   "Message": "El historial de accesos en el subárbol \\??\\C:\\Users\\munoz\\AppData\\Local\\Packages\\Microsoft.WindowsNotepad_8wekyb3d8bbwe\\Settings\\settings.dat se borró mediante la actualización de 2 claves y la creación de 1 páginas modificadas."
+  },
+  {
+   "TimeCreated": "/Date(1787257558519)/",
+   "Id": 10016,
+   "LevelDisplayName": "Advertencia",
+   "ProviderName": "Microsoft-Windows-DistributedCOM",
+   "Message": "La configuración de permisos específico de la aplicación no concede el permiso Activación Local para la aplicación de servidor COM con CLSID  {00000000-0000-0000-0000-000000000000}  y APPID  {15C20B67-12E7-4BB6-92BB-7AFF07997402}  al usuario DESKTOP-I54S8LF\\munoz con SID (S-1-5-21-3607096581-2574394297-3348704172-1001) en la dirección LocalHost (con LRPC) que se ejecuta en el contenedor de aplicaciones con SID 5319275A.WhatsAppDesktop_2.2630.102.0_x64__cv1g1gvanyjgm (No disponible). Este permiso de seguridad se puede modificar mediante la herramienta administrativa Servicios de componentes."
+  },
+  {
+   "TimeCreated": "/Date(1787257545607)/",
+   "Id": 16,
+   "LevelDisplayName": "Información",
+   "ProviderName": "Microsoft-Windows-Kernel-General",
+   "Message": "El historial de accesos en el subárbol \\??\\C:\\Users\\munoz\\AppData\\Local\\Packages\\Microsoft.Paint_8wekyb3d8bbwe\\SystemAppData\\Helium\\UserClasses.dat se borró mediante la actualización de 1 claves y la creación de 1 páginas modificadas."
+  },
+  {
+   "TimeCreated": "/Date(1787257545604)/",
+   "Id": 16,
+   "LevelDisplayName": "Información",
+   "ProviderName": "Microsoft-Windows-Kernel-General",
+   "Message": "El historial de accesos en el subárbol \\??\\C:\\Users\\munoz\\AppData\\Local\\Packages\\Microsoft.Paint_8wekyb3d8bbwe\\SystemAppData\\Helium\\User.dat se borró mediante la actualización de 7 claves y la creación de 1 páginas modificadas."
+  },
+  {
+   "TimeCreated": "/Date(1787257545524)/",
+   "Id": 16,
+   "LevelDisplayName": "Información",
+   "ProviderName": "Microsoft-Windows-Kernel-General",
+   "Message": "El historial de accesos en el subárbol \\??\\C:\\Users\\munoz\\AppData\\Local\\Packages\\Clipchamp.Clipchamp_yxz26nhyzhsrt\\SystemAppData\\Helium\\UserClasses.dat se borró mediante la actualización de 6 claves y la creación de 1 páginas modificadas."
+  }
+ ]
+}

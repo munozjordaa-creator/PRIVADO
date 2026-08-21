@@ -1,0 +1,25 @@
+# ============================================================
+#  JARVIS — dependencias
+#  Instalación:  pip install -r requirements.txt
+# ============================================================
+
+# --- Obligatorias -------------------------------------------
+# Sin estas, JARVIS no arranca.
+psutil>=5.9            # monitorización de CPU, RAM, discos y procesos
+cryptography>=42.0     # cifrado de las copias de seguridad
+
+# --- Recomendadas -------------------------------------------
+# Instalar por defecto; JARVIS funciona sin ellas pero pierde módulos.
+requests>=2.31         # llamadas a la IA en la nube (módulo ai_brain)
+scapy>=2.5            # descubrimiento ARP del módulo de red (en Windows conviene Npcap)
+
+# --- Opcionales: voz ----------------------------------------
+# Descoméntalas y pon "voice": true en config.json.
+# En Windows, PyAudio puede requerir Microsoft C++ Build Tools.
+# SpeechRecognition>=3.10
+# pyttsx3>=2.90
+# PyAudio>=0.2.14
+
+# --- Red en Windows ------------------------------------------
+# Scapy se instala arriba. Para tramas ARP en Windows puede hacer falta Npcap
+# y, según la configuración, ejecutar JARVIS con permisos de administrador.

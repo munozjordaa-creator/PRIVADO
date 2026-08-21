@@ -1,0 +1,1514 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JARVIS — Personal Intelligence</title>
+<style>
+  :root {
+    --bg: #070b12;
+    --bg-2: #0a1018;
+    --card: linear-gradient(160deg, rgba(24,42,70,0.55), rgba(13,22,36,0.35));
+    --card-solid: #0e1622;
+    --border: #1b2a3d;
+    --border-soft: #152131;
+    --cyan: #4fd8e4;
+    --blue: #58a6ff;
+    --amber: #e0a63c;
+    --red: #ff5d5d;
+    --green: #4ade80;
+    --violet: #7b8fe0;
+    --text: #dce7f2;
+    --text-muted: #7c8ea3;
+    --text-dim: #46586c;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    background-image:
+      radial-gradient(ellipse at 20% 0%, rgba(40,90,150,0.18), transparent 55%),
+      radial-gradient(ellipse at 90% 100%, rgba(79,216,228,0.07), transparent 50%);
+    color: var(--text);
+    font-family: 'Cascadia Mono', 'Segoe UI Mono', Consolas, ui-monospace, monospace;
+    font-size: 13px;
+    overflow: hidden;
+  }
+  ::selection { background: #2a6b70; color: #fff; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-thumb { background: #1e2f45; border-radius: 4px; }
+
+  .app { display: flex; height: 100vh; }
+
+  /* ---------------- sidebar ---------------- */
+  .sidebar {
+    width: 92px; flex-shrink: 0;
+    border-right: 1px solid var(--border-soft);
+    display: flex; flex-direction: column; align-items: center;
+    padding: 18px 0 14px 0; gap: 4px;
+    background: rgba(8,13,21,0.6);
+  }
+  .nav-item {
+    width: 68px; padding: 11px 0 9px 0; border-radius: 9px;
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    cursor: pointer; color: var(--text-dim); user-select: none;
+    border: 1px solid transparent; transition: color .15s, background .15s;
+    position: relative;
+  }
+  .nav-item:hover { color: var(--text-muted); }
+  .nav-item.active {
+    color: var(--cyan);
+    background: linear-gradient(160deg, rgba(79,216,228,0.14), rgba(79,216,228,0.04));
+    border-color: rgba(79,216,228,0.35);
+  }
+  .nav-item.active::before {
+    content: ''; position: absolute; left: -13px; top: 50%; transform: translateY(-50%);
+    width: 3px; height: 22px; border-radius: 2px; background: var(--cyan);
+  }
+  .nav-icon { width: 18px; height: 18px; }
+  .nav-label { font-size: 9.5px; letter-spacing: 0.6px; }
+  .sidebar-spacer { flex: 1; }
+  .version { color: var(--text-dim); font-size: 9px; letter-spacing: 1px; }
+  .version .dot { display:inline-block; width:5px; height:5px; border-radius:50%; background: var(--green); margin-right:5px; }
+
+  /* ---------------- main + topbar ---------------- */
+  .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 26px; border-bottom: 1px solid var(--border-soft);
+    flex-shrink: 0;
+  }
+  .brand { display: flex; align-items: center; gap: 11px; }
+  .brand-mark {
+    width: 30px; height: 30px; border-radius: 50%;
+    border: 1px solid rgba(79,216,228,0.5);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 0 14px rgba(79,216,228,0.25) inset;
+  }
+  .brand-mark i { width: 9px; height: 9px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 8px var(--cyan); display:block; }
+  .brand-text .n { font-family:'Orbitron',sans-serif; font-weight:700; font-size:13px; letter-spacing:4px; color: var(--text); }
+  .brand-text .s { font-size:8.5px; letter-spacing:2.2px; color: var(--text-dim); margin-top:2px; }
+
+  .equipo { display: flex; align-items: center; gap: 10px; }
+  .equipo-label { font-size: 9px; letter-spacing: 2px; color: var(--text-dim); }
+  .equipo select {
+    background: rgba(20,34,54,0.8); border: 1px solid var(--border);
+    color: var(--cyan); border-radius: 20px; padding: 6px 14px;
+    font-family: inherit; font-size: 11px; letter-spacing: 1px; outline: none; cursor: pointer;
+  }
+  .pill {
+    border: 1px solid var(--border); border-radius: 20px; padding: 5px 12px;
+    font-size: 9px; letter-spacing: 1.4px; color: var(--text-muted);
+    display: flex; align-items: center; gap: 7px;
+  }
+  .pill .d { width: 6px; height: 6px; border-radius: 50%; background: var(--text-dim); }
+  .pill.on { color: var(--cyan); border-color: rgba(79,216,228,0.35); }
+  .pill.on .d { background: var(--cyan); box-shadow: 0 0 6px var(--cyan); }
+  .pill.warn { color: var(--amber); border-color: rgba(224,166,60,0.35); }
+  .pill.warn .d { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
+  .topbar-right { display: flex; align-items: center; gap: 16px; color: var(--text-muted); font-size: 11.5px; }
+
+  /* ---------------- pages ---------------- */
+  .pages { flex: 1; overflow-y: auto; padding: 26px 34px 40px 34px; }
+  .page { display: none; max-width: 1320px; }
+  .page.active { display: block; animation: fade .25s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .eyebrow { font-size: 9.5px; letter-spacing: 3px; text-transform: uppercase; color: var(--cyan); opacity: .8; }
+  .page h1 {
+    font-family: 'Orbitron', sans-serif; font-weight: 500;
+    font-size: 30px; letter-spacing: 0.5px; margin: 8px 0 24px 0; color: var(--text);
+  }
+  .page h1 em { font-style: normal; color: var(--cyan); }
+  .page-head { display: flex; align-items: flex-start; justify-content: space-between; }
+
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 11px; padding: 20px 22px;
+  }
+  .card-label { font-size: 9px; letter-spacing: 2.4px; text-transform: uppercase; color: var(--cyan); opacity:.75; }
+  .card-title { font-size: 15px; font-weight: 500; margin-top: 5px; }
+  .muted { color: var(--text-muted); }
+  .dim { color: var(--text-dim); }
+
+  .btn {
+    background: rgba(79,216,228,0.14); border: 1px solid rgba(79,216,228,0.4);
+    color: var(--cyan); border-radius: 7px; padding: 9px 18px;
+    font-family: inherit; font-size: 11.5px; cursor: pointer; letter-spacing: .5px;
+  }
+  .btn:hover { background: rgba(79,216,228,0.22); }
+  .btn.ghost { background: transparent; border-color: var(--border); color: var(--text-muted); }
+  .btn.ghost:hover { border-color: var(--cyan); color: var(--cyan); }
+  .btn.sm { padding: 5px 11px; font-size: 10.5px; border-radius: 5px; }
+
+  /* --- núcleo --- */
+  .nucleo-grid { display: grid; grid-template-columns: 1.55fr 1fr; gap: 18px; }
+  .hero { display: flex; align-items: center; gap: 26px; position: relative; overflow: hidden; min-height: 300px; }
+  .hero-corner { position:absolute; width:22px; height:22px; border-color: rgba(79,216,228,0.45); border-style: solid; }
+  .hc-tl { top:12px; left:12px; border-width: 1px 0 0 1px; }
+  .hc-tr { top:12px; right:12px; border-width: 1px 1px 0 0; }
+  .hc-bl { bottom:12px; left:12px; border-width: 0 0 1px 1px; }
+  .hc-br { bottom:12px; right:12px; border-width: 0 1px 1px 0; }
+  .hero-copy h2 { font-family:'Orbitron',sans-serif; font-weight:500; font-size:24px; margin:10px 0 8px 0; }
+  .hero-copy p { color: var(--text-muted); line-height:1.65; margin:0 0 20px 0; max-width: 42ch; }
+  .hero-actions { display:flex; gap:10px; }
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .stat { padding: 16px 18px; }
+  .stat-top { display:flex; justify-content:space-between; align-items:baseline; }
+  .stat-name { font-size:9px; letter-spacing:2px; color: var(--text-dim); text-transform:uppercase; }
+  .stat-val { font-size:19px; font-weight:600; color: var(--cyan); }
+  .bar { height:4px; border-radius:2px; background: rgba(255,255,255,0.06); margin:12px 0 10px 0; overflow:hidden; }
+  .bar > i { display:block; height:100%; background: linear-gradient(90deg,#3aa8d8,#4fd8e4); border-radius:2px; transition: width .6s ease; }
+  .stat-sub { font-size:10.5px; color: var(--text-dim); }
+
+  .quick-grid { display:grid; grid-template-columns: repeat(3,1fr); gap:12px; margin-top:14px; }
+  .quick {
+    background: rgba(20,34,54,0.35); border:1px solid var(--border-soft); border-radius:9px;
+    padding:16px 10px; text-align:center; cursor:pointer; transition: border-color .15s, background .15s;
+  }
+  .quick:hover { border-color: rgba(79,216,228,0.45); background: rgba(79,216,228,0.07); }
+  .quick .qi { color: var(--cyan); font-size:15px; }
+  .quick .qn { font-size:11px; margin-top:8px; color: var(--text-muted); }
+  .quick .qp { font-size:8.5px; margin-top:5px; letter-spacing:1px; }
+
+  .empty { color: var(--text-dim); text-align:center; padding: 34px 0; font-size:11.5px; }
+
+  /* --- hablar --- */
+  .chat-wrap { display:flex; flex-direction:column; height: calc(100vh - 220px); }
+  .chat-log { flex:1; overflow-y:auto; padding: 20px 22px; display:flex; flex-direction:column; gap:16px; }
+  .msg { display:flex; gap:11px; max-width: 76%; }
+  .msg.me { align-self:flex-end; flex-direction: row-reverse; }
+  .avatar {
+    width:26px; height:26px; border-radius:50%; flex-shrink:0;
+    border:1px solid var(--border); display:flex; align-items:center; justify-content:center;
+    font-size:10px; color: var(--cyan);
+  }
+  .msg-body .who { font-size:8.5px; letter-spacing:2px; color: var(--text-dim); margin-bottom:5px; }
+  .msg.me .msg-body .who { text-align:right; }
+  .bubble {
+    background: rgba(24,42,70,0.5); border:1px solid var(--border);
+    border-radius:9px; padding:11px 14px; line-height:1.6; font-size:12.5px;
+    white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .msg.me .bubble { background: rgba(79,216,228,0.10); border-color: rgba(79,216,228,0.3); }
+  .bubble pre { margin:8px 0 0 0; white-space:pre-wrap; word-break:break-word; color: var(--text-muted); font-size:11px; }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; padding: 12px 22px 0 22px; }
+  .chip {
+    background: transparent; border:1px solid var(--border); color: var(--text-muted);
+    border-radius:16px; padding:6px 13px; font-family:inherit; font-size:10.5px; cursor:pointer;
+  }
+  .chip:hover { border-color: var(--cyan); color: var(--cyan); }
+  .composer { display:flex; align-items:center; gap:12px; padding: 14px 22px 4px 22px; }
+  .composer input {
+    flex:1; background: rgba(12,20,32,0.8); border:1px solid var(--border); border-radius:22px;
+    padding:13px 20px; color: var(--text); font-family:inherit; font-size:12.5px; outline:none;
+  }
+  .composer input:focus { border-color: rgba(79,216,228,0.5); }
+  .send { width:38px; height:38px; border-radius:50%; flex-shrink:0; }
+  .composer-note { padding: 8px 24px 0 24px; font-size:9.5px; color: var(--text-dim); }
+
+  /* --- módulos --- */
+  .mod-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(232px,1fr)); gap:14px; }
+  .mod-card { display:flex; flex-direction:column; gap:9px; }
+  .badge {
+    align-self:flex-start; font-size:8.5px; letter-spacing:1.6px; text-transform:uppercase;
+    border-radius:12px; padding:3px 10px; border:1px solid;
+  }
+  .badge.activo { color: var(--green); border-color: rgba(74,222,128,0.4); }
+  .badge.critico { color: var(--red); border-color: rgba(255,93,93,0.4); }
+  .badge.cuidado { color: var(--amber); border-color: rgba(224,166,60,0.4); }
+  .mod-card h3 { margin:2px 0 0 0; font-size:14px; font-weight:500; }
+  .mod-card .desc { color: var(--text-muted); font-size:11px; line-height:1.6; }
+  .mod-actions { border-top:1px solid var(--border-soft); margin-top:6px; padding-top:9px; display:none; }
+  .mod-actions.open { display:block; }
+  .act-row {
+    display:flex; justify-content:space-between; align-items:center; padding:6px 0;
+    font-size:11px; color: var(--text-dim); cursor:pointer;
+  }
+  .act-row:hover { color: var(--text); }
+  .pdot { width:5px; height:5px; border-radius:50%; }
+  .p-read_only { background: var(--text-dim); }
+  .p-low_risk { background: var(--cyan); }
+  .p-high_risk { background: var(--amber); }
+  .p-critical { background: var(--red); }
+  .mod-toggle { font-size:10px; color: var(--cyan); cursor:pointer; }
+
+  /* --- sistemas --- */
+  .two-col { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+  .kv { display:flex; justify-content:space-between; padding:10px 0; border-bottom:1px solid var(--border-soft); font-size:12px; }
+  .kv:last-child { border-bottom:none; }
+  .kv .k { color: var(--text-muted); }
+  .kv .v { color: var(--text); }
+  .kv .v.accent { color: var(--cyan); }
+
+  /* --- holograma page --- */
+  .holo-stage { position:relative; height: calc(100vh - 250px); min-height:420px; border:1px solid var(--border); border-radius:11px; overflow:hidden; background: rgba(8,13,21,0.5); }
+  #hologram-canvas { display:block; width:100%; height:100%; cursor:grab; }
+  #hologram-canvas:active { cursor:grabbing; }
+  .holo-toolbar { position:absolute; top:14px; left:14px; display:flex; gap:8px; flex-wrap:wrap; }
+  .holo-chip { border:1px solid var(--border); background: rgba(10,16,24,0.85); color: var(--text-muted); border-radius:6px; padding:6px 13px; font-size:10.5px; cursor:pointer; font-family:inherit; }
+  .holo-chip.active { color: var(--cyan); border-color: var(--cyan); }
+  .holo-explode { position:absolute; bottom:14px; left:14px; border:1px solid var(--amber); background: rgba(10,16,24,0.9); color: var(--amber); border-radius:6px; padding:9px 17px; font-size:10.5px; letter-spacing:1px; cursor:pointer; font-family:inherit; text-transform:uppercase; }
+  .holo-hint { position:absolute; bottom:16px; right:16px; color: var(--text-dim); font-size:9.5px; letter-spacing:1px; }
+  .holo-detail-card { margin-top:16px; }
+  .holo-component-name { color: var(--cyan); font-size:15px; font-family:'Orbitron',sans-serif; letter-spacing:1px; margin-bottom:8px; }
+
+  /* --- ajustes --- */
+  .switch { width:40px; height:21px; border-radius:11px; background:#1e2f45; position:relative; cursor:pointer; flex-shrink:0; }
+  .switch i { position:absolute; top:3px; left:3px; width:15px; height:15px; border-radius:50%; background:#4a5f78; transition:all .18s; }
+  .switch.on { background: rgba(79,216,228,0.3); }
+  .switch.on i { left:22px; background: var(--cyan); box-shadow:0 0 8px var(--cyan); }
+  .audit-line { font-size:10.5px; padding:7px 0; border-bottom:1px solid var(--border-soft); display:flex; justify-content:space-between; gap:12px; color: var(--text-muted); }
+  .audit-line .st { font-size:9px; letter-spacing:1px; }
+  .st.OK { color: var(--green); } .st.DENIED { color: var(--red); } .st.FAILED { color: var(--amber); }
+
+  /* --- modal --- */
+  .modal-backdrop { position:fixed; inset:0; background:rgba(4,7,12,0.85); display:none; align-items:center; justify-content:center; z-index:80; }
+  .modal-backdrop.open { display:flex; }
+  .modal { background: var(--card-solid); border:1px solid var(--amber); border-radius:11px; padding:26px 28px; width:400px; }
+  .modal h3 { margin:0 0 10px 0; color: var(--amber); font-family:'Orbitron',sans-serif; font-size:12px; letter-spacing:2px; font-weight:500; }
+  .modal p { color: var(--text-muted); font-size:12px; line-height:1.65; margin:0; }
+  .modal .row { display:flex; gap:10px; margin-top:22px; justify-content:flex-end; }
+  .btn-approve { background: var(--amber); border:1px solid var(--amber); color:#1a1204; font-weight:600; }
+
+  @media (max-width: 1150px) {
+    .nucleo-grid, .two-col { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <aside class="sidebar">
+    <div class="nav-item active" data-page="nucleo">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3l9 9-9 9-9-9 9-9z"/></svg>
+      <span class="nav-label">Núcleo</span>
+    </div>
+    <div class="nav-item" data-page="hablar">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/></svg>
+      <span class="nav-label">Hablar</span>
+    </div>
+    <div class="nav-item" data-page="modulos">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg>
+      <span class="nav-label">Módulos</span>
+    </div>
+    <div class="nav-item" data-page="sistemas">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 14c3-5 6 5 10 0s6-6 10-3"/><path d="M2 19h20"/></svg>
+      <span class="nav-label">Sistemas</span>
+    </div>
+    <div class="nav-item" data-page="seguridad">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3l8 3v6c0 5-3.5 8.2-8 9-4.5-.8-8-4-8-9V6l8-3z"/></svg>
+      <span class="nav-label">Seguridad</span>
+    </div>
+    <div class="nav-item" data-page="holograma">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2l9 5.2v9.6L12 22l-9-5.2V7.2L12 2z"/><path d="M3 7.2l9 5.2 9-5.2M12 12.4V22"/></svg>
+      <span class="nav-label">Holograma</span>
+    </div>
+    <div class="nav-item" data-page="ajustes">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>
+      <span class="nav-label">Ajustes</span>
+    </div>
+    <div class="sidebar-spacer"></div>
+    <div class="version"><span class="dot"></span>0.7.6α</div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark"><i></i></div>
+        <div class="brand-text"><div class="n">JARVIS</div><div class="s">PERSONAL INTELLIGENCE</div></div>
+      </div>
+      <div class="equipo">
+        <span class="equipo-label">EQUIPO</span>
+        <select id="equipo-select"><option>ESTE-PC</option></select>
+        <span class="pill on" id="pill-core"><span class="d"></span>NÚCLEO LOCAL</span>
+        <span class="pill" id="pill-mode"><span class="d"></span>OPERADOR</span>
+      </div>
+      <div class="topbar-right">
+        <span id="clock">--:--:--</span>
+      </div>
+    </header>
+
+    <div class="pages">
+
+      <!-- ============ NÚCLEO ============ -->
+      <section class="page active" id="page-nucleo">
+        <div class="eyebrow">Centro de operaciones</div>
+        <div class="page-head">
+          <h1>Buenas, <em id="greet-name">Angel</em>.</h1>
+          <div class="dim" style="padding-top:14px" id="today"></div>
+        </div>
+
+        <div class="nucleo-grid">
+          <div class="card hero">
+            <span class="hero-corner hc-tl"></span><span class="hero-corner hc-tr"></span>
+            <span class="hero-corner hc-bl"></span><span class="hero-corner hc-br"></span>
+            <canvas id="nebula-canvas" width="400" height="400" style="width:270px;height:270px;flex-shrink:0"></canvas>
+            <div class="hero-copy">
+              <span class="pill on"><span class="d"></span>NÚCLEO ACTIVO</span>
+              <h2>¿En qué puedo ayudarte?</h2>
+              <p>Pregunta, inspecciona o controla tus sistemas mediante texto o voz. Las acciones que modifican algo siempre te pedirán confirmación.</p>
+              <div class="hero-actions">
+                <button class="btn" data-goto="hablar">Abrir conversación</button>
+                <button class="btn ghost" id="btn-voice">● Hablar</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="stat-grid">
+            <div class="card stat">
+              <div class="stat-top"><span class="stat-name">CPU</span><span class="stat-val" id="s-cpu">--%</span></div>
+              <div class="bar"><i id="s-cpu-bar" style="width:0%"></i></div>
+              <div class="stat-sub" id="s-cpu-sub">—</div>
+            </div>
+            <div class="card stat">
+              <div class="stat-top"><span class="stat-name">Memoria</span><span class="stat-val" id="s-ram">--%</span></div>
+              <div class="bar"><i id="s-ram-bar" style="width:0%"></i></div>
+              <div class="stat-sub" id="s-ram-sub">—</div>
+            </div>
+            <div class="card stat">
+              <div class="stat-top"><span class="stat-name">Disco</span><span class="stat-val" id="s-disk">--%</span></div>
+              <div class="bar"><i id="s-disk-bar" style="width:0%"></i></div>
+              <div class="stat-sub" id="s-disk-sub">—</div>
+            </div>
+            <div class="card stat">
+              <div class="stat-top"><span class="stat-name">Actividad</span><span class="stat-val" id="s-up">--</span></div>
+              <div class="bar"><i style="width:100%"></i></div>
+              <div class="stat-sub" id="s-up-sub">—</div>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1.55fr 1fr; gap:18px; margin-top:18px">
+          <div class="card">
+            <div class="card-label">Accesos directos</div>
+            <div class="card-title">Órdenes rápidas</div>
+            <div class="quick-grid" id="quick-grid"></div>
+          </div>
+          <div class="card">
+            <div class="card-label">Control humano</div>
+            <div class="card-title">Confirmaciones</div>
+            <div id="pending-list"><div class="empty">No hay acciones pendientes.</div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ HABLAR ============ -->
+      <section class="page" id="page-hablar">
+        <div class="eyebrow">Canal de conversación</div>
+        <div class="page-head">
+          <h1>Habla con JARVIS</h1>
+          <button class="btn ghost" id="btn-clear-chat" style="margin-top:12px">Limpiar pantalla</button>
+        </div>
+        <div class="card chat-wrap" style="padding:0">
+          <div class="chat-log" id="chat-log"></div>
+          <div class="chips" id="chat-chips"></div>
+          <div class="composer">
+            <button class="btn ghost send" id="btn-mic">●</button>
+            <input id="chat-input" placeholder="Escribe una orden o una pregunta…" autocomplete="off">
+            <button class="btn send" id="btn-send">➤</button>
+          </div>
+          <div class="composer-note">Formato de orden directa: <span class="dim">modulo.accion clave=valor</span> · escribe <span class="dim">ayuda</span> para ver todo</div>
+        </div>
+      </section>
+
+      <!-- ============ MÓDULOS ============ -->
+      <section class="page" id="page-modulos">
+        <div class="eyebrow">Capacidades instaladas</div>
+        <div class="page-head">
+          <h1>Tus módulos</h1>
+          <button class="btn" id="btn-refresh-mods" style="margin-top:12px">Actualizar módulos</button>
+        </div>
+        <div class="mod-grid" id="mod-grid"></div>
+      </section>
+
+      <!-- ============ SISTEMAS ============ -->
+      <section class="page" id="page-sistemas">
+        <div class="eyebrow">Observabilidad local</div>
+        <div class="page-head">
+          <h1>Sistemas y red</h1>
+          <button class="btn" id="btn-refresh-sys" style="margin-top:12px">Actualizar análisis</button>
+        </div>
+        <div class="two-col">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:baseline">
+              <div><div class="card-label">Equipo</div><div class="card-title">Estado del PC</div></div>
+              <span class="pill on"><span class="d"></span>EN VIVO</span>
+            </div>
+            <div style="margin-top:14px" id="sys-kv"></div>
+          </div>
+          <div class="card">
+            <div class="card-label">Procesos</div>
+            <div class="card-title">Mayor consumo de CPU</div>
+            <div style="margin-top:14px" id="sys-procs"><div class="empty">Pulsa "Actualizar análisis".</div></div>
+          </div>
+        </div>
+        <div class="card" style="margin-top:18px">
+          <div class="card-label">Laboratorio</div>
+          <div class="card-title">Máquinas virtuales y contenedores</div>
+          <div style="margin-top:14px" id="sys-vms"><div class="empty">Pulsa "Actualizar análisis".</div></div>
+        </div>
+      </section>
+
+      <!-- ============ SEGURIDAD ============ -->
+      <section class="page" id="page-seguridad">
+        <div class="eyebrow">Centro de operaciones de seguridad</div>
+        <div class="page-head">
+          <h1>Seguridad</h1>
+          <button class="btn" id="btn-soc-ingest" style="margin-top:12px">Analizar ahora</button>
+        </div>
+        <div class="two-col">
+          <div class="card">
+            <div class="card-label">Resumen</div>
+            <div class="card-title">Estado del SOC</div>
+            <div style="margin-top:14px" id="soc-summary"><div class="empty">Sin análisis todavía.</div></div>
+          </div>
+          <div class="card">
+            <div class="card-label">Integridad de archivos</div>
+            <div class="card-title">Vigilancia de carpetas</div>
+            <p class="muted" style="font-size:11.5px;line-height:1.6">Marca una carpeta como referencia y JARVIS detectará modificaciones, borrados y patrones de cifrado masivo.</p>
+            <div style="display:flex;gap:9px;margin-top:12px">
+              <button class="btn ghost sm" id="btn-fim-base">Fijar referencia</button>
+              <button class="btn ghost sm" id="btn-fim-check">Comprobar cambios</button>
+            </div>
+            <div style="margin-top:14px" id="fim-out"></div>
+          </div>
+        </div>
+        <div class="card" style="margin-top:18px">
+          <div class="card-label">Cronología</div>
+          <div class="card-title">Alertas registradas</div>
+          <div style="margin-top:14px" id="soc-timeline"><div class="empty">Sin alertas.</div></div>
+        </div>
+      </section>
+
+      <!-- ============ HOLOGRAMA ============ -->
+      <section class="page" id="page-holograma">
+        <div class="eyebrow">Proyector</div>
+        <div class="page-head">
+          <h1>Holograma</h1>
+        </div>
+        <div class="holo-stage">
+          <canvas id="hologram-canvas"></canvas>
+          <div class="holo-toolbar" id="holo-chips"></div>
+          <button class="holo-explode" id="holo-explode-btn">Explosionar vista</button>
+          <div class="holo-hint">arrastra: rotar · rueda: zoom · clic: inspeccionar</div>
+        </div>
+        <div class="card holo-detail-card">
+          <div class="card-label">Componente</div>
+          <div id="holo-detail" style="margin-top:10px">
+            <div class="muted" style="font-size:11.5px;line-height:1.7">Haz clic en cualquier pieza para inspeccionarla. Usa «Explosionar vista» para separar los componentes y verlos por dentro.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ AJUSTES ============ -->
+      <section class="page" id="page-ajustes">
+        <div class="eyebrow">Configuración</div>
+        <div class="page-head"><h1>Ajustes y privacidad</h1></div>
+        <div class="two-col">
+          <div class="card">
+            <div class="card-label">Modo de operación</div>
+            <div class="card-title">Cuánta autonomía tiene JARVIS</div>
+            <p class="muted" style="font-size:11.5px;line-height:1.65">En modo asesor, cualquier acción que no sea de solo lectura te pedirá permiso. En modo operador se aplican los permisos normales de cada acción.</p>
+            <div style="display:flex;gap:9px;margin-top:14px">
+              <button class="btn ghost sm" data-mode="advisor">Asesor</button>
+              <button class="btn ghost sm" data-mode="operator">Operador</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-label">Interfaz</div>
+            <div class="card-title">Preferencias</div>
+            <div class="kv"><span class="k">Respuesta por voz</span><span class="switch" id="sw-voice"><i></i></span></div>
+            <div class="kv"><span class="k">Animación del núcleo</span><span class="switch on" id="sw-anim"><i></i></span></div>
+          </div>
+        </div>
+        <div class="card" style="margin-top:18px">
+          <div style="display:flex;justify-content:space-between;align-items:baseline">
+            <div><div class="card-label">Trazabilidad</div><div class="card-title">Registro de auditoría</div></div>
+            <button class="btn ghost sm" id="btn-audit">Actualizar</button>
+          </div>
+          <div style="margin-top:14px" id="audit-list"><div class="empty">Pulsa "Actualizar".</div></div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modal-backdrop">
+  <div class="modal">
+    <h3>Confirmación requerida</h3>
+    <p id="modal-desc"></p>
+    <div class="row">
+      <button class="btn ghost" id="modal-deny">Cancelar</button>
+      <button class="btn btn-approve" id="modal-approve">Autorizar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+
+/* =========================================================================
+   NEBULA BRAIN — animated AI-brain centerpiece.
+
+   Particle cloud + neural links, at high density. Each particle sits on an
+   organic surface: a sphere whose radius is deformed by layered sine noise,
+   so the silhouette breathes and never looks like a ball. Particles drift,
+   the whole cloud rotates, and nearby particles are wired together with
+   neural threads. Soft gas clouds behind give it body; the core pulses.
+
+   Everything reacts to load: more CPU (or active voice) expands the cloud,
+   speeds the rotation, and brightens the links.
+
+   Pure canvas 2D. No dependencies, no CDN, works offline.
+   ========================================================================= */
+const neb = document.getElementById('nebula-canvas').getContext('2d');
+const NEB_W = 400, NEB_CX = NEB_W/2, NEB_CY = NEB_W/2;
+const NEB_COLORS = [
+  '#4fd8e4', '#4fd8e4', '#4fd8e4', '#6ee4ee',
+  '#7b8fe0', '#7b8fe0', '#c85a8c', '#e0a63c',
+];
+
+const particles = [];
+const PARTICLE_COUNT = 430;          // dense cloud
+for (let i = 0; i < PARTICLE_COUNT; i++) {
+  particles.push({
+    theta: Math.random() * Math.PI * 2,
+    phi: Math.acos(2 * Math.random() - 1),
+    baseR: 96 + Math.random() * 78,
+    noiseSeed: Math.random() * 1000,
+    noiseSpeed: 0.15 + Math.random() * 0.30,
+    size: 0.5 + Math.random() * 1.7,
+    color: NEB_COLORS[Math.floor(Math.random() * NEB_COLORS.length)],
+    driftSpeed: (Math.random() - 0.5) * 0.0014,
+  });
+}
+
+// background gas clouds
+const gasClouds = [];
+{
+  const palette = [
+    'rgba(79,216,228,ALPHA)','rgba(79,216,228,ALPHA)','rgba(123,143,224,ALPHA)',
+    'rgba(123,143,224,ALPHA)','rgba(200,90,140,ALPHA)','rgba(224,166,60,ALPHA)',
+    'rgba(79,216,228,ALPHA)','rgba(200,90,140,ALPHA)',
+  ];
+  for (let i = 0; i < 8; i++) {
+    gasClouds.push({
+      a: (i / 8) * Math.PI * 2,
+      orbit: 30 + Math.random() * 52,
+      r: 76 + Math.random() * 64,
+      spin: 0.04 + Math.random() * 0.10,
+      pulse: 0.4 + Math.random() * 0.7,
+      color: palette[i],
+    });
+  }
+}
+
+let nebRotY = 0, nebRotX = 0.22, nebT = 0;
+let nebEnergy = 0.4;   // 0..1, driven by CPU load / voice activity
+
+function nebProject(x, y, z) {
+  const fov = 340;
+  const scale = fov / (fov + z);
+  return { x: NEB_CX + x * scale, y: NEB_CY + y * scale, scale };
+}
+
+function drawNebula() {
+  requestAnimationFrame(drawNebula);
+  neb.clearRect(0, 0, NEB_W, NEB_W);
+  nebT += 0.016;
+  nebRotY += 0.0024 + nebEnergy * 0.0028;
+  nebRotX = 0.22 + Math.sin(nebT * 0.14) * 0.09;
+
+  const cosY = Math.cos(nebRotY), sinY = Math.sin(nebRotY);
+  const cosX = Math.cos(nebRotX), sinX = Math.sin(nebRotX);
+
+  // 1) gas clouds behind everything
+  neb.globalCompositeOperation = 'lighter';
+  for (const c of gasClouds) {
+    const cx = NEB_CX + Math.cos(c.a + nebT * c.spin) * c.orbit;
+    const cy = NEB_CY + Math.sin(c.a * 1.3 + nebT * c.spin * 0.8) * c.orbit * 0.68;
+    const r = c.r * (1 + Math.sin(nebT * c.pulse + c.a) * 0.15) * (0.85 + nebEnergy * 0.28);
+    const g = neb.createRadialGradient(cx, cy, 0, cx, cy, r);
+    g.addColorStop(0,    c.color.replace('ALPHA', (0.115 + nebEnergy * 0.07).toFixed(3)));
+    g.addColorStop(0.55, c.color.replace('ALPHA', (0.040 + nebEnergy * 0.03).toFixed(3)));
+    g.addColorStop(1,    c.color.replace('ALPHA', '0'));
+    neb.fillStyle = g;
+    neb.beginPath(); neb.arc(cx, cy, r, 0, Math.PI * 2); neb.fill();
+  }
+  neb.globalCompositeOperation = 'source-over';
+
+  // 2) place + project every particle
+  const projected = [];
+  for (const p of particles) {
+    const noise = Math.sin(p.noiseSeed + nebT * p.noiseSpeed) * 0.18
+                + Math.sin(p.noiseSeed * 1.7 + nebT * p.noiseSpeed * 0.6) * 0.12;
+    const r = p.baseR * (1 + noise) * (0.9 + nebEnergy * 0.22);
+    p.theta += p.driftSpeed;
+
+    const sp = Math.sin(p.phi);
+    const x = r * sp * Math.cos(p.theta);
+    const y = r * Math.cos(p.phi);
+    const z = r * sp * Math.sin(p.theta);
+
+    const x1 = x * cosY - z * sinY;
+    const z1 = x * sinY + z * cosY;
+    const y2 = y * cosX - z1 * sinX;
+    const z2 = y * sinX + z1 * cosX;
+
+    const pr = nebProject(x1, y2, z2);
+    projected.push({ x: pr.x, y: pr.y, scale: pr.scale, z: z2, p });
+  }
+
+  projected.sort((a, b) => a.z - b.z);   // painter's algorithm: far first
+
+  // 3) neural threads. The array is depth-sorted, so a forward window finds
+  //    genuine 3D neighbours cheaply. Wider window + longer reach = denser web.
+  neb.lineWidth = 0.7;
+  const LINK = 58, WINDOW = 26;
+  for (let i = 0; i < projected.length; i++) {
+    const a = projected[i];
+    for (let k = 1; k <= WINDOW; k++) {
+      const b = projected[i + k];
+      if (!b) break;
+      const dx = a.x - b.x, dy = a.y - b.y;
+      const dist = Math.sqrt(dx*dx + dy*dy);
+      if (dist < LINK) {
+        const alpha = (1 - dist / LINK) * 0.30 * (0.55 + nebEnergy * 0.75);
+        neb.strokeStyle = `rgba(120,220,235,${alpha.toFixed(3)})`;
+        neb.beginPath();
+        neb.moveTo(a.x, a.y);
+        neb.lineTo(b.x, b.y);
+        neb.stroke();
+      }
+    }
+  }
+
+  // 4) particles on top
+  for (const item of projected) {
+    const depthAlpha = 0.35 + 0.65 * ((item.scale - 0.6) / 0.6);
+    const size = Math.max(0.4, item.p.size * item.scale * (1 + nebEnergy * 0.4));
+    neb.beginPath();
+    neb.fillStyle = item.p.color;
+    neb.globalAlpha = Math.min(1, Math.max(0.22, depthAlpha * 1.15));
+    neb.arc(item.x, item.y, size, 0, Math.PI * 2);
+    neb.fill();
+  }
+  neb.globalAlpha = 1;
+
+  // 5) pulsing core
+  const coreR = 24 + Math.sin(nebT * 1.4) * 4 + nebEnergy * 12;
+  const grad = neb.createRadialGradient(NEB_CX, NEB_CY, 0, NEB_CX, NEB_CY, coreR * 2.3);
+  grad.addColorStop(0,    `rgba(150,240,250,${(0.45 + nebEnergy * 0.26).toFixed(3)})`);
+  grad.addColorStop(0.38, `rgba(79,216,228,${(0.17 + nebEnergy * 0.10).toFixed(3)})`);
+  grad.addColorStop(1,    'rgba(79,216,228,0)');
+  neb.fillStyle = grad;
+  neb.beginPath(); neb.arc(NEB_CX, NEB_CY, coreR * 2.3, 0, Math.PI * 2); neb.fill();
+}
+drawNebula();
+
+
+/* =========================================================================
+   HOLOGRAM MODULE — dependency-free wireframe 3D engine on canvas 2D.
+
+   Deliberately NOT using Three.js from a CDN: JARVIS is a local-first tool,
+   and a projector that dies without internet is the same failure as the
+   "no se pudo descargar el motor de mapas" screen. Everything below runs
+   offline, forever.
+
+   Each catalog object is a list of components. A component owns local
+   vertices+edges, an assembled position and an exploded position. Drag
+   rotates, wheel zooms, click inspects, and the explode toggle animates
+   between the two layouts.
+   ========================================================================= */
+
+// ---- primitive builders: return {verts:[[x,y,z]...], edges:[[i,j]...]} ----
+function boxShape(w, h, d) {
+  const x = w/2, y = h/2, z = d/2;
+  return {
+    verts: [[-x,-y,-z],[x,-y,-z],[x,y,-z],[-x,y,-z],[-x,-y,z],[x,-y,z],[x,y,z],[-x,y,z]],
+    edges: [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]],
+  };
+}
+function sphereShape(r, rings = 4, segs = 10) {
+  const verts = [], edges = [];
+  for (let i = 1; i <= rings; i++) {
+    const phi = (i / (rings + 1)) * Math.PI;
+    const ringStart = verts.length;
+    for (let j = 0; j < segs; j++) {
+      const theta = (j / segs) * Math.PI * 2;
+      verts.push([r*Math.sin(phi)*Math.cos(theta), r*Math.cos(phi), r*Math.sin(phi)*Math.sin(theta)]);
+      edges.push([ringStart + j, ringStart + (j + 1) % segs]);
+    }
+    if (i > 1) {
+      const prev = ringStart - segs;
+      for (let j = 0; j < segs; j += 2) edges.push([prev + j, ringStart + j]);
+    }
+  }
+  return { verts, edges };
+}
+function cylinderShape(r, h, segs = 12) {
+  const verts = [], edges = [];
+  for (let j = 0; j < segs; j++) {
+    const t = (j / segs) * Math.PI * 2;
+    verts.push([r*Math.cos(t), h/2, r*Math.sin(t)]);
+    verts.push([r*Math.cos(t), -h/2, r*Math.sin(t)]);
+  }
+  for (let j = 0; j < segs; j++) {
+    const a = j*2, b = ((j+1)%segs)*2;
+    edges.push([a, b], [a+1, b+1], [a, a+1]);
+  }
+  return { verts, edges };
+}
+
+const HOLO_CATALOG = {
+  pc_tower: {
+    label: 'Torre PC',
+    components: [
+      { name: 'CPU', desc: 'Procesador central. Ejecuta las instrucciones del sistema y cada acción que pides a JARVIS.',
+        shape: boxShape(0.8, 0.16, 0.8), color: '#4fd8e4', assembled: [0, 0.9, 0], exploded: [0, 2.6, 0] },
+      { name: 'GPU', desc: 'Tarjeta gráfica. Acelera el renderizado y, si usas un modelo de IA local, también la inferencia.',
+        shape: boxShape(1.5, 0.26, 0.65), color: '#7b8fe0', assembled: [0, 0.3, 0.35], exploded: [2.4, 0.3, 0.35] },
+      { name: 'RAM', desc: 'Memoria de trabajo. Cuanta más libre, más margen para modelos locales y varias VMs a la vez.',
+        shape: boxShape(0.14, 0.75, 0.06), color: '#4fd8e4', assembled: [0.6, 0.9, -0.3], exploded: [2.0, 1.6, -2.2] },
+      { name: 'Almacenamiento', desc: 'Disco donde viven el sistema, tus VMs de laboratorio y las copias de seguridad.',
+        shape: boxShape(0.55, 0.16, 0.75), color: '#e0a63c', assembled: [-0.55, -0.35, 0.4], exploded: [-2.4, -0.6, 2.0] },
+      { name: 'Fuente', desc: 'Convierte la corriente de la pared en la energía que consume cada componente.',
+        shape: boxShape(0.95, 0.55, 0.95), color: '#7b8fe0', assembled: [0, -1.05, 0], exploded: [0, -2.8, 0] },
+      { name: 'Chasis', desc: 'Carcasa exterior. Aquí se dibuja tenue para dejar ver el interior del equipo.',
+        shape: boxShape(2.1, 2.7, 1.7), color: '#4fd8e4', faint: true, assembled: [0, 0, 0], exploded: [0, 0, 0] },
+    ],
+  },
+  network_node: {
+    label: 'Nodo de red',
+    components: [
+      { name: 'Router', desc: 'Puerta de enlace de tu red local. Todo el tráfico hacia internet pasa por aquí.',
+        shape: cylinderShape(0.55, 0.32), color: '#4fd8e4', assembled: [0, 0, 0], exploded: [0, 0, 0] },
+      { name: 'PC principal', desc: 'Equipo cliente conectado. Es el que ejecuta el núcleo de JARVIS.',
+        shape: sphereShape(0.3), color: '#7b8fe0', assembled: [1.3, 0.7, 0], exploded: [3.0, 1.7, 0] },
+      { name: 'Servidor lab', desc: 'Máquina del laboratorio. Aísla las pruebas del resto de tu red.',
+        shape: sphereShape(0.3), color: '#7b8fe0', assembled: [-1.3, 0.7, 0.4], exploded: [-3.0, 1.7, 1.2] },
+      { name: 'Dispositivo desconocido', desc: 'Marcado en ámbar: el monitor de red lo detectó pero aún no lo reconoces.',
+        shape: sphereShape(0.26), color: '#e0a63c', assembled: [0, 0.7, -1.4], exploded: [0, 1.7, -3.2] },
+    ],
+  },
+  vm_stack: {
+    label: 'Pila de VMs',
+    components: [
+      { name: 'Hipervisor', desc: 'Capa que reparte CPU, RAM y disco reales entre todas las máquinas virtuales.',
+        shape: boxShape(2.2, 0.3, 1.6), color: '#4fd8e4', assembled: [0, -1.0, 0], exploded: [0, -2.4, 0] },
+      { name: 'VM Windows', desc: 'Máquina virtual de laboratorio con Windows. Se puede arrancar y snapshotear desde JARVIS.',
+        shape: boxShape(1.7, 0.4, 1.2), color: '#7b8fe0', assembled: [0, -0.35, 0], exploded: [0, -0.6, 2.4] },
+      { name: 'VM Linux', desc: 'Máquina virtual con Linux para prácticas de servidor y análisis de logs.',
+        shape: boxShape(1.7, 0.4, 1.2), color: '#7b8fe0', assembled: [0, 0.25, 0], exploded: [0, 0.6, -2.4] },
+      { name: 'Snapshot', desc: 'Punto de restauración. Permite volver al estado exacto anterior a un ejercicio.',
+        shape: boxShape(1.4, 0.12, 1.0), color: '#e0a63c', assembled: [0, 0.75, 0], exploded: [2.8, 1.6, 0] },
+    ],
+  },
+};
+
+const holoCanvas = document.getElementById('hologram-canvas');
+const hg = holoCanvas.getContext('2d');
+let holoComponents = [], holoExploded = false, holoAnimT = 1;
+let holoRotY = 0.5, holoRotX = 0.25, holoZoom = 430;
+let holoDragging = false, holoLastX = 0, holoLastY = 0, holoMoved = 0;
+let holoSelected = null, holoStarted = false;
+
+function holoRotate(v) {
+  const [x, y, z] = v;
+  const cy = Math.cos(holoRotY), sy = Math.sin(holoRotY);
+  const cx = Math.cos(holoRotX), sx = Math.sin(holoRotX);
+  const x1 = x * cy - z * sy;
+  const z1 = x * sy + z * cy;
+  const y2 = y * cx - z1 * sx;
+  const z2 = y * sx + z1 * cx;
+  return [x1, y2, z2];
+}
+function holoProject(v, cw, ch) {
+  const [x, y, z] = holoRotate(v);
+  const d = 6.5;
+  const scale = holoZoom / (d + z);
+  return { x: cw/2 + x * scale, y: ch/2 - y * scale, depth: z, scale };
+}
+
+function buildHologram(key) {
+  const catalog = HOLO_CATALOG[key];
+  holoComponents = catalog.components.map(c => ({ data: c, pos: [...c.assembled] }));
+  holoExploded = false;
+  holoAnimT = 1;
+  holoSelected = null;
+  document.getElementById('holo-explode-btn').textContent = 'Explosionar vista';
+  document.getElementById('holo-detail').innerHTML =
+    '<div class="holo-placeholder">Haz clic en cualquier pieza del holograma para inspeccionarla. Usa "Explosionar vista" para separar los componentes.</div>';
+  document.querySelectorAll('.holo-chip').forEach(c => c.classList.toggle('active', c.dataset.key === key));
+}
+
+function toggleExplode() {
+  holoExploded = !holoExploded;
+  holoAnimT = 0;
+  document.getElementById('holo-explode-btn').textContent = holoExploded ? 'Unir componentes' : 'Explosionar vista';
+}
+
+function selectHoloComponent(entry) {
+  holoSelected = entry;
+  document.getElementById('holo-detail').innerHTML =
+    '<div class="holo-component-name">' + esc(entry.data.name) + '</div>' +
+    '<div class="holo-component-desc">' + esc(entry.data.desc) + '</div>';
+}
+
+function holoHitTest(clientX, clientY) {
+  const rect = holoCanvas.getBoundingClientRect();
+  const mx = clientX - rect.left, my = clientY - rect.top;
+  let best = null, bestDist = 44;
+  for (const comp of holoComponents) {
+    if (comp.data.faint) continue;
+    const p = holoProject(comp.pos, holoCanvas.width, holoCanvas.height);
+    const d = Math.hypot(p.x - mx, p.y - my);
+    if (d < bestDist) { bestDist = d; best = comp; }
+  }
+  if (best) selectHoloComponent(best);
+}
+
+holoCanvas.addEventListener('pointerdown', (e) => {
+  holoDragging = true; holoMoved = 0;
+  holoLastX = e.clientX; holoLastY = e.clientY;
+  holoCanvas.setPointerCapture(e.pointerId);
+});
+holoCanvas.addEventListener('pointermove', (e) => {
+  if (!holoDragging) return;
+  const dx = e.clientX - holoLastX, dy = e.clientY - holoLastY;
+  holoMoved += Math.abs(dx) + Math.abs(dy);
+  holoRotY += dx * 0.007;
+  holoRotX = Math.max(-1.2, Math.min(1.2, holoRotX + dy * 0.007));
+  holoLastX = e.clientX; holoLastY = e.clientY;
+});
+holoCanvas.addEventListener('pointerup', (e) => {
+  holoDragging = false;
+  if (holoMoved < 4) holoHitTest(e.clientX, e.clientY);
+});
+holoCanvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  holoZoom = Math.max(180, Math.min(950, holoZoom - e.deltaY * 0.5));
+}, { passive: false });
+
+function drawHologram() {
+  requestAnimationFrame(drawHologram);
+  if (!document.getElementById('page-holograma').classList.contains('active')) return;
+
+  const cw = holoCanvas.clientWidth, ch = holoCanvas.clientHeight;
+  if (holoCanvas.width !== cw || holoCanvas.height !== ch) {
+    holoCanvas.width = cw; holoCanvas.height = ch;
+  }
+  hg.clearRect(0, 0, cw, ch);
+
+  // ease components between assembled and exploded layouts
+  if (holoAnimT < 1) {
+    holoAnimT = Math.min(1, holoAnimT + 0.04);
+    const ease = 1 - Math.pow(1 - holoAnimT, 3);
+    for (const comp of holoComponents) {
+      const from = holoExploded ? comp.data.assembled : comp.data.exploded;
+      const to = holoExploded ? comp.data.exploded : comp.data.assembled;
+      comp.pos = [0,1,2].map(i => from[i] + (to[i] - from[i]) * ease);
+    }
+  }
+  if (!holoDragging) holoRotY += 0.0016; // slow ambient drift
+
+  // projector floor grid
+  hg.strokeStyle = 'rgba(42,107,112,0.26)';
+  hg.lineWidth = 1;
+  const G = 2.6;
+  for (let i = -G; i <= G; i += 0.65) {
+    const a = holoProject([i, -3.6, -G], cw, ch), b = holoProject([i, -3.6, G], cw, ch);
+    const c = holoProject([-G, -3.6, i], cw, ch), d = holoProject([G, -3.6, i], cw, ch);
+    hg.beginPath(); hg.moveTo(a.x, a.y); hg.lineTo(b.x, b.y); hg.stroke();
+    hg.beginPath(); hg.moveTo(c.x, c.y); hg.lineTo(d.x, d.y); hg.stroke();
+  }
+
+  // draw components, far ones first
+  const ordered = [...holoComponents].sort((a, b) =>
+    holoProject(b.pos, cw, ch).depth - holoProject(a.pos, cw, ch).depth);
+
+  for (const comp of ordered) {
+    const isSel = holoSelected === comp;
+    const shape = comp.data.shape;
+    const pts = shape.verts.map(v =>
+      holoProject([v[0] + comp.pos[0], v[1] + comp.pos[1], v[2] + comp.pos[2]], cw, ch));
+
+    hg.strokeStyle = comp.data.color;
+    hg.globalAlpha = comp.data.faint ? 0.20 : (isSel ? 1 : 0.72);
+    hg.lineWidth = isSel ? 2 : 1.1;
+    hg.shadowColor = comp.data.color;
+    hg.shadowBlur = isSel ? 14 : 5;
+    hg.beginPath();
+    for (const [i, j] of shape.edges) {
+      hg.moveTo(pts[i].x, pts[i].y);
+      hg.lineTo(pts[j].x, pts[j].y);
+    }
+    hg.stroke();
+    hg.shadowBlur = 0;
+
+    // vertex nodes give the holographic "constructed" feel
+    if (!comp.data.faint) {
+      hg.fillStyle = comp.data.color;
+      hg.globalAlpha = isSel ? 0.9 : 0.45;
+      for (const p of pts) {
+        hg.beginPath(); hg.arc(p.x, p.y, isSel ? 2.2 : 1.4, 0, Math.PI*2); hg.fill();
+      }
+    }
+
+    // label tag on the selected component
+    if (isSel) {
+      const c = holoProject(comp.pos, cw, ch);
+      hg.globalAlpha = 1;
+      hg.fillStyle = comp.data.color;
+      hg.font = '11px "Cascadia Mono", Consolas, monospace';
+      hg.fillText(comp.data.name.toUpperCase(), c.x + 14, c.y - 12);
+      hg.globalAlpha = 0.5;
+      hg.beginPath(); hg.moveTo(c.x, c.y); hg.lineTo(c.x + 10, c.y - 16); hg.stroke();
+    }
+    hg.globalAlpha = 1;
+  }
+}
+
+function buildHoloChips() {
+  const wrap = document.getElementById('holo-chips');
+  wrap.innerHTML = '';
+  for (const [key, cat] of Object.entries(HOLO_CATALOG)) {
+    const chip = document.createElement('button');
+    chip.className = 'holo-chip';
+    chip.dataset.key = key;
+    chip.textContent = cat.label;
+    chip.onclick = () => buildHologram(key);
+    wrap.appendChild(chip);
+  }
+}
+
+document.getElementById('holo-explode-btn').onclick = toggleExplode;
+
+
+/* =========================================================================
+   APP SHELL — routing, API wiring, and page controllers.
+   The backend (api/server.py) is unchanged: /api/modules, /api/run,
+   /api/confirm, /api/audit_log and the /api/stream SSE feed.
+   ========================================================================= */
+const API = window.location.origin.startsWith('file') ? null : window.location.origin;
+// The server injects this when it serves the page to someone entitled to it.
+// Every API call carries it; EventSource can't set headers, so it goes in the
+// query string for the stream only.
+const TOKEN = window.JARVIS_TOKEN || '';
+// The launcher opens the page with ?token=... so the server can authenticate
+// it. Remove it from the address bar immediately: it should not sit in the
+// history, in a bookmark, or in a screenshot of the browser.
+if (location.search.includes('token=')) {
+  history.replaceState(null, '', location.pathname);
+}
+const authHeaders = (extra = {}) => TOKEN ? { ...extra, Authorization: 'Bearer ' + TOKEN } : extra;
+const withToken = (url) => TOKEN ? url + (url.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(TOKEN) : url;
+let demoMode = true;
+let MODULES = {};
+let pendingToken = null, pendingLabel = '';
+
+const $ = (id) => document.getElementById(id);
+const esc = (value) => String(value ?? '')
+  .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+  .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+
+// ---- clock + date ---------------------------------------------------------
+setInterval(() => { $('clock').textContent = new Date().toLocaleTimeString('es-ES'); }, 1000);
+$('today').textContent = new Date().toLocaleDateString('es-ES',
+  { weekday:'long', day:'numeric', month:'long' });
+
+// ---- router ---------------------------------------------------------------
+function goto(page) {
+  document.querySelectorAll('.nav-item').forEach(n =>
+    n.classList.toggle('active', n.dataset.page === page));
+  document.querySelectorAll('.page').forEach(p =>
+    p.classList.toggle('active', p.id === 'page-' + page));
+  if (page === 'holograma' && !holoStarted) {
+    holoStarted = true; buildHoloChips(); buildHologram('pc_tower'); drawHologram();
+  }
+  if (page === 'sistemas') refreshSystems();
+  if (page === 'ajustes') loadAudit();
+}
+document.querySelectorAll('.nav-item').forEach(n => n.onclick = () => goto(n.dataset.page));
+document.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => goto(b.dataset.goto));
+
+// ---- API helpers -----------------------------------------------------------
+async function apiGet(path) {
+  if (!API) throw new Error('offline');
+  const r = await fetch(API + path, { headers: authHeaders() });
+  if (r.status === 401) throw new Error('unauthorised');
+  return r.json();
+}
+
+async function runAction(module, action, params = {}, opts = {}) {
+  if (demoMode) {
+    chatSay('jarvis', `(demo) ${module}.${action} — sin núcleo conectado.`);
+    return null;
+  }
+  const res = await fetch(API + '/api/run', {
+    method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ module, action, params }),
+  });
+  const data = await res.json();
+
+  if (res.status === 202 && data.status === 'confirmation_required') {
+    pendingToken = data.token;
+    pendingLabel = `${module}.${action}`;
+    $('modal-desc').textContent = `${module}.${action} — ${data.description}`;
+    $('modal-backdrop').classList.add('open');
+    renderPending(`${module}.${action}`, data.description);
+    return null;
+  }
+  if (!opts.silent) {
+    chatSay('jarvis', speakResult(module, action, data.data, data.message), data.data, false);
+  }
+  return data;
+}
+
+$('modal-deny').onclick = () => {
+  $('modal-backdrop').classList.remove('open');
+  chatSay('jarvis', 'Acción cancelada. No he tocado nada.');
+  pendingToken = null; clearPending();
+};
+$('modal-approve').onclick = async () => {
+  $('modal-backdrop').classList.remove('open');
+  if (!pendingToken) return;
+  const res = await fetch(API + '/api/confirm', {
+    method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ token: pendingToken }),
+  });
+  const data = await res.json();
+  chatSay('jarvis', data.message || data.error, data.data, false);
+  pendingToken = null; clearPending();
+};
+
+function renderPending(label, desc) {
+  $('pending-list').innerHTML =
+    `<div class="card" style="background:rgba(224,166,60,0.08);border-color:rgba(224,166,60,0.4)">
+       <div class="card-label" style="color:var(--amber)">Esperando tu permiso</div>
+       <div class="card-title">${esc(label)}</div>
+       <div class="muted" style="font-size:11px;margin-top:6px">${esc(desc)}</div>
+       <button class="btn sm" style="margin-top:12px" onclick="document.getElementById('modal-backdrop').classList.add('open')">Revisar</button>
+     </div>`;
+}
+function clearPending() {
+  $('pending-list').innerHTML = '<div class="empty">No hay acciones pendientes.</div>';
+}
+
+// ---- chat -----------------------------------------------------------------
+// Turn a raw ActionResult into something a person actually wants to read.
+// Falls back to the module's own message, and only ever shows raw JSON as a
+// short, collapsed detail — never a wall of it.
+function speakResult(module, action, data, message) {
+  const n = (x, d = 0) => (typeof x === 'number' ? x.toFixed(d) : '?');
+  try {
+    if (module === 'system_monitor' && action === 'full_snapshot') {
+      const c = data.cpu, r = data.ram, d0 = (data.disk || [])[0], u = data.uptime;
+      const h = u ? u.uptime_seconds / 3600 : 0;
+      const t = h >= 1 ? `${Math.floor(h)} h ${Math.round((h % 1) * 60)} min` : `${Math.round(h * 60)} min`;
+      return `CPU al ${n(c?.overall_percent)} %, memoria al ${n(r?.percent)} % (${r?.used_gb} de ${r?.total_gb} GB)`
+           + (d0 ? `, disco ${d0.mountpoint} al ${n(d0.percent)} %` : '')
+           + ` y ${t} de actividad.`;
+    }
+    if (module === 'system_monitor' && action === 'top_processes') {
+      return 'Procesos con más CPU: ' + data.map(p => `${p.name} (${n(p.cpu_percent, 1)} %)`).join(', ') + '.';
+    }
+    if (module === 'system_monitor' && action === 'cpu_usage')
+      return `CPU al ${n(data.overall_percent)} % sobre ${data.per_core_percent?.length} hilos.`;
+    if (module === 'system_monitor' && action === 'ram_usage')
+      return `Memoria al ${n(data.percent)} %: ${data.used_gb} GB usados de ${data.total_gb} GB.`;
+    if (module === 'system_monitor' && action === 'disk_usage')
+      return 'Discos: ' + data.map(d => `${esc(d.mountpoint)} ${n(d.percent)} % (${d.free_gb} GB libres)`).join(', ') + '.';
+    if (module === 'network_monitor' && action === 'inventory')
+      return data.length
+        ? `${data.length} dispositivos conocidos: ` + data.map(d => `${d.ip} (${d.vendor})`).join(', ') + '.'
+        : 'Todavía no tengo dispositivos en el inventario. Ejecuta un descubrimiento primero.';
+    if (module === 'network_monitor' && action === 'discover_devices') {
+      const nw = data.new_devices || [];
+      return `He encontrado ${data.devices.length} dispositivos.`
+        + (nw.length ? ` ${nw.length} son nuevos: ` + nw.map(d => `${d.ip} (${d.vendor})`).join(', ') + '.' : ' Ninguno nuevo.');
+    }
+    if (module === 'virtualization' && action === 'list_all')
+      return data.length
+        ? 'Máquinas: ' + data.map(v => `${esc(v.name)} (${v.state === 'running' ? 'en ejecución' : 'apagada'})`).join(', ') + '.'
+        : 'No he detectado hipervisores en este equipo.';
+    if (module === 'soc' && action === 'ingest') {
+      const a = data.alerts || [];
+      const n = data.events_processed ?? 0;
+      return a.length ? `He leído y procesado ${n} eventos; hay ${a.length} alerta(s) nueva(s). La más grave: ${a[a.length-1].title}.`
+                      : `He leído y procesado ${n} eventos; no hay alertas nuevas.`;
+    }
+    if (module === 'backup' && action === 'history')
+      return data.length ? `${data.length} copia(s) registradas. La última: ${data[0].name} (${data[0].type}).`
+                         : 'Todavía no hay copias de seguridad registradas.';
+    if (module === 'ai_brain' && action === 'ask') return message;
+  } catch (e) { /* fall through to the plain message */ }
+  return message;
+}
+
+function chatSay(who, text, data, raw) {
+  // Security boundary: chat text can come from the user, Windows, a VM name,
+  // an LLM or a future internet tool.  Never interpret it as HTML.
+  const log = $('chat-log');
+  const el = document.createElement('div');
+  el.className = 'msg' + (who === 'me' ? ' me' : '');
+
+  const avatar = document.createElement('div');
+  avatar.className = 'avatar';
+  avatar.textContent = who === 'me' ? 'A' : 'J';
+
+  const body = document.createElement('div');
+  body.className = 'msg-body';
+  const whoEl = document.createElement('div');
+  whoEl.className = 'who';
+  whoEl.textContent = who === 'me' ? 'TÚ' : 'JARVIS';
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.textContent = text || '—';
+
+  if (raw && data && typeof data === 'object') {
+    const pre = document.createElement('pre');
+    pre.textContent = JSON.stringify(data).slice(0, 260) + '…';
+    bubble.appendChild(pre);
+  }
+  body.append(whoEl, bubble);
+  el.append(avatar, body);
+  log.appendChild(el);
+  log.scrollTop = log.scrollHeight;
+  return el;
+}
+
+function helpText() {
+  const lines = Object.entries(MODULES).map(([m, acts]) =>
+    `${m}: ${acts.map(a => a.name).join(', ')}`);
+  return 'Módulos disponibles —\n' + lines.join('\n');
+}
+
+async function handleCommand(raw) {
+  chatSay('me', raw);
+  const t = raw.trim();
+  if (!t) return;
+  if (/^ayuda|^help|qué puedes|que puedes/i.test(t)) { chatSay('jarvis', helpText()); return; }
+
+  if (t.includes('.')) {
+    const [ma, ...rest] = t.split(' ');
+    const [module, action] = ma.split('.');
+    const params = {};
+    rest.forEach(tok => {
+      const i = tok.indexOf('=');
+      if (i > 0) {
+        const k = tok.slice(0, i), v = tok.slice(i + 1);
+        params[k] = isNaN(v) || v === '' ? v : Number(v);
+      }
+    });
+    await runAction(module, action, params);
+    return;
+  }
+  // Everything else goes to the agent: it decides which tools to use,
+  // runs the read-only ones and proposes anything that changes the system.
+  if (!MODULES.ai_brain) {
+    chatSay('jarvis', 'El cerebro no está cargado en este núcleo. Usa modulo.accion.');
+    return;
+  }
+  const thinking = chatSay('jarvis', 'Pensando…');
+  const res = await fetch(API + '/api/run', {
+    method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ module: 'ai_brain', action: 'agent', params: { request: t } }),
+  });
+  const data = await res.json();
+  if (thinking) thinking.remove();
+
+  chatSay('jarvis', data.message || 'Sin respuesta.');
+
+  // Offer a one-click confirmation for each proposed state-changing action
+  const props = (data.data && data.data.proposals) || [];
+  if (props.length) {
+    const box = document.createElement('div');
+    box.className = 'chips';
+    box.style.padding = '0 22px 8px 22px';
+    props.forEach(p => {
+      const b = document.createElement('button');
+      b.className = 'chip';
+      b.style.borderColor = 'rgba(224,166,60,0.5)';
+      b.style.color = 'var(--amber)';
+      b.textContent = '▶ ' + p.tool;
+      b.onclick = () => {
+        const [m, a] = p.tool.split('.');
+        chatSay('me', 'Adelante con ' + p.tool);
+        runAction(m, a, p.params || {});
+      };
+      box.appendChild(b);
+    });
+    $('chat-log').appendChild(box);
+    $('chat-log').scrollTop = $('chat-log').scrollHeight;
+  }
+}
+
+$('btn-send').onclick = () => { const v = $('chat-input').value; $('chat-input').value = ''; handleCommand(v); };
+$('chat-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { const v = e.target.value; e.target.value = ''; handleCommand(v); }
+});
+$('btn-clear-chat').onclick = () => { $('chat-log').innerHTML = ''; greetChat(); };
+function greetChat() {
+  chatSay('jarvis', 'Núcleo en línea. Pregúntame por el estado del equipo, la red, tus máquinas virtuales o la seguridad.');
+}
+
+// ---- module discovery ------------------------------------------------------
+const MODULE_META = {
+  system_monitor: { t: 'Monitor del equipo', d: 'CPU, memoria, discos, procesos y tiempo de actividad en vivo.' },
+  pc_control:     { t: 'Control del PC',     d: 'Abrir apps, bloquear sesión, apagar o reiniciar. Lo destructivo pide confirmación.' },
+  voice:          { t: 'Voz',                d: 'Palabra de activación, escucha y respuesta hablada con interrupción.' },
+  network_monitor:{ t: 'Guardián de red',    d: 'Descubre equipos de tu red, mantiene inventario y avisa de dispositivos nuevos.' },
+  ai_brain:       { t: 'Cerebro IA',         d: 'Enruta entre IA local y nube, memoria semántica y modo asesor/operador.' },
+  soc:            { t: 'Centro SOC',         d: 'Ingesta de logs, reglas de detección, alertas e integridad de archivos.' },
+  virtualization: { t: 'Laboratorio',        d: 'VirtualBox, Hyper-V y Docker bajo un mismo panel, con snapshots.' },
+  automation:     { t: 'Automatización',     d: 'Flujos por evento u horario, con reintentos, rollback y aprobación humana.' },
+  backup:         { t: 'Copias y recuperación', d: 'Backups cifrados, verificación de integridad y simulacros de restauración.' },
+};
+
+const QUICK = [
+  { i:'▣', n:'Estado del PC',   m:'system_monitor', a:'full_snapshot' },
+  { i:'☰', n:'Procesos',        m:'system_monitor', a:'top_processes', p:{n:5} },
+  { i:'⌁', n:'Analizar red',    m:'network_monitor', a:'inventory' },
+  { i:'▤', n:'Máquinas',        m:'virtualization', a:'list_all' },
+  { i:'◈', n:'Resumen SOC',     m:'soc', a:'summary' },
+  { i:'⛨', n:'Bloquear PC',     m:'pc_control', a:'lock_session' },
+];
+
+function renderQuick() {
+  $('quick-grid').innerHTML = QUICK.map((q, i) => {
+    const acts = MODULES[q.m] || [];
+    const found = acts.find(a => a.name === q.a);
+    const perm = found ? found.permission : 'read_only';
+    const cls = perm === 'critical' ? 'p-critical' : perm === 'high_risk' ? 'p-high_risk'
+              : perm === 'low_risk' ? 'p-low_risk' : 'p-read_only';
+    const dis = found ? '' : 'opacity:.35;pointer-events:none';
+    return `<div class="quick" data-q="${i}" style="${dis}">
+      <div class="qi">${q.i}</div><div class="qn">${q.n}</div>
+      <div class="qp"><span class="pdot ${cls}" style="display:inline-block"></span></div></div>`;
+  }).join('');
+  document.querySelectorAll('[data-q]').forEach(el => el.onclick = () => {
+    const q = QUICK[+el.dataset.q];
+    goto('hablar');
+    chatSay('me', q.n);
+    runAction(q.m, q.a, q.p || {});
+  });
+}
+
+function renderModules() {
+  const grid = $('mod-grid');
+  const keys = Object.keys(MODULES);
+  if (!keys.length) { grid.innerHTML = '<div class="empty">Sin núcleo conectado.</div>'; return; }
+  grid.innerHTML = keys.map(name => {
+    const acts = MODULES[name];
+    const meta = MODULE_META[name] || { t: name, d: `${acts.length} acciones disponibles.` };
+    const hasCritical = acts.some(a => a.permission === 'critical');
+    const hasHigh = acts.some(a => a.permission === 'high_risk');
+    const badge = hasCritical ? '<span class="badge critico">Acciones críticas</span>'
+                : hasHigh ? '<span class="badge cuidado">Requiere permiso</span>'
+                : '<span class="badge activo">Activo</span>';
+    return `<div class="card mod-card">
+      ${badge}
+      <h3>${esc(meta.t)}</h3>
+      <div class="desc">${esc(meta.d)}</div>
+      <div class="mod-toggle" data-mod="${name}">Ver ${acts.length} acciones ▾</div>
+      <div class="mod-actions" id="acts-${name}">
+        ${acts.map(a => `<div class="act-row" data-run="${esc(name)}|${esc(a.name)}" title="${esc(a.description)}">
+            <span>${esc(a.name)}</span><span class="pdot p-${a.permission}"></span></div>`).join('')}
+      </div>
+    </div>`;
+  }).join('');
+  document.querySelectorAll('[data-mod]').forEach(el => el.onclick = () => {
+    const box = $('acts-' + el.dataset.mod);
+    box.classList.toggle('open');
+    el.textContent = box.classList.contains('open')
+      ? 'Ocultar acciones ▴' : `Ver ${MODULES[el.dataset.mod].length} acciones ▾`;
+  });
+  document.querySelectorAll('[data-run]').forEach(el => el.onclick = () => {
+    const [m, a] = el.dataset.run.split('|');
+    goto('hablar'); chatSay('me', `${m}.${a}`); runAction(m, a, {});
+  });
+}
+
+async function loadModules() {
+  try {
+    const data = await apiGet('/api/modules');
+    MODULES = data.modules;
+    demoMode = false;
+    $('pill-core').className = 'pill on';
+    setModePill(data.mode);
+  } catch (e) {
+    demoMode = true;
+    MODULES = {};
+    $('pill-core').className = 'pill warn';
+    $('pill-core').innerHTML = '<span class="d"></span>SIN NÚCLEO';
+  }
+  renderQuick(); renderModules(); renderChips();
+}
+
+function setModePill(mode) {
+  const p = $('pill-mode');
+  p.className = 'pill ' + (mode === 'advisor' ? 'warn' : 'on');
+  p.innerHTML = `<span class="d"></span>${mode === 'advisor' ? 'ASESOR' : 'OPERADOR'}`;
+}
+
+function renderChips() {
+  const suggestions = ['Hazme un chequeo completo del ordenador', '¿Cómo está mi SSD?',
+                       '¿Estoy protegido?', '¿Por qué va lento el PC?',
+                       'Analiza mi wifi', 'ayuda'];
+  $('chat-chips').innerHTML = suggestions.map(s => `<button class="chip">${s}</button>`).join('');
+  document.querySelectorAll('.chip').forEach(c => c.onclick = () => handleCommand(c.textContent));
+}
+
+// ---- live telemetry --------------------------------------------------------
+function applySnapshot(snap) {
+  if (!snap) return;
+  const cpu = snap.cpu?.overall_percent ?? 0;
+  nebEnergy = Math.max(0.3, Math.min(1, cpu / 100 + 0.25));
+  $('s-cpu').textContent = Math.round(cpu) + '%';
+  $('s-cpu-bar').style.width = cpu + '%';
+  if (snap.cpu?.per_core_percent) {
+    $('s-cpu-sub').textContent = `${snap.cpu.per_core_percent.length} hilos`;
+  }
+  if (snap.ram) {
+    $('s-ram').textContent = Math.round(snap.ram.percent) + '%';
+    $('s-ram-bar').style.width = snap.ram.percent + '%';
+    $('s-ram-sub').textContent = `${snap.ram.used_gb} / ${snap.ram.total_gb} GB`;
+  }
+  const d = snap.disk?.[0];
+  if (d) {
+    $('s-disk').textContent = Math.round(d.percent) + '%';
+    $('s-disk-bar').style.width = d.percent + '%';
+    $('s-disk-sub').textContent = `${d.free_gb} GB libres`;
+  }
+  if (snap.uptime) {
+    const h = snap.uptime.uptime_seconds / 3600;
+    $('s-up').textContent = h >= 24 ? `${Math.floor(h/24)} d ${Math.round(h%24)} h` : `${h.toFixed(1)} h`;
+    $('s-up-sub').textContent = (snap.uptime.os || '').split('-')[0];
+  }
+}
+function startDemoFeed() {
+  setInterval(() => applySnapshot({
+    cpu:{overall_percent: 18 + Math.random()*38, per_core_percent:[0,0,0,0,0,0,0,0]},
+    ram:{percent: 34 + Math.random()*14, used_gb: 5.4, total_gb: 16},
+    disk:[{percent: 47, free_gb: 320}],
+    uptime:{uptime_seconds: 3600*7.4, os:'demo'},
+  }), 2000);
+}
+function startStream() {
+  try {
+    const es = new EventSource(withToken(API + '/api/stream'));
+    es.onmessage = ev => applySnapshot(JSON.parse(ev.data));
+    es.onerror = () => { es.close(); startDemoFeed(); };
+  } catch (e) { startDemoFeed(); }
+}
+
+// ---- sistemas page ---------------------------------------------------------
+async function refreshSystems() {
+  if (demoMode) return;
+  const snap = await runAction('system_monitor', 'full_snapshot', {}, { silent: true });
+  if (snap?.data) {
+    const s = snap.data;
+    $('sys-kv').innerHTML = `
+      <div class="kv"><span class="k">Sistema</span><span class="v">${esc(s.uptime?.os || '—')}</span></div>
+      <div class="kv"><span class="k">CPU</span><span class="v accent">${Math.round(s.cpu?.overall_percent ?? 0)}% · ${s.cpu?.per_core_percent?.length || '?'} hilos</span></div>
+      <div class="kv"><span class="k">Memoria</span><span class="v">${s.ram?.used_gb} / ${s.ram?.total_gb} GB</span></div>
+      ${(s.disk||[]).map(d => `<div class="kv"><span class="k">${esc(d.mountpoint)}</span><span class="v">${d.percent}% usado · ${d.free_gb} GB libres</span></div>`).join('')}`;
+  }
+  const procs = await runAction('system_monitor', 'top_processes', { n: 6 }, { silent: true });
+  if (procs?.data) {
+    $('sys-procs').innerHTML = procs.data.map(p =>
+      `<div class="kv"><span class="k">${esc(p.name || '?')} <span class="dim">#${p.pid}</span></span>
+       <span class="v accent">${(p.cpu_percent ?? 0).toFixed(1)}%</span></div>`).join('');
+  }
+  const vms = await runAction('virtualization', 'list_all', {}, { silent: true });
+  if (vms) {
+    const list = vms.data || [];
+    $('sys-vms').innerHTML = list.length
+      ? list.map(v => `<div class="kv"><span class="k">${esc(v.name)} <span class="dim">${esc(v.backend)}</span></span>
+          <span class="v ${v.state==='running'?'accent':''}">${esc(v.state)}</span></div>`).join('')
+      : `<div class="empty">${esc(vms.message || 'Sin hipervisores detectados en este equipo.')}</div>`;
+  }
+}
+$('btn-refresh-sys').onclick = refreshSystems;
+$('btn-refresh-mods').onclick = loadModules;
+
+// ---- seguridad page --------------------------------------------------------
+$('btn-soc-ingest').onclick = async () => {
+  const r = await runAction('soc', 'ingest', {}, { silent: true });
+  const sum = await runAction('soc', 'summary', {}, { silent: true });
+  if (sum) $('soc-summary').innerHTML = `<div class="muted" style="line-height:1.7">${esc(sum.message)}</div>`;
+  const tl = await runAction('soc', 'timeline', {}, { silent: true });
+  const rows = tl?.data || [];
+  $('soc-timeline').innerHTML = rows.length
+    ? rows.slice(-25).reverse().map(a => `<div class="kv">
+        <span class="k">${esc(a.title)} <span class="dim">${esc(a.mitre || '')}</span></span>
+        <span class="v ${a.severity==='HIGH'||a.severity==='CRITICAL'?'accent':''}">${esc(a.severity)}</span></div>`).join('')
+    : '<div class="empty">Sin alertas registradas.</div>';
+};
+$('btn-fim-base').onclick = async () => {
+  const dir = prompt('Carpeta a vigilar:', '.');
+  if (!dir) return;
+  await runAction('soc', 'fim_watch', { directory: dir }, { silent: true });
+  const r = await runAction('soc', 'fim_baseline', {}, { silent: true });
+  $('fim-out').innerHTML = `<div class="muted" style="font-size:11.5px">${esc(r?.message || '')}</div>`;
+};
+$('btn-fim-check').onclick = async () => {
+  const r = await runAction('soc', 'fim_check', {}, { silent: true });
+  if (!r) return;
+  const mass = r.data?.mass_change_suspected;
+  $('fim-out').innerHTML = `<div style="font-size:11.5px;color:${mass ? 'var(--red)' : 'var(--text-muted)'}">${esc(r.message)}</div>`;
+};
+
+// ---- ajustes ---------------------------------------------------------------
+document.querySelectorAll('[data-mode]').forEach(b => b.onclick = async () => {
+  const r = await runAction('ai_brain', 'set_mode', { mode: b.dataset.mode }, { silent: true });
+  if (r?.ok) setModePill(b.dataset.mode);
+});
+document.querySelectorAll('.switch').forEach(sw => sw.onclick = () => sw.classList.toggle('on'));
+async function loadAudit() {
+  if (demoMode) return;
+  const rows = await apiGet('/api/audit_log?tail=25');
+  $('audit-list').innerHTML = rows.length
+    ? rows.reverse().map(r => `<div class="audit-line">
+        <span>${new Date(r.ts*1000).toLocaleTimeString('es-ES')} · ${esc(r.module)}.${esc(r.action)}</span>
+        <span class="st ${esc(r.status)}">${esc(r.status)}</span></div>`).join('')
+    : '<div class="empty">Sin actividad registrada.</div>';
+}
+$('btn-audit').onclick = loadAudit;
+
+// ---- voice buttons (wired to the voice module when present) ----------------
+$('btn-voice').onclick = $('btn-mic').onclick = async () => {
+  goto('hablar');
+  if (MODULES.voice) {
+    waveActiveFlag = true;
+    chatSay('jarvis', 'Escuchando… (el módulo de voz usa el micrófono configurado en el núcleo)');
+    setTimeout(() => { waveActiveFlag = false; }, 2500);
+  } else {
+    chatSay('jarvis', 'El módulo de voz no está cargado en este núcleo.');
+  }
+};
+let waveActiveFlag = false;
+
+// ---- boot ------------------------------------------------------------------
+clearPending();
+greetChat();
+loadModules().then(() => { demoMode ? startDemoFeed() : startStream(); });
+
+// Test hooks used by the automated browser checks
+window.__appTest = {
+  goto,
+  state: () => ({
+    page: document.querySelector('.page.active')?.id,
+    modules: Object.keys(MODULES),
+    demo: demoMode,
+    quickCount: document.querySelectorAll('.quick').length,
+    chatMsgs: document.querySelectorAll('#chat-log .msg').length,
+  }),
+};
+
+</script>
+</body>
+</html>
