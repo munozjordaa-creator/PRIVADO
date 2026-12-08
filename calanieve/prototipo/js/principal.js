@@ -88,14 +88,19 @@ const Principal = {
     window.addEventListener('keyup', e => { if (this.estado !== 'nombre') Entrada.tecla(e.key.toLowerCase(), false); });
     // ficha del nombre
     const f = document.getElementById('nombre'), campo = document.getElementById('campoNombre');
-    f.addEventListener('submit', e => {
-      e.preventDefault();
+    // El botón y la tecla Enter empiezan sin enviar el formulario: dentro de un marco protegido
+    // (como el visor de Claude) el navegador puede bloquear los envíos de formularios.
+    const confirmar = () => {
+      if (this.estado !== 'nombre') return;
       const nombre = this.limpiarNombre(campo.value) || NOMBRES_NIETO[0];
       this.cerrarNombre();
       // En Android, empezar pasa a pantalla completa: pulsar el botón cuenta como toque del jugador.
       if (UI.tactil && !this.yaCompleta && document.fullscreenEnabled && !document.fullscreenElement) { this.yaCompleta = true; this.pantallaCompleta(); }
       this.empezar(this.cargarAlEmpezar, nombre);
-    });
+    };
+    f.addEventListener('submit', e => { e.preventDefault(); confirmar(); });
+    document.getElementById('empezarNombre').addEventListener('click', confirmar);
+    campo.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); confirmar(); } });
     document.getElementById('volverNombre').addEventListener('click', () => this.cerrarNombre());
     campo.addEventListener('input', e => {
       if (e.isComposing) return;
