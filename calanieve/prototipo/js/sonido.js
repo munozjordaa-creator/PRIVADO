@@ -1,0 +1,128 @@
+'use strict';
+/* Sonidos sintetizados en el momento (sin archivos): golpes, pinzas, habilidades, botín y el mar de fondo. */
+
+const Sonido = {
+  ctx: null, master: null, ruido: null, activo: true, _ultimo: {},
+  iniciar() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {}); return; }
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = this.activo ? 0.55 : 0;
+      this.master.connect(this.ctx.destination);
+      const n = this.ctx.sampleRate, b = this.ctx.createBuffer(1, n, n), d = b.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      this.ruido = b;
+      this.mar();
+    } catch (e) { this.ctx = null; }
+  },
+  suspender() { if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {}); },
+  reanudar() { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {}); },
+  alternar() {
+    this.activo = !this.activo;
+    if (this.master) this.master.gain.setTargetAtTime(this.activo ? 0.55 : 0, this.ctx.currentTime, 0.05);
+    return this.activo;
+  },
+  tono(f0, f1, dur, tipo = 'square', vol = 0.15, retraso = 0) {
+    const c = this.ctx;
+    const t = c.currentTime + retraso, o = c.createOscillator(), g = c.createGain();
+    o.type = tipo;
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g);
+    g.connect(this.master);
+    o.start(t);
+    o.stop(t + dur + 0.03);
+  },
+  soplo(dur, f0, f1, q = 1, vol = 0.15, retraso = 0, tipo = 'bandpass') {
+    const c = this.ctx;
+    const t = c.currentTime + retraso, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this.ruido;
+    s.loop = true;
+    f.type = tipo;
+    f.Q.value = q;
+    f.frequency.setValueAtTime(f0, t);
+    f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.02, dur / 3));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f);
+    f.connect(g);
+    g.connect(this.master);
+    s.start(t, Math.random() * 0.5);
+    s.stop(t + dur + 0.03);
+  },
+  // Rumor del mar: ruido grave que sube y baja despacio, como las olas.
+  mar() {
+    const c = this.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    const lfo = c.createOscillator(), lg = c.createGain();
+    s.buffer = this.ruido;
+    s.loop = true;
+    f.type = 'lowpass';
+    f.frequency.value = 420;
+    g.gain.value = 0.05;
+    lfo.frequency.value = 0.11;
+    lg.gain.value = 0.035;
+    lfo.connect(lg);
+    lg.connect(g.gain);
+    s.connect(f);
+    f.connect(g);
+    g.connect(this.master);
+    s.start();
+    lfo.start();
+  },
+  sonar(nombre) {
+    if (!this.ctx || !this.activo || this.ctx.state !== 'running') return;
+    const ahora = this.ctx.currentTime;
+    if (ahora - (this._ultimo[nombre] || 0) < 0.035) return;
+    this._ultimo[nombre] = ahora;
+    const r = 0.9 + Math.random() * 0.2;
+    try {
+      switch (nombre) {
+        case 'tajo': this.soplo(0.13, 700 * r, 2600 * r, 1.1, 0.09); break;
+        case 'golpe': this.soplo(0.08, 1900 * r, 500, 0.8, 0.22); this.tono(150 * r, 60, 0.11, 'sine', 0.3); break;
+        case 'critico':
+          this.soplo(0.1, 2400 * r, 600, 0.9, 0.26); this.tono(170, 55, 0.14, 'sine', 0.36);
+          this.tono(1300 * r, 900, 0.09, 'square', 0.05); break;
+        case 'pinza': this.soplo(0.025, 3600 * r, 3000, 5, 0.16); this.soplo(0.025, 3900 * r, 3300, 5, 0.14, 0.07); break;
+        case 'herido': this.tono(240 * r, 110, 0.18, 'square', 0.09); this.soplo(0.12, 700, 300, 1, 0.14); break;
+        case 'muerte': this.tono(760 * r, 170, 0.28, 'triangle', 0.1); this.soplo(0.4, 1300, 300, 0.7, 0.09, 0.05); break;
+        case 'emerger': this.soplo(0.32, 260 * r, 1100, 0.7, 0.1); break;
+        case 'remolino': this.soplo(0.22, 350, 2400, 1.4, 0.18); this.soplo(0.25, 2400, 500, 1.4, 0.16, 0.2); break;
+        case 'rayo':
+          this.tono(660, 990, 0.36, 'sawtooth', 0.045); this.tono(1320, 1980, 0.36, 'sine', 0.06);
+          this.soplo(0.3, 4000, 7000, 2, 0.04); break;
+        case 'gancho':
+          this.tono(900 * r, 600, 0.06, 'square', 0.07);
+          for (let i = 0; i < 4; i++) this.soplo(0.02, 5200, 4800, 6, 0.08, 0.05 + i * 0.04);
+          break;
+        case 'enganche': this.tono(520 * r, 380, 0.08, 'square', 0.1); this.soplo(0.06, 2000, 900, 2, 0.12); break;
+        case 'esquiva': this.soplo(0.2, 500 * r, 1600, 1, 0.1); break;
+        case 'pocion': this.tono(300, 620, 0.11, 'sine', 0.18); this.tono(340, 700, 0.11, 'sine', 0.16, 0.12); break;
+        case 'monedas': this.tono(1568, 1568, 0.07, 'square', 0.045); this.tono(2093, 2093, 0.12, 'square', 0.04, 0.05); break;
+        case 'objeto': this.tono(523, 784, 0.15, 'triangle', 0.13); break;
+        case 'magico': this.tono(784, 1175, 0.16, 'triangle', 0.13); this.tono(1175, 1568, 0.26, 'sine', 0.08, 0.1); break;
+        case 'recoger': this.tono(880, 1320, 0.06, 'square', 0.05); break;
+        case 'nivel':
+          [523, 659, 784, 1047].forEach((f, i) => this.tono(f, f, 0.16, 'square', 0.07, i * 0.09));
+          this.tono(1047, 1047, 0.6, 'triangle', 0.1, 0.36); this.tono(784, 784, 0.6, 'triangle', 0.08, 0.36); break;
+        case 'baliza':
+          this.tono(392, 784, 0.5, 'triangle', 0.12);
+          [784, 988, 1175].forEach((f, i) => this.tono(f, f, 0.25, 'sine', 0.08, 0.3 + i * 0.1)); break;
+        case 'vacio': this.tono(210, 160, 0.09, 'square', 0.05); break;
+        case 'boton': this.tono(1000, 1000, 0.025, 'square', 0.04); break;
+        case 'explosion': this.soplo(0.55, 900, 90, 0.6, 0.3); this.tono(95, 38, 0.45, 'sine', 0.4); break;
+        case 'aviso': this.tono(660, 660, 0.08, 'square', 0.05); this.tono(660, 660, 0.08, 'square', 0.05, 0.16); break;
+        case 'escudo': this.tono(180, 420, 0.3, 'sine', 0.1); break;
+        case 'virote': this.soplo(0.07, 1500 * r, 3000, 2, 0.12); this.tono(320, 200, 0.05, 'square', 0.05); break;
+        case 'caer': this.tono(400, 90, 0.8, 'triangle', 0.12); this.soplo(0.7, 900, 120, 0.7, 0.12); break;
+        case 'mision': [659, 784, 988].forEach((f, i) => this.tono(f, f, 0.14, 'triangle', 0.09, i * 0.08)); break;
+      }
+    } catch (e) { /* el sonido nunca debe parar el juego */ }
+  },
+};

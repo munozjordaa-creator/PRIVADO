@@ -1,0 +1,233 @@
+'use strict';
+/* Arranque: ajusta el lienzo a la pantalla del móvil, genera el mapa y mueve el bucle del juego. */
+
+const Principal = {
+  cv: null, ctx: null, W: 0, H: 0, esc: 1, estado: 'cargando', vertical: false,
+  camX: 0, camY: 0, encuadrar: true, vineta: null, ultimo: 0, tituloT: 0, guardado: null, zonasTitulo: [],
+  pidePantalla: false, yaCompleta: false,
+
+  iniciar() {
+    this.cv = document.getElementById('lienzo');
+    this.ctx = this.cv.getContext('2d', { alpha: false });
+    this.ajustar();
+    window.addEventListener('resize', () => this.ajustar());
+    window.addEventListener('orientationchange', () => setTimeout(() => this.ajustar(), 250));
+    this.eventos();
+    document.getElementById('aviso').style.display = 'none';
+    this.dibujarCarga();
+    setTimeout(() => this.cargar(), 40);
+  },
+
+  // La imagen se escala por números enteros para que el pixel art se vea nítido. En el móvil la
+  // imagen mide unos 270 píxeles de alto; en pantallas grandes, unos 330.
+  ajustar() {
+    const dpr = window.devicePixelRatio || 1, cw = window.innerWidth, ch = window.innerHeight;
+    const dw = Math.round(cw * dpr), dh = Math.round(ch * dpr);
+    const objetivo = Math.min(cw, ch) <= 500 ? 270 : 330;
+    this.esc = Math.max(1, Math.round(Math.min(dw, dh) / objetivo));
+    this.W = Math.ceil(dw / this.esc);
+    this.H = Math.ceil(dh / this.esc);
+    this.cv.width = this.W;
+    this.cv.height = this.H;
+    this.cv.style.width = (this.W * this.esc / dpr) + 'px';
+    this.cv.style.height = (this.H * this.esc / dpr) + 'px';
+    this.ctx.imageSmoothingEnabled = false;
+    this.vertical = this.H > this.W;
+    UI.disponer(this.W, this.H);
+    this.vineta = this.crearVineta(this.W, this.H);
+    this.encuadrar = true;
+    if (this.estado === 'cargando') this.dibujarCarga();
+  },
+
+  // Oscurece los bordes con un tramado de píxeles; el centro queda iluminado alrededor del personaje.
+  crearVineta(W, H) {
+    const w = W, h = H, P = new Px(w, h), bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+    for (let j = 0; j < h; j++) {
+      for (let i = 0; i < w; i++) {
+        const X = (i - w / 2) * 2 / (W * 0.62), Y = (j - h / 2) * 2 / (H * 0.78), d = Math.sqrt(X * X + Y * Y);
+        const a = suave(0.5, 1.15, d) * 0.55, paso = 0.55 / 6;
+        const q = Math.floor(a / paso + bayer[(j % 4) * 4 + (i % 4)] / 16) * paso;
+        if (q > 0) P.set(i, j, [10, 6, 20, Math.round(q * 255)]);
+      }
+    }
+    return P.lienzo();
+  },
+
+  eventos() {
+    const cv = this.cv;
+    const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * this.W / r.width, (e.clientY - r.top) * this.H / r.height]; };
+    cv.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      Sonido.iniciar();
+      try { cv.setPointerCapture(e.pointerId); } catch (_) { /* nada */ }
+      const [x, y] = pos(e);
+      Entrada.abajo(e.pointerId, x, y);
+    });
+    cv.addEventListener('pointermove', e => { const [x, y] = pos(e); Entrada.mover(e.pointerId, x, y); });
+    const fin = e => Entrada.arriba(e.pointerId);
+    // En el móvil, el navegador solo deja activar el sonido y la pantalla completa al levantar el dedo.
+    cv.addEventListener('pointerup', e => {
+      fin(e);
+      Sonido.iniciar();
+      if (this.pidePantalla) { this.pidePantalla = false; this.pantallaCompleta(); }
+    });
+    cv.addEventListener('pointercancel', fin);
+    cv.addEventListener('lostpointercapture', fin);
+    cv.addEventListener('contextmenu', e => e.preventDefault());
+    window.addEventListener('keydown', e => {
+      const k = e.key.toLowerCase();
+      if ([' ', 'tab', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
+      if (e.repeat) return;
+      Sonido.iniciar();
+      Entrada.tecla(k, true);
+    });
+    window.addEventListener('keyup', e => Entrada.tecla(e.key.toLowerCase(), false));
+    window.addEventListener('blur', () => Entrada.soltarTodo());
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        if (this.estado === 'juego') { if (!UI.panel) UI.abrir('pausa'); Juego.guardar(); }
+        Sonido.suspender();
+      } else Sonido.reanudar();
+    });
+    window.addEventListener('pagehide', () => { if (this.estado === 'juego') Juego.guardar(); });
+  },
+
+  cargar() {
+    Mundo.generar();
+    Juego.prepararSprites();
+    Juego.empezar(false);
+    this.guardado = Juego.leerGuardado();
+    this.estado = 'titulo';
+    requestAnimationFrame(m => { this.ultimo = m; this.bucle(m); });
+  },
+
+  empezar(cargar) {
+    if (!cargar) Juego.borrarGuardado();
+    // En Android, al empezar se pasa a pantalla completa (el iPhone no lo permite en el navegador).
+    if (UI.tactil && !this.yaCompleta && document.fullscreenEnabled && !document.fullscreenElement) { this.yaCompleta = true; this.pidePantalla = true; }
+    Sonido.iniciar();
+    Juego.empezar(cargar);
+    this.estado = 'juego';
+    this.encuadrar = true;
+    UI.panel = null;
+    Entrada.soltarTodo();
+    Sonido.sonar('boton');
+  },
+  tocarTitulo(x, y) {
+    if (this.vertical) return;
+    if (!this.guardado) { this.empezar(false); return; }
+    const z = this.zonasTitulo.find(r => dentro(x, y, r));
+    if (z) this.empezar(z.id === 'seguir');
+  },
+  pantallaCompleta() {
+    const d = document;
+    if (d.fullscreenElement) { d.exitFullscreen().catch(() => {}); return; }
+    const el = d.documentElement;
+    if (!el.requestFullscreen) return;
+    el.requestFullscreen({ navigationUI: 'hide' }).then(() => {
+      try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* nada */ }
+    }).catch(() => {});
+  },
+
+  // ---------------------------------------------------------------- bucle
+  bucle(ms) {
+    requestAnimationFrame(m => this.bucle(m));
+    const dt = Math.min(0.05, Math.max(0, (ms - this.ultimo) / 1000));
+    this.ultimo = ms;
+    const ctx = this.ctx, W = this.W, H = this.H;
+    if (this.estado === 'titulo') {
+      this.tituloT += dt;
+      Juego.tiempo += dt;
+      Mundo.actualizar(dt);
+      const u = -620 + 1250 * (0.5 - 0.5 * Math.cos(this.tituloT * 0.05));
+      this.camX = Math.max(0, Math.min(MW - W, u + OX - W / 2));
+      this.camY = Math.max(0, Math.min(MH - H, Mundo.orilla(u) + 40 - H / 2));
+      Dibujo.mundo(ctx, W, H, this.camX, this.camY);
+      Mundo.dibujarBruma(ctx, Dibujo.cx, Dibujo.cy, W, H, Juego.tiempo);
+      ctx.drawImage(this.vineta, 0, 0);
+      this.dibujarTitulo(ctx, this.tituloT);
+      if (this.vertical) this.dibujarGirar(ctx);
+      return;
+    }
+    if (this.estado !== 'juego') return;
+    const ord = Entrada.ordenes();
+    if (!UI.panel && !this.vertical) Juego.actualizar(dt, ord);
+    const J = Juego.J, [pu, pv] = proy(J.x, J.y);
+    let tx = pu + OX - W / 2, ty = pv - H * 0.56;
+    tx = MW > W ? Math.max(0, Math.min(MW - W, tx)) : (MW - W) / 2;
+    ty = MH > H ? Math.max(0, Math.min(MH - H, ty)) : (MH - H) / 2;
+    if (this.encuadrar) { this.camX = tx; this.camY = ty; this.encuadrar = false; }
+    this.camX += (tx - this.camX) * Math.min(1, dt * 9);
+    this.camY += (ty - this.camY) * Math.min(1, dt * 9);
+    const tb = Juego.temblor, sx = tb ? Math.round(azarEntre(-tb, tb)) : 0, sy = tb ? Math.round(azarEntre(-tb, tb)) : 0;
+    Dibujo.mundo(ctx, W, H, this.camX + sx, this.camY + sy);
+    Mundo.dibujarBruma(ctx, Dibujo.cx, Dibujo.cy, W, H, Juego.tiempo);
+    const [jx, jy] = Dibujo.scr(J.x, J.y);
+    ctx.drawImage(this.vineta, Math.round(jx - W / 2), Math.round(jy - 14 - H / 2));
+    this.rellenarVineta(ctx, Math.round(jx - W / 2), Math.round(jy - 14 - H / 2));
+    Dibujo.etiquetas(ctx);
+    UI.dibujar(ctx);
+    if (UI.panel === 'bolsa') UI.dibujarBolsa(ctx);
+    else if (UI.panel === 'pausa') UI.dibujarPausa(ctx);
+    if (this.vertical) this.dibujarGirar(ctx);
+  },
+  // Si la viñeta se desplaza, se oscurece también la franja que queda al descubierto.
+  rellenarVineta(ctx, x, y) {
+    const W = this.W, H = this.H;
+    ctx.fillStyle = 'rgba(10,6,20,0.55)';
+    if (x > 0) ctx.fillRect(0, 0, x, H);
+    if (x < 0) ctx.fillRect(W + x, 0, -x, H);
+    if (y > 0) ctx.fillRect(0, 0, W, y);
+    if (y < 0) ctx.fillRect(0, H + y, W, -y);
+  },
+
+  // ---------------------------------------------------------------- pantallas
+  dibujarCarga() {
+    const ctx = this.ctx, W = this.W, H = this.H;
+    ctx.fillStyle = '#0c0a12';
+    ctx.fillRect(0, 0, W, H);
+    Fuente.dibujar(ctx, 'Calanieve', W / 2, Math.round(H * 0.4), '#e8c050', '#2a1606', 3, 'c');
+    Fuente.dibujar(ctx, 'Preparando la costa...', W / 2, Math.round(H * 0.4) + 34, '#9aa6b6', null, 1, 'c');
+  },
+  dibujarTitulo(ctx, t) {
+    const W = this.W, H = this.H;
+    ctx.fillStyle = 'rgba(8,5,16,0.42)';
+    ctx.fillRect(0, 0, W, H);
+    const y0 = Math.round(H * 0.15);
+    Fuente.dibujar(ctx, 'Calanieve', W / 2, y0, '#e8c050', '#2a1606', 4, 'c');
+    Fuente.dibujar(ctx, 'El último faro', W / 2, y0 + 38, '#f2ece0', '#1a0e0a', 2, 'c');
+    Fuente.dibujar(ctx, 'Prototipo de combate · fase 1', W / 2, y0 + 60, '#9aa6b6', '#100c14', 1, 'c');
+    this.zonasTitulo = [];
+    const yb = Math.round(H * 0.56);
+    if (this.guardado) {
+      const bw = 200, bh = 24, x = Math.round(W / 2 - bw / 2);
+      [['seguir', `Continuar · nivel ${this.guardado.nivel}`, '#2a4a2a', '#7aff8a'], ['nueva', 'Nueva partida', '#2a2238', '#8a7aa0']].forEach(([id, txt, f, b], i) => {
+        const y = yb + i * (bh + 8);
+        caja(ctx, x, y, bw, bh, f, b);
+        Fuente.dibujar(ctx, txt, W / 2, y + 9, '#f2ece0', null, 1, 'c');
+        this.zonasTitulo.push({ id, x, y, w: bw, h: bh });
+      });
+    } else if (Math.floor(t * 1.6) % 2 === 0) {
+      Fuente.dibujar(ctx, UI.tactil ? 'Toca para empezar' : 'Haz clic para empezar', W / 2, yb + 6, '#ffd75e', '#1a0e0a', 2, 'c');
+    }
+    const ayuda = UI.tactil
+      ? ['Joystick a la izquierda: moverse', 'Botones a la derecha: atacar, habilidades y esquivar']
+      : ['WASD o flechas: moverse · J o espacio: atacar · 1 2 3: habilidades', 'K: esquivar · Q: poción · B: bolsa · P: pausa · M: sonido'];
+    ayuda.forEach((l, i) => Fuente.dibujar(ctx, l, W / 2, H - 26 + i * 11, '#c8bca8', '#100c14', 1, 'c'));
+  },
+  dibujarGirar(ctx) {
+    const W = this.W, H = this.H, t = performance.now() / 1000;
+    ctx.fillStyle = '#0c0a12';
+    ctx.fillRect(0, 0, W, H);
+    const tumbado = Math.floor(t / 1.2) % 2 === 1, pw = tumbado ? 46 : 28, ph = tumbado ? 28 : 46;
+    const x = Math.round(W / 2 - pw / 2), y = Math.round(H * 0.34 - ph / 2);
+    caja(ctx, x, y, pw, ph, '#1e1628', '#e8c050');
+    caja(ctx, x + 3, y + 3, pw - 6, ph - 6, '#2f6d8c', '#2f6d8c');
+    const yt = Math.round(H * 0.34) + 40;
+    Fuente.dibujar(ctx, 'Gira el móvil', W / 2, yt, '#ffd75e', '#100c14', 2, 'c');
+    Fuente.envolver('Calanieve se juega en horizontal', W - 24).forEach((l, i) => Fuente.dibujar(ctx, l, W / 2, yt + 24 + i * 10, '#f2ece0', null, 1, 'c'));
+  },
+};
+
+window.CALANIEVE = { Juego, Mundo, UI, Entrada, Principal, Dibujo, Sonido };
+Principal.iniciar();

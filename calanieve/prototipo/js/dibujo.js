@@ -1,0 +1,418 @@
+'use strict';
+/* Dibujo del mundo: suelo, agua, decorado, personajes, efectos de las habilidades y textos flotantes. */
+
+const Dibujo = {
+  cx: 0, cy: 0, W: 0, H: 0, lista: [],
+
+  // Posición en pantalla de un punto del mundo (x, y en baldosas).
+  scr(x, y) { return [Math.round((x - y) * 16 + OX - this.cx), Math.round((x + y) * 8 - this.cy)]; },
+  visible(sx, sy, m = 60) { return sx > -m && sy > -m && sx < this.W + m && sy < this.H + m * 1.5; },
+
+  mundo(ctx, W, H, camX, camY) {
+    this.W = W; this.H = H; this.cx = Math.round(camX); this.cy = Math.round(camY);
+    const cx = this.cx, cy = this.cy, t = Juego.tiempo, J = Juego.J, SP = Juego.SP;
+    ctx.fillStyle = '#100818';
+    ctx.fillRect(0, 0, W, H);
+    const x0 = Math.max(0, cx), y0 = Math.max(0, cy), x1 = Math.min(MW, cx + W), y1 = Math.min(MH, cy + H);
+    if (x1 > x0 && y1 > y0) ctx.drawImage(Mundo.suelo, x0, y0, x1 - x0, y1 - y0, x0 - cx, y0 - cy, x1 - x0, y1 - y0);
+    Mundo.dibujarAgua(ctx, cx, cy, W, H, t);
+
+    // luz en el suelo alrededor de las balizas encendidas
+    ctx.globalCompositeOperation = 'lighter';
+    for (const b of Mundo.balizas) {
+      if (b.brillo < 0.02) continue;
+      const [sx, sy] = this.scr(b.x, b.y);
+      if (!this.visible(sx, sy, 140)) continue;
+      ctx.globalAlpha = b.brillo * (0.75 + 0.1 * Math.sin(t * 3));
+      const g = brillo(110, '#ffcc66');
+      ctx.drawImage(g, sx - 110, sy - 55);
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+
+    // efectos pegados al suelo
+    for (const f of Juego.efectos) {
+      if (f.tipo === 'explosion' && !f.hecho) {
+        const [sx, sy] = this.scr(f.x, f.y), p = f.t / f.dur;
+        ctx.globalAlpha = Math.floor(t * (6 + p * 14)) % 2 ? 0.9 : 0.45;
+        ctx.drawImage(SP.anilloRojo, sx - 52, sy - 26);
+        ctx.globalAlpha = 1;
+      }
+    }
+    // progreso al encender una baliza
+    for (const b of Mundo.balizas) {
+      if (b.encendida || b.progreso <= 0) continue;
+      const [sx, sy] = this.scr(b.x, b.y), n = 28, lit = Math.floor(b.progreso * n);
+      for (let i = 0; i < n; i++) {
+        const a = -Math.PI / 2 + i / n * 6.283;
+        ctx.fillStyle = i < lit ? '#ffe07a' : 'rgba(20,14,28,0.6)';
+        ctx.fillRect(Math.round(sx + Math.cos(a) * 20), Math.round(sy + Math.sin(a) * 10), 2, 1);
+      }
+    }
+
+    // objetos en el suelo
+    for (const o of Juego.suelo) {
+      const p = Math.min(1, o.t / 0.4), x = o.x0 + (o.x - o.x0) * p, y = o.y0 + (o.y - o.y0) * p;
+      const [sx, sy] = this.scr(x, y);
+      if (!this.visible(sx, sy)) continue;
+      const z = Math.round(Math.sin(Math.PI * p) * 14);
+      const cv = o.tipo === 'arma' ? SP.suelo[o.valor.fam] : SP.suelo[o.tipo];
+      if (o.tipo === 'arma' && o.valor.rareza === 'magico') {
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.6 + 0.3 * Math.sin(t * 4 + o.x);
+        ctx.drawImage(brillo(14, '#5f9bff'), sx - 14, sy - 9 - z);
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
+      }
+      ctx.drawImage(cv, sx - Math.floor(cv.width / 2), sy - cv.height + 2 - z);
+    }
+
+    // decorado, cangrejos y personaje ordenados por profundidad
+    const L = this.lista;
+    L.length = 0;
+    for (const o of Mundo.decor) {
+      if (o.tipo === 'choque') continue;
+      const [sx, sy] = this.scr(o.x, o.y);
+      if (!this.visible(sx, sy, 90)) continue;
+      L.push({ k: o.clave, tipo: 'decor', o, sx, sy });
+    }
+    for (const e of Juego.enemigos) {
+      const [sx, sy] = this.scr(e.x, e.y);
+      if (!this.visible(sx, sy)) continue;
+      L.push({ k: (e.x + e.y) * 8 + (e.estado === 'enterrado' || e.estado === 'despertando' ? -6 : 0), tipo: 'enemigo', o: e, sx, sy });
+    }
+    for (const s of Juego.estelas) {
+      const [sx, sy] = this.scr(s.x, s.y);
+      L.push({ k: (s.x + s.y) * 8 - 0.1, tipo: 'estela', o: s, sx, sy });
+    }
+    {
+      const [sx, sy] = this.scr(J.x, J.y);
+      L.push({ k: (J.x + J.y) * 8, tipo: 'jugador', o: J, sx, sy });
+    }
+    L.sort((a, b) => a.k - b.k);
+    for (const it of L) {
+      if (it.tipo === 'decor') this.decor(ctx, it.o, it.sx, it.sy, t);
+      else if (it.tipo === 'enemigo') this.cangrejo(ctx, it.o, it.sx, it.sy, t);
+      else if (it.tipo === 'estela') {
+        const s = it.o, cv = SP.estela[s.vista][s.volteado ? 'v' : 'n'];
+        ctx.globalAlpha = s.t / 0.25 * 0.55;
+        ctx.drawImage(cv, it.sx - Math.floor(cv.width / 2), it.sy - cv.height + 2);
+        ctx.globalAlpha = 1;
+      } else this.jugador(ctx, it.o, it.sx, it.sy, t);
+    }
+
+    this.proyectiles(ctx);
+    this.efectos(ctx, t);
+    this.particulas(ctx);
+    this.barras(ctx);
+    this.numeros(ctx);
+  },
+
+  decor(ctx, o, sx, sy, t) {
+    if (o.tipo === 'baliza') {
+      const b = o.baliza, cv = Mundo.spriteBaliza[b.encendida ? 1 : 0];
+      ctx.drawImage(sombra(8), sx - 9, sy - 4);
+      ctx.drawImage(cv, sx - Math.floor(cv.width / 2), sy - cv.height + 2);
+      if (b.brillo > 0.02) {
+        const ly = sy - cv.height + 9; // centro del cristal del farol
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = b.brillo * (0.8 + 0.2 * Math.sin(t * 5));
+        ctx.drawImage(brillo(26, '#ffe9a0'), sx - 26, ly - 13);
+        ctx.drawImage(brillo(10, '#ffffff'), sx - 10, ly - 5);
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
+      }
+      return;
+    }
+    ctx.drawImage(o.cv, sx - o.ax, sy - o.ay);
+  },
+
+  jugador(ctx, J, sx, sy, t) {
+    const SP = Juego.SP;
+    let vista = J.vista, volteado = J.volteado;
+    if (J.estado === 'remolino') { const k = Math.floor(J.t / 0.055) % 4; vista = k < 2 ? 'frente' : 'espalda'; volteado = k % 2 === 1; }
+    const set = SP[vista];
+    let m;
+    if (J.moviendo && J.estado !== 'remolino' && J.estado !== 'muerto') m = set.paso[Math.floor(J.paso * 2.6) % 4];
+    else m = set.quieto[J.estado === 'muerto' ? 0 : Math.floor(t * 1.5) % 2];
+    const cv = volteado ? m.v : m.n;
+    let ox = 0, oy = 0;
+    if (J.estado === 'golpeando') {
+      const p = J.t / J.durGolpe, k = p < 0.5 ? p * 2 : (1 - p) * 2;
+      ox = Math.round((J.dir[0] - J.dir[1]) * 1.6 * k);
+      oy = Math.round((J.dir[0] + J.dir[1]) * 1.0 * k);
+    }
+    const x = Math.round(sx - cv.width / 2 + ox), y = sy - cv.height + 2 + oy;
+    ctx.drawImage(sombra(7), sx - 8, sy - 4);
+    if (J.estado === 'muerto') {
+      const p = Math.min(1, J.t / 0.5), h = Math.max(4, Math.round(cv.height * (1 - 0.6 * p)));
+      ctx.globalAlpha = Math.max(0, 1 - Math.max(0, J.t - 1.8));
+      ctx.drawImage(cv, x, sy - h + 2, cv.width, h);
+      ctx.globalAlpha = 1;
+      return;
+    }
+    if (J.invul > 0 && J.estado !== 'esquivando' && Math.floor(t * 16) % 2) ctx.globalAlpha = 0.45;
+    const agua = Mundo.terreno(J.x, J.y) === 1;
+    if (agua) {
+      const corte = 5;
+      ctx.drawImage(cv, 0, 0, cv.width, cv.height - corte, x, y, cv.width, cv.height - corte);
+      ctx.fillStyle = 'rgba(200,232,242,0.85)';
+      const r = 7 + Math.round(Math.sin(t * 6));
+      for (let a = 0; a < 6.283; a += 0.35) ctx.fillRect(Math.round(sx + Math.cos(a) * r), Math.round(sy - corte + 2 + Math.sin(a) * r * 0.4), 1, 1);
+    } else ctx.drawImage(cv, x, y);
+    if (J.flash > 0) {
+      ctx.globalAlpha = Math.min(1, J.flash * 5) * 0.75;
+      ctx.drawImage(SP.herido[vista][volteado ? 'v' : 'n'], x, y);
+    }
+    ctx.globalAlpha = 1;
+    // la radiobaliza del cinturón parpadea en rojo si hay un élite cerca
+    if (vista === 'frente' && Juego.enemigos.some(e => e.elite && Juego.despierto(e) && Juego.dist(J, e) < 9) && Math.floor(t * 4) % 2) {
+      const col = volteado ? cv.width - 1 - 13 : 13;
+      ctx.fillStyle = '#ffb0a0';
+      ctx.fillRect(x + col, y + 19, 1, 1);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.drawImage(brillo(6, '#ff4a3a'), x + col - 6, y + 19 - 3);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+  },
+
+  cangrejo(ctx, e, sx, sy, t) {
+    const SP = Juego.SP, S = e.elite ? SP.elite : SP.cangrejo;
+    if (e.estado === 'enterrado' || e.estado === 'despertando') {
+      const jx = e.estado === 'despertando' ? (Math.floor(t * 30) % 2 ? 1 : -1) : 0;
+      ctx.drawImage(SP.montoncito, sx - 7 + jx, sy - 4);
+      if (e.parpadeo > 0 || e.estado === 'despertando') ctx.drawImage(S.ojos, sx - 3 + jx, sy - 7);
+      return;
+    }
+    ctx.drawImage(sombra(e.elite ? 8 : 7), sx - (e.elite ? 9 : 8), sy - 4);
+    if (e.elite && e.estado !== 'muriendo') {
+      ctx.globalAlpha = 0.55 + 0.35 * Math.sin(t * 5);
+      ctx.drawImage(SP.aura, sx - 15, sy - 7);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.35 + 0.15 * Math.sin(t * 5);
+      ctx.drawImage(brillo(18, '#b04ad0'), sx - 18, sy - 14);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+      if (Math.random() < 0.15) Juego.particula(e.x + azarEntre(-0.4, 0.4), e.y + azarEntre(-0.4, 0.4), 4, 0, 0, 18, 0.6, '#c060f0', { aditivo: true });
+    }
+    let cv = S.a, ox = 0, oy = 0;
+    const w = cv.width, h = cv.height;
+    if (e.estado === 'emergiendo') {
+      const vis = Math.max(1, Math.ceil(h * Math.min(1, e.t / 0.5)));
+      ctx.drawImage(S.a, 0, 0, w, vis, sx - Math.floor(w / 2), sy - vis + 2, w, vis);
+      return;
+    }
+    if (e.estado === 'muriendo') {
+      const p = Math.min(1, e.t / 0.55), hh = Math.max(2, Math.round(h * (1 - 0.6 * p)));
+      ctx.globalAlpha = 1 - p;
+      ctx.drawImage(S.c, sx - Math.floor(w / 2), sy - hh + 2, w, hh);
+      ctx.globalAlpha = 1;
+      return;
+    }
+    if (e.estado === 'preparando') { oy = -1; ox = Math.floor(t * 40) % 2 ? 1 : 0; }
+    else if (e.estado === 'atacando') { cv = S.c; ox = Math.round(e.ladoX * 2 * (1 - e.t / 0.35)); }
+    else if (e.estado === 'enganchado') cv = S.c;
+    else if (e.estado !== 'aturdido') cv = Math.floor(t * 12 + e.angulo * 3) % 2 ? S.a : S.b;
+    const x = sx - Math.floor(w / 2) + ox, y = sy - h + 2 + oy;
+    ctx.drawImage(cv, x, y);
+    if (e.flash > 0) { ctx.globalAlpha = 0.85; ctx.drawImage(S.blanco, x, y); ctx.globalAlpha = 1; }
+    if (e.estado === 'preparando' && e.t > 0.15) {
+      ctx.fillStyle = '#ff5a4a';
+      ctx.fillRect(sx - 1, y - 6, 2, 3);
+      ctx.fillRect(sx - 1, y - 2, 2, 1);
+    }
+    if (e.escudo > 0) { ctx.globalAlpha = 0.85; ctx.drawImage(SP.burbuja, sx - 13, sy - 20); ctx.globalAlpha = 1; }
+    if (e.estado === 'aturdido') {
+      ctx.fillStyle = '#ffe07a';
+      for (let i = 0; i < 3; i++) {
+        const a = t * 6 + i * 2.09;
+        ctx.fillRect(Math.round(sx + Math.cos(a) * 6), Math.round(y - 3 + Math.sin(a) * 2), 1, 1);
+      }
+    }
+  },
+
+  proyectiles(ctx) {
+    const J = Juego.J;
+    for (const p of Juego.proyectiles) {
+      const [sx, sy] = this.scr(p.x, p.y);
+      if (p.tipo === 'virote') {
+        const [tx, ty] = this.scr(p.x - p.dx * 0.55, p.y - p.dy * 0.55);
+        this.linea(ctx, tx, ty - 12, sx, sy - 12, '#8a5a32', 1);
+        ctx.fillStyle = '#eef1f5';
+        ctx.fillRect(sx - 1, sy - 13, 2, 2);
+      } else {
+        const [jx, jy] = this.scr(J.x, J.y), hx = jx + (J.volteado ? 7 : -7), hy = jy - 15;
+        const dx = sx - hx, dy = sy - 12 - hy, n = Math.max(1, Math.floor(Math.hypot(dx, dy) / 3));
+        for (let i = 0; i <= n; i++) {
+          ctx.fillStyle = i % 2 ? '#8a919c' : '#dfe3ea';
+          ctx.fillRect(Math.round(hx + dx * i / n), Math.round(hy + dy * i / n), 2, 1);
+        }
+        ctx.fillStyle = '#dfe3ea';
+        ctx.fillRect(sx - 2, sy - 15, 1, 4);
+        ctx.fillRect(sx - 1, sy - 11, 3, 1);
+        ctx.fillRect(sx + 2, sy - 13, 1, 2);
+      }
+    }
+  },
+
+  // Línea de píxeles gruesa (sin suavizado).
+  linea(ctx, x0, y0, x1, y1, color, g) {
+    x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
+    ctx.fillStyle = color;
+    const dx = Math.abs(x1 - x0), sx = x0 < x1 ? 1 : -1, dy = -Math.abs(y1 - y0), sy = y0 < y1 ? 1 : -1, o = Math.floor((g - 1) / 2);
+    let err = dx + dy, n = 0;
+    for (;;) {
+      ctx.fillRect(x0 - o, y0 - o, g, g);
+      if ((x0 === x1 && y0 === y1) || ++n > 2000) break;
+      const e2 = 2 * err;
+      if (e2 >= dy) { err += dy; x0 += sx; }
+      if (e2 <= dx) { err += dx; y0 += sy; }
+    }
+  },
+
+  efectos(ctx, t) {
+    const J = Juego.J;
+    for (const f of Juego.efectos) {
+      const p = Math.min(1, f.t / f.dur);
+      if (f.tipo === 'tajo') {
+        const a0 = f.ang - f.arco / 2 * Math.PI / 180, a1 = f.ang + f.arco / 2 * Math.PI / 180;
+        const lead = a0 + (a1 - a0) * Math.min(1, p * 1.35), cola = Math.max(a0, lead - (a1 - a0) * 0.65);
+        ctx.globalAlpha = 1 - p * 0.5;
+        for (let a = cola; a <= lead; a += 0.045) {
+          const k = (a - cola) / Math.max(0.001, lead - cola);
+          for (const [R, z] of [[f.radio, 12], [f.radio * 0.8, 13]]) {
+            const [px, py] = this.scr(J.x + Math.cos(a) * R, J.y + Math.sin(a) * R);
+            ctx.fillStyle = k > 0.75 ? '#ffffff' : k > 0.4 ? '#dce6f2' : '#8a9ab4';
+            ctx.fillRect(px, py - z, k > 0.75 && R === f.radio ? 2 : 1, R === f.radio ? 2 : 1);
+          }
+        }
+        ctx.globalAlpha = 1;
+      } else if (f.tipo === 'anillo') {
+        const R = 0.5 + 1.7 * p, k = 1 - p, [jx, jy] = this.scr(J.x, J.y);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.5 * k;
+        ctx.drawImage(brillo(46, '#8aa8e8'), jx - 46, jy - 29);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = k;
+        for (let a = 0; a < 6.283; a += 0.05) {
+          for (const [r, z, g] of [[R, 6, 2], [R * 0.8, 10, 1]]) {
+            const [px, py] = this.scr(J.x + Math.cos(a) * r, J.y + Math.sin(a) * r);
+            ctx.fillStyle = (Math.floor(a * 3 + t * 30) % 3) ? '#eef1f6' : '#9aa2ae';
+            ctx.fillRect(px, py - z, 2, g);
+          }
+        }
+        for (let i = 0; i < 3; i++) {
+          const b = t * 18 + i * 2.09;
+          for (let s = 0; s < 11; s++) {
+            const a = b - s * 0.1, [px, py] = this.scr(J.x + Math.cos(a) * 1.45, J.y + Math.sin(a) * 1.45);
+            ctx.fillStyle = s < 3 ? '#ffffff' : s < 7 ? '#dce6f2' : '#8a9ab4';
+            ctx.fillRect(px, py - 12 - (s % 2), 2, 2);
+          }
+        }
+        ctx.globalAlpha = 1;
+      } else if (f.tipo === 'rayo') {
+        const [ax, ay] = this.scr(f.x, f.y), [bx, by] = this.scr(f.x + f.ux * f.largo, f.y + f.uy * f.largo);
+        const k = 1 - p, temblor = Math.floor(t * 40) % 2;
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.35 * k;
+        this.linea(ctx, ax, ay - 16, bx, by - 12, '#ffb84a', 7 + temblor);
+        ctx.globalAlpha = 0.7 * k;
+        this.linea(ctx, ax, ay - 16, bx, by - 12, '#ffe9a0', 4);
+        ctx.globalAlpha = k;
+        this.linea(ctx, ax, ay - 16, bx, by - 12, '#ffffff', 2);
+        ctx.globalAlpha = k;
+        ctx.drawImage(brillo(18, '#ffe07a'), ax - 18, ay - 16 - 9);
+        ctx.drawImage(brillo(22, '#ffcc66'), bx - 22, by - 12 - 11);
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
+      } else if (f.tipo === 'destello') {
+        const [sx, sy] = this.scr(f.x, f.y), R = 10 + 70 * p;
+        ctx.globalAlpha = 1 - p;
+        ctx.fillStyle = '#ffe07a';
+        for (let a = 0; a < 6.283; a += 0.04) ctx.fillRect(Math.round(sx + Math.cos(a) * R), Math.round(sy + Math.sin(a) * R * 0.5), 2, 1);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.drawImage(brillo(40, '#ffe9a0'), sx - 40, sy - 40);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 1;
+      } else if (f.tipo === 'nivel') {
+        const [sx, sy] = this.scr(J.x, J.y), k = 1 - p;
+        ctx.globalCompositeOperation = 'lighter';
+        for (const [w, a] of [[16, 0.18], [9, 0.3], [4, 0.5]]) {
+          ctx.globalAlpha = a * k;
+          ctx.fillStyle = '#ffd75e';
+          ctx.fillRect(sx - w / 2, sy - 90, w, 90);
+        }
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
+      }
+    }
+  },
+
+  particulas(ctx) {
+    for (const pase of [false, true]) {
+      if (pase) ctx.globalCompositeOperation = 'lighter';
+      for (const p of Juego.particulas) {
+        if (p.aditivo !== pase) continue;
+        const [sx, sy] = this.scr(p.x, p.y);
+        if (!this.visible(sx, sy, 10)) continue;
+        ctx.globalAlpha = Math.max(0, 1 - p.t / p.vida);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(sx, Math.round(sy - p.z), p.tam, p.tam);
+      }
+      ctx.globalAlpha = 1;
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  },
+
+  barras(ctx) {
+    for (const e of Juego.enemigos) {
+      if (!Juego.despierto(e) || (e.vida >= e.vidaMax && !e.elite)) continue;
+      const [sx, sy] = this.scr(e.x, e.y), w = e.elite ? 22 : 14, x = sx - w / 2, y = sy - 20;
+      ctx.fillStyle = '#120a12';
+      ctx.fillRect(x - 1, y - 1, w + 2, 4);
+      ctx.fillStyle = e.elite ? '#c03ae0' : '#e0343c';
+      ctx.fillRect(x, y, Math.max(1, Math.round(w * e.vida / e.vidaMax)), 2);
+    }
+  },
+
+  numeros(ctx) {
+    for (const n of Juego.numeros) {
+      const [sx, sy] = this.scr(n.x, n.y), p = n.t / 0.9, sube = 20 * (1 - (1 - p) * (1 - p));
+      ctx.globalAlpha = p > 0.7 ? (1 - p) / 0.3 : 1;
+      Fuente.dibujar(ctx, n.texto, sx + n.dx, sy - n.z - sube, n.color, '#1a0e0a', n.grande ? 2 : 1, 'c');
+    }
+    ctx.globalAlpha = 1;
+  },
+
+  // Nombres de los objetos del suelo, en el color de su rareza (después de la viñeta, para que se lean).
+  etiquetas(ctx) {
+    const J = Juego.J, usados = [];
+    const poner = (sx, sy, texto, color) => {
+      const w = Fuente.ancho(texto) + 6, h = 11;
+      let x = Math.round(sx - w / 2), y = Math.round(sy);
+      for (let k = 0; k < 6 && usados.some(r => x < r[0] + r[2] && r[0] < x + w && y < r[1] + r[3] && r[1] < y + h); k++) y -= 12;
+      usados.push([x, y, w, h]);
+      ctx.fillStyle = 'rgba(10,8,14,0.8)';
+      ctx.fillRect(x, y, w, h);
+      Fuente.dibujar(ctx, texto, x + 3, y + 2, color);
+    };
+    for (const o of Juego.suelo) {
+      if (o.t < 0.45) continue;
+      const [sx, sy] = this.scr(o.x, o.y);
+      if (!this.visible(sx, sy, 0) || Juego.dist(J, o) > 10) continue;
+      if (o.tipo === 'arma') poner(sx, sy - 22, o.valor.nombre, RAREZAS[o.valor.rareza].color);
+      else if (o.tipo === 'doblones') poner(sx, sy - 18, textoDoblones(o.valor), '#f2e2b0');
+      else poner(sx, sy - 18, 'Poción', '#ff8a8a');
+    }
+    for (const b of Mundo.balizas) {
+      const d = Juego.dist(J, b);
+      if (b.encendida || d > 4.5) continue;
+      const [sx, sy] = this.scr(b.x, b.y);
+      poner(sx, sy - 50, 'Quédate junto a la baliza para encenderla', '#ffe07a');
+    }
+    if (Mundo.cartel && Juego.dist(J, Mundo.cartel) < 3.5) {
+      const [sx, sy] = this.scr(Mundo.cartel.x, Mundo.cartel.y);
+      poner(sx, sy - 26, 'Calanieve: llega en la fase 2', '#f2ece0');
+    }
+  },
+};

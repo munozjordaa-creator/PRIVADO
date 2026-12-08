@@ -1,0 +1,902 @@
+'use strict';
+/* Reglas del juego: el personaje, los cangrejos de bruma, las tres habilidades, el botín y la progresión.
+   Cada frame, la interfaz entrega unas "órdenes" (moverse, atacar, habilidad...) y el juego las aplica.
+   Así, más adelante, las órdenes de un segundo jugador podrán llegar por internet (cooperativo). */
+
+const CLAVE_GUARDADO = 'calanieve-prototipo-v1';
+const DESPIERTOS = new Set(['persiguiendo', 'preparando', 'atacando', 'huyendo', 'aturdido', 'volviendo', 'enganchado']);
+let idObjeto = 1;
+
+const Juego = {
+  tiempo: 0, pausaGolpe: 0, temblor: 0,
+  J: null, enemigos: [], suelo: [], particulas: [], numeros: [], proyectiles: [], efectos: [], estelas: [],
+  avisos: [], cartel: null, oferta: null,
+  mision: 0, progreso: 0, contador: { cangrejos: 0, elites: 0 },
+  SP: null,
+  tiempoReal() { return performance.now() / 1000; },
+
+  // ---------------------------------------------------------------- sprites
+  prepararSprites() {
+    const P = PAL.jugador, pad = f => ['.'.repeat(f[0].length)].concat(f);
+    const cuerpoArriba = f => f.slice(1, 27).concat([f[26]], f.slice(27));
+    const marcos = (base) => {
+      const b = pad(base);
+      const quieto = [b, moverFilas(b, 1, 10, 1)];
+      const paso = [moverFilas(b, 27, 30, -1, 0, 9), cuerpoArriba(b), moverFilas(b, 27, 30, -1, 10, 19), cuerpoArriba(b)];
+      const hacer = f => { const n = sprite(f, P); return { n, v: voltear(n) }; };
+      return { quieto: quieto.map(hacer), paso: paso.map(hacer) };
+    };
+    const blanco = () => [255, 255, 255, 255];
+    const rojo = c => [255, Math.min(255, c[1] * 0.4 + 40), Math.min(255, c[2] * 0.4 + 40), 255];
+    const azul = () => [140, 200, 255, 255];
+    const par = cv => ({ n: cv, v: voltear(cv) });
+    const frente = pad(SPR.jugador), espalda = pad(SPR.jugadorEspalda);
+    const cangrejo = (pal) => {
+      const a = unirFilas(SPR.pinzasAbiertas, SPR.cangrejoCuerpo, SPR.patasA);
+      const b = unirFilas(SPR.pinzasAbiertas, SPR.cangrejoCuerpo, SPR.patasB);
+      const c = unirFilas(SPR.pinzasCerradas, SPR.cangrejoCuerpo, SPR.patasA);
+      return { a: sprite(a, pal), b: sprite(b, pal), c: sprite(c, pal), blanco: sprite(a, pal, blanco), ojos: sprite(SPR.ojos, pal) };
+    };
+    const montoncito = new Px(15, 7);
+    montoncito.elipse(7.5, 4, 7, 2.6, hex('#a88c5a'));
+    montoncito.elipse(7.5, 3.4, 5, 1.8, hex('#c8b080'));
+    const aura = new Px(30, 12);
+    for (let a = 0; a < 6.283; a += 0.05) aura.set(15 + Math.cos(a) * 13.5, 6 + Math.sin(a) * 5, hex('#c060f0'));
+    const burbuja = new Px(26, 24);
+    for (let y = 0; y < 24; y++) for (let x = 0; x < 26; x++) {
+      const dx = (x - 12.5) / 12.5, dy = (y - 11.5) / 11.5, r = dx * dx + dy * dy;
+      if (r < 1 && ((x + y) % 2 === 0 || r > 0.8)) burbuja.set(x, y, r > 0.8 ? [150, 90, 200, 200] : [40, 16, 60, 120]);
+    }
+    const anilloRojo = new Px(104, 52);
+    for (let a = 0; a < 6.283; a += 0.015) {
+      anilloRojo.set(52 + Math.cos(a) * 50, 26 + Math.sin(a) * 24.5, [255, 70, 60, 255]);
+      anilloRojo.set(52 + Math.cos(a) * 48, 26 + Math.sin(a) * 23.5, [255, 140, 90, 160]);
+    }
+    this.SP = {
+      frente: marcos(SPR.jugador), espalda: marcos(SPR.jugadorEspalda),
+      herido: { frente: par(sprite(frente, P, rojo)), espalda: par(sprite(espalda, P, rojo)) },
+      estela: { frente: par(sprite(frente, P, azul, null)), espalda: par(sprite(espalda, P, azul, null)) },
+      cangrejo: cangrejo(PAL.cangrejo), elite: cangrejo(PAL.cangrejoElite),
+      montoncito: montoncito.lienzo(), aura: aura.lienzo(), burbuja: burbuja.lienzo(), anilloRojo: anilloRojo.lienzo(),
+      suelo: {}, armas: {}, habilidades: {},
+    };
+    for (const [k, f] of Object.entries(FAMILIAS)) this.SP.suelo[k] = sprite(SPR[f.suelo], PAL.suelo);
+    this.SP.suelo.pocion = sprite(SPR.sueloPocion, PAL.suelo);
+    this.SP.suelo.doblones = sprite(SPR.sueloMonedas, PAL.suelo);
+    for (const [k, e] of Object.entries(ARTE.armas)) this.SP.armas[k] = spriteArte(e);
+    for (const [k, e] of Object.entries(ARTE.habilidades)) this.SP.habilidades[k] = spriteArte(e);
+    this.SP.habilidades.esquiva = sprite(SPR.iconoEsquiva, PAL.icono);
+    this.SP.bolsa = sprite(SPR.iconoBolsa, PAL.icono);
+    this.SP.pausa = sprite(SPR.iconoPausa, PAL.icono);
+  },
+
+  // ---------------------------------------------------------------- partida
+  nuevoJugador() {
+    return {
+      x: Mundo.inicio.x, y: Mundo.inicio.y, r: 0.3, dir: [1, -0.2], vista: 'frente', volteado: true,
+      nivel: 1, xp: 0, doblones: 12, pociones: 3,
+      arma: { fam: 'espada', nombre: 'Machete oxidado', rareza: 'comun', nivel: 1, dano: 9, afijos: [], id: 0 },
+      bolsa: [], vida: 1, luz: 1, s: null,
+      estado: 'normal', t: 0, cdAtaque: 0, cdHab: [0, 0, 0], cdEsquiva: 0, cdPocion: 0,
+      invul: 0, flash: 0, paso: 0, moviendo: false, objetivo: null, balizaActual: 0, sinCombate: 10,
+      golpeHecho: false, impactos: 0, empujeLunge: 0,
+    };
+  },
+  empezar(cargar) {
+    this.enemigos = []; this.suelo = []; this.particulas = []; this.numeros = []; this.proyectiles = [];
+    this.efectos = []; this.avisos = []; this.estelas = []; this.cartel = null; this.oferta = null;
+    this.mision = 0; this.progreso = 0; this.contador = { cangrejos: 0, elites: 0 };
+    Mundo.balizas.forEach((b, i) => { b.encendida = i === 0; b.progreso = 0; b.brillo = i === 0 ? 1 : 0; });
+    Mundo.limiteBruma = Mundo.limiteBrumaObjetivo = 330;
+    this.J = this.nuevoJugador();
+    const g = cargar ? this.leerGuardado() : null;
+    if (g) this.aplicarGuardado(g);
+    this.recalcular();
+    this.J.vida = this.J.s.vidaMax;
+    this.J.luz = this.J.s.luzMax;
+    for (const n of Mundo.nidos) { n.vivos = 0; n.espera = 0; this.poblarNido(n); }
+    this.ayuda = g ? {} : { ataque: true, habilidades: true, bolsa: true, pocion: true };
+    if (!g) {
+      this.aviso(this.tactil() ? 'Arrastra el pulgar por la izquierda para caminar' : 'Camina con WASD o con las flechas', '#f2ece0', 5);
+      this.aviso('Los cangrejos de bruma se esconden bajo la arena', '#f2ece0', 5);
+    } else this.aviso('Partida recuperada: nivel ' + this.J.nivel, '#f2ece0', 3);
+  },
+
+  // ---------------------------------------------------------------- estadísticas (capítulo 15)
+  calcular(arma) {
+    const J = this.J, f = FAMILIAS[arma.fam], a = 10 + J.nivel;
+    const af = id => arma.afijos.filter(x => x.id === id).reduce((s, x) => s + x.v, 0);
+    const vel = BAL.velBonus(a);
+    const danoArma = arma.dano * (1 + af('afilado') / 100);
+    const s = {
+      ataque: a, defensa: a, velocidad: a, vidaAttr: a, luzAttr: a,
+      vidaMax: BAL.vidaMax(J.nivel, a) + af('robusto'),
+      luzMax: BAL.luzMax(a) + af('luminoso'),
+      velMov: 5.2 * (1 + vel),
+      velAtq: f.vel * (1 + vel) * (1 + af('veloz') / 100),
+      crit: BAL.critBase + f.crit + af('certero') / 100,
+      danoArma, danoBase: danoArma * (1 + a / 100), bruma: 1 + 0.005 * a,
+    };
+    s.dps = s.danoBase * s.velAtq * (1 + s.crit * (BAL.critMult - 1));
+    return s;
+  },
+  recalcular() {
+    const J = this.J;
+    J.s = this.calcular(J.arma);
+    J.vida = Math.min(J.vida, J.s.vidaMax);
+    J.luz = Math.min(J.luz, J.s.luzMax);
+  },
+
+  // ---------------------------------------------------------------- utilidades
+  dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); },
+  tactil() { return typeof UI !== 'undefined' && UI.tactil; },
+  // Consejo que solo se muestra la primera vez que hace falta.
+  consejo(clave, tactil, teclado, dur = 4.5) {
+    if (!this.ayuda || !this.ayuda[clave]) return;
+    this.ayuda[clave] = false;
+    this.aviso(this.tactil() ? tactil : teclado, '#ffd75e', dur);
+  },
+  despierto(e) { return DESPIERTOS.has(e.estado); },
+  objetivoCercano(rango, preferido) {
+    const J = this.J;
+    if (preferido && this.despierto(preferido) && preferido.vida > 0 && this.dist(J, preferido) <= rango * 1.25) return preferido;
+    let mejor = null, mejorP = Infinity;
+    for (const e of this.enemigos) {
+      if (!this.despierto(e) || e.vida <= 0) continue;
+      const dx = e.x - J.x, dy = e.y - J.y, d = Math.hypot(dx, dy);
+      if (d > rango) continue;
+      const frente = d > 0 ? (dx * J.dir[0] + dy * J.dir[1]) / d : 1;
+      const p = d - 0.6 * frente;
+      if (p < mejorP) { mejorP = p; mejor = e; }
+    }
+    return mejor;
+  },
+  aviso(texto, color = '#f2ece0', dur = 2.6) {
+    this.avisos.push({ texto, color, t: dur, dur });
+    if (this.avisos.length > 4) this.avisos.shift();
+  },
+  anunciar(texto, sub, color, dur = 2.2) { this.cartel = { texto, sub, color, t: dur, dur }; },
+  // Número flotante; si cae encima de otro reciente, sube un poco para que se lean los dos.
+  numero(x, y, texto, color, grande = false, z = 22) {
+    const dx = azarEntre(-11, 11), u = (x - y) * 16 + dx, v = (x + y) * 8;
+    let zz = z + azarEntre(0, 4);
+    for (let pase = 0; pase < 2; pase++) {
+      for (const n of this.numeros) {
+        if (n.t > 0.35) continue;
+        const nu = (n.x - n.y) * 16 + n.dx, nv = (n.x + n.y) * 8 - n.z;
+        if (Math.abs(nu - u) < 22 && Math.abs(nv - (v - zz)) < 9) zz = v - nv + 10;
+      }
+    }
+    this.numeros.push({ x, y, z: zz, texto: String(texto), color, grande, t: 0, dx });
+  },
+  particula(x, y, z, vx, vy, vz, vida, color, o = {}) {
+    if (this.particulas.length > 500) return;
+    this.particulas.push({ x, y, z, vx, vy, vz, t: 0, vida, color, tam: o.tam || 1, g: o.g || 0, aditivo: !!o.aditivo });
+  },
+  rafaga(x, y, n, color, o = {}) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 6.283, v = azarEntre(o.vmin || 1, o.vmax || 3);
+      this.particula(x, y, o.z || 8, Math.cos(a) * v, Math.sin(a) * v, azarEntre(o.vzmin || 20, o.vzmax || 60),
+        azarEntre(o.tmin || 0.3, o.tmax || 0.6), Array.isArray(color) ? color[i % color.length] : color, o);
+    }
+  },
+
+  // ---------------------------------------------------------------- cangrejos y nidos
+  nivelZona(z) { return [azarEntero(1, 2), azarEntero(3, 4), azarEntero(5, 6)][z]; },
+  poblarNido(n) {
+    const cantidad = [azarEntero(2, 3), azarEntero(3, 5), azarEntero(3, 5)][n.zona];
+    const conElite = Math.random() < n.elite;
+    for (let i = 0; i < cantidad; i++) {
+      let x = n.x, y = n.y;
+      for (let k = 0; k < 12; k++) {
+        const a = Math.random() * 6.283, r = 0.6 + Math.random() * 1.6;
+        if (Mundo.libre(n.x + Math.cos(a) * r, n.y + Math.sin(a) * r, 0.35) && Mundo.terreno(n.x + Math.cos(a) * r, n.y + Math.sin(a) * r) >= 2) {
+          x = n.x + Math.cos(a) * r; y = n.y + Math.sin(a) * r; break;
+        }
+      }
+      this.enemigos.push(this.crearCangrejo(n, x, y, conElite && i === 0));
+      n.vivos++;
+    }
+    n.espera = 0;
+  },
+  crearCangrejo(nido, x, y, elite) {
+    const nivel = this.nivelZona(nido.zona);
+    const e = {
+      tipo: 'cangrejo', nido, x, y, hx: x, hy: y, r: 0.32, nivel, elite, mods: [], nombre: '',
+      vidaMax: BAL.vidaEnemigo(nivel), dano: BAL.golpeEnemigo(nivel), estado: 'enterrado', t: Math.random() * 3,
+      vx: 0, vy: 0, flash: 0, cdAtaque: 0, escudo: 0, tEscudo: 2, angulo: Math.random() * 6.283, retraso: 0,
+      yaHuyo: false, ladoX: 1, aturdidoDur: 0, parpadeo: Math.random() * 4,
+    };
+    if (elite) {
+      e.vidaMax *= BAL.elite.vida;
+      e.dano *= BAL.elite.dano;
+      e.r = 0.36;
+      e.nombre = NOMBRES_ELITE[azarEntero(0, NOMBRES_ELITE.length - 1)];
+      const mods = Object.keys(MODS_ELITE).sort(() => Math.random() - 0.5);
+      e.mods = mods.slice(0, nido.zona === 2 ? 2 : 1);
+    }
+    e.vida = e.vidaMax;
+    return e;
+  },
+  despertarNido(n) {
+    this.consejo('ataque', 'Mantén pulsada la espada para atacar', 'Mantén pulsada J o la barra espaciadora para atacar');
+    for (const e of this.enemigos) {
+      if (e.nido === n && e.estado === 'enterrado') { e.estado = 'despertando'; e.retraso = azarEntre(0, 0.45); e.t = 0; }
+    }
+  },
+  enBruma(x, y) { return Mundo.intensidadBruma((x - y) * 16) > 0.5; },
+
+  actualizarEnemigo(e, dt) {
+    const J = this.J;
+    e.t += dt; e.flash -= dt; e.cdAtaque -= dt; e.parpadeo -= dt;
+    if (e.parpadeo < -0.15) e.parpadeo = azarEntre(2, 5);
+    if (e.vx || e.vy) {
+      Mundo.mover(e, e.vx * dt, e.vy * dt, e.r);
+      const k = Math.pow(0.004, dt);
+      e.vx *= k; e.vy *= k;
+      if (Math.abs(e.vx) + Math.abs(e.vy) < 0.05) e.vx = e.vy = 0;
+    }
+    const dx = J.x - e.x, dy = J.y - e.y, d = Math.hypot(dx, dy) || 0.001;
+    const vivo = J.estado !== 'muerto';
+    const rapido = e.mods.includes('rapido') ? 1.35 : 1;
+    if (e.mods.includes('escudo') && this.despierto(e)) {
+      e.tEscudo -= dt;
+      if (e.tEscudo <= 0) { e.escudo = 2.5; e.tEscudo = 7.5; Sonido.sonar('escudo'); }
+    }
+    e.escudo -= dt;
+    const andar = (tx, ty, vel) => {
+      const ax = tx - e.x, ay = ty - e.y, L = Math.hypot(ax, ay);
+      if (L < 0.02) return;
+      const paso = Math.min(L, vel * dt);
+      Mundo.mover(e, ax / L * paso, ay / L * paso, e.r);
+      const su = ax - ay;
+      if (Math.abs(su) > 0.05) e.ladoX = su > 0 ? 1 : -1;
+    };
+    switch (e.estado) {
+      case 'enterrado':
+        if (vivo && d < 4.6) this.despertarNido(e.nido);
+        break;
+      case 'despertando':
+        e.retraso -= dt;
+        if (e.retraso <= 0) {
+          e.estado = 'emergiendo'; e.t = 0;
+          Sonido.sonar('emerger');
+          this.rafaga(e.x, e.y, 9, ['#d3ba86', '#bba06e', '#e2cf9f'], { vmin: 0.5, vmax: 2, vzmin: 30, vzmax: 70, g: 200, z: 2, tmin: 0.3, tmax: 0.55 });
+        }
+        break;
+      case 'emergiendo':
+        if (e.t > 0.5) { e.estado = 'persiguiendo'; e.t = 0; }
+        break;
+      case 'persiguiendo': {
+        const casa = Math.hypot(e.x - e.hx, e.y - e.hy);
+        if (!vivo || d > 15 || casa > 20) { e.estado = 'volviendo'; e.t = 0; break; }
+        if (!e.elite && e.vida < e.vidaMax * 0.25 && !e.yaHuyo) { e.estado = 'huyendo'; e.t = 0; e.yaHuyo = true; break; }
+        let tx = J.x, ty = J.y;
+        if (d < 2.4) { tx = J.x - Math.cos(e.angulo) * 0.95; ty = J.y - Math.sin(e.angulo) * 0.95; }
+        const cerca = d < 3;
+        const vel = (cerca ? ((e.t % 0.55) < 0.32 ? 5.2 : 0.7) : 3.1) * rapido;
+        if (d <= 1.0 + J.r && e.cdAtaque <= 0) { e.estado = 'preparando'; e.t = 0; break; }
+        if (d > 0.85) andar(tx, ty, vel);
+        break;
+      }
+      case 'preparando':
+        if (Math.abs(dx - dy) > 0.05) e.ladoX = dx - dy > 0 ? 1 : -1;
+        if (e.t >= (rapido > 1 ? 0.3 : 0.45)) {
+          e.estado = 'atacando'; e.t = 0;
+          Sonido.sonar('pinza');
+          if (vivo && d <= 1.45) this.herirJugador(e.dano * (this.enBruma(e.x, e.y) ? 1.3 : 1), e.nivel);
+          Mundo.mover(e, dx / d * 0.15, dy / d * 0.15, e.r);
+        }
+        break;
+      case 'atacando':
+        if (e.t >= 0.35) { e.estado = 'persiguiendo'; e.t = 0; e.cdAtaque = rapido > 1 ? 0.4 : 0.8; }
+        break;
+      case 'huyendo':
+        andar(e.x - dx / d * 3, e.y - dy / d * 3, 3.8);
+        if (e.t > 2.4) { e.estado = 'persiguiendo'; e.t = 0; }
+        break;
+      case 'aturdido':
+        if (e.t >= e.aturdidoDur) { e.estado = 'persiguiendo'; e.t = 0; }
+        break;
+      case 'volviendo':
+        andar(e.hx, e.hy, 3.4);
+        if (vivo && d < 3.5 && e.t > 1) { e.estado = 'persiguiendo'; e.t = 0; break; }
+        if (Math.hypot(e.x - e.hx, e.y - e.hy) < 0.3) { e.estado = 'enterrado'; e.vida = e.vidaMax; e.yaHuyo = false; e.t = 0; }
+        break;
+      case 'muriendo':
+        if (e.t > 0.55) e.borrar = true;
+        break;
+    }
+  },
+  separar() {
+    const E = this.enemigos, J = this.J;
+    for (let i = 0; i < E.length; i++) {
+      const a = E[i];
+      if (!this.despierto(a) || a.estado === 'enganchado') continue;
+      for (let j = i + 1; j < E.length; j++) {
+        const b = E[j];
+        if (!this.despierto(b) || b.estado === 'enganchado') continue;
+        const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), m = a.r + b.r;
+        if (d < m && d > 0.0001) {
+          const p = (m - d) / 2;
+          Mundo.mover(a, -dx / d * p, -dy / d * p, a.r);
+          Mundo.mover(b, dx / d * p, dy / d * p, b.r);
+        }
+      }
+      if (J.estado !== 'esquivando') {
+        const dx = a.x - J.x, dy = a.y - J.y, d = Math.hypot(dx, dy), m = a.r + J.r;
+        if (d < m && d > 0.0001) Mundo.mover(a, dx / d * (m - d), dy / d * (m - d), a.r);
+      }
+    }
+  },
+
+  // ---------------------------------------------------------------- daño
+  danar(e, mult, o = {}) {
+    const J = this.J;
+    if (e.vida <= 0 || !this.despierto(e)) return false;
+    if (e.escudo > 0) {
+      this.numero(e.x, e.y, 'INMUNE', '#c080ff');
+      this.rafaga(e.x, e.y, 3, '#c080ff', { aditivo: true, tmin: 0.15, tmax: 0.3, z: 10 });
+      return false;
+    }
+    const crit = Math.random() < J.s.crit;
+    let dano = J.s.danoBase * mult * azarEntre(0.9, 1.1) * J.s.bruma;
+    if (crit) dano *= BAL.critMult;
+    dano = Math.max(1, Math.round(dano));
+    e.vida -= dano;
+    e.flash = 0.1;
+    this.numero(e.x, e.y, dano, crit ? '#ff9a3a' : '#f2ece0', crit);
+    Sonido.sonar(crit ? 'critico' : 'golpe');
+    this.rafaga(e.x, e.y, crit ? 7 : 4, crit ? ['#ffe07a', '#ff9a3a', '#ffffff'] : ['#ffffff', '#ffe9a0'],
+      { aditivo: true, vmin: 2, vmax: 5, vzmin: 10, vzmax: 50, tmin: 0.1, tmax: 0.25, z: 10 });
+    if (crit) { this.pausaGolpe = 0.05; this.temblor = Math.max(this.temblor, 2); }
+    if (o.empuje && e.estado !== 'enganchado') {
+      const dx = e.x - (o.ox ?? J.x), dy = e.y - (o.oy ?? J.y), d = Math.hypot(dx, dy) || 1;
+      const k = e.elite ? 0.4 : 1;
+      e.vx += dx / d * o.empuje * k; e.vy += dy / d * o.empuje * k;
+    }
+    if (e.estado === 'preparando' && !e.elite && o.interrumpe) { e.estado = 'persiguiendo'; e.t = 0; e.cdAtaque = 0.3; }
+    J.sinCombate = 0;
+    if (e.vida <= 0) this.matar(e);
+    return true;
+  },
+  matar(e) {
+    const J = this.J;
+    e.vida = 0; e.estado = 'muriendo'; e.t = 0; e.vx *= 0.3; e.vy *= 0.3;
+    e.nido.vivos--;
+    Sonido.sonar('muerte');
+    this.rafaga(e.x, e.y, e.elite ? 18 : 10, ['#8a52a6', '#5e3c76', '#c8a0e0'], { vmin: 0.3, vmax: 1.2, vzmin: 8, vzmax: 25, tmin: 0.5, tmax: 1.1, z: 6, tam: 2 });
+    let xp = BAL.xpEnemigo(e.nivel) * (e.elite ? BAL.elite.xp : 1);
+    if (J.nivel - e.nivel >= 5) xp *= 0.1;
+    this.ganarXP(xp);
+    this.contador.cangrejos++;
+    if (this.contador.cangrejos === 2) this.consejo('habilidades', 'Los botones de colores son habilidades: gastan Luz', 'Las teclas 1, 2 y 3 son habilidades: gastan Luz', 5);
+    this.progresoMision('matar');
+    if (e.elite) {
+      this.contador.elites++;
+      this.progresoMision('elite');
+      if (e.mods.includes('explosivo')) this.efectos.push({ tipo: 'explosion', x: e.x, y: e.y, t: 0, dur: 1.0, dano: e.dano, nivel: e.nivel });
+    }
+    this.soltarBotin(e);
+  },
+  herirJugador(dano, nivel) {
+    const J = this.J;
+    if (J.invul > 0 || J.estado === 'muerto') return;
+    const d = Math.max(1, Math.round(dano * (1 - BAL.reduccion(J.s.defensa, nivel))));
+    J.vida -= d;
+    J.flash = 0.2;
+    J.sinCombate = 0;
+    this.numero(J.x, J.y, d, '#ff5a5a', false, 30);
+    Sonido.sonar('herido');
+    this.temblor = Math.max(this.temblor, 2.5);
+    if (J.vida <= 0) this.morir();
+    else if (J.vida < J.s.vidaMax * 0.35 && J.pociones > 0) this.consejo('pocion', 'Te queda poca vida: toca la poción roja de la izquierda', 'Te queda poca vida: pulsa Q para beber una poción');
+  },
+
+  // ---------------------------------------------------------------- el personaje
+  actualizarJugador(dt, ord) {
+    const J = this.J, s = J.s;
+    J.cdAtaque -= dt; J.cdEsquiva -= dt; J.cdPocion -= dt; J.invul -= dt; J.flash -= dt;
+    for (let i = 0; i < 3; i++) J.cdHab[i] -= dt;
+    J.t += dt;
+    if (J.estado === 'muerto') {
+      if (J.t > 2.8) this.reaparecer();
+      return;
+    }
+    J.luz = Math.min(s.luzMax, J.luz + 3.5 * dt);
+    J.sinCombate += dt;
+    if (J.sinCombate > 4) J.vida = Math.min(s.vidaMax, J.vida + s.vidaMax * 0.04 * dt);
+
+    if (ord.pocion) this.beberPocion();
+    if (ord.esquivar) this.esquivar(ord.mover);
+    for (let i = 0; i < 3; i++) if (ord.habilidad[i]) this.lanzar(i);
+
+    let mx = ord.mover[0], my = ord.mover[1], factor = 1;
+    const usaJoystick = Math.hypot(mx, my) > 0.1;
+    const fam = FAMILIAS[J.arma.fam];
+
+    switch (J.estado) {
+      case 'esquivando': {
+        Mundo.mover(J, J.esqDir[0] * 14 * dt, J.esqDir[1] * 14 * dt, J.r);
+        if (Math.floor(J.t / 0.04) !== Math.floor((J.t - dt) / 0.04)) this.estelas.push({ x: J.x, y: J.y, t: 0.25, vista: J.vista, volteado: J.volteado });
+        if (J.t >= 0.24) { J.estado = 'normal'; J.t = 0; }
+        mx = my = 0;
+        break;
+      }
+      case 'golpeando':
+        if (!J.golpeHecho && J.t >= J.impacto) { J.golpeHecho = true; this.resolverGolpe(); }
+        if (J.t >= J.durGolpe) { J.estado = 'normal'; J.t = 0; }
+        factor = 0.25;
+        break;
+      case 'remolino':
+        if (J.impactos === 0 && J.t >= 0.08) { J.impactos = 1; this.golpeRemolino(); }
+        if (J.impactos === 1 && J.t >= 0.28) { J.impactos = 2; this.golpeRemolino(); }
+        if (J.t >= 0.45) { J.estado = 'normal'; J.t = 0; }
+        factor = 0.65;
+        break;
+      case 'lanzando':
+        if (J.t >= 0.25) { J.estado = 'normal'; J.t = 0; }
+        factor = 0;
+        break;
+    }
+
+    // atacar: apunta solo al enemigo más cercano y, si está lejos, se acerca a él
+    J.acercando = false;
+    if (ord.atacar && J.estado === 'normal') {
+      const obj = this.objetivoCercano(fam.distancia ? 8.5 : 4.5, J.objetivo);
+      J.objetivo = obj;
+      const alcance = obj ? fam.alcance + obj.r + 0.05 : 0;
+      if (obj && !fam.distancia && this.dist(J, obj) > alcance) {
+        if (!usaJoystick && (obj.estado !== 'huyendo' || this.dist(J, obj) < 2.5)) { J.acercando = true; const d = this.dist(J, obj); mx = (obj.x - J.x) / d; my = (obj.y - J.y) / d; }
+      } else if (J.cdAtaque <= 0) this.iniciarAtaque(obj, ord.mover);
+    }
+
+    const L = Math.hypot(mx, my);
+    J.moviendo = false;
+    if (L > 0.05 && factor > 0 && J.estado !== 'esquivando') {
+      const agua = Mundo.terreno(J.x, J.y) === 1 ? 0.75 : 1;
+      const v = s.velMov * factor * agua * Math.min(1, L);
+      const x0 = J.x, y0 = J.y;
+      Mundo.mover(J, mx / L * v * dt, my / L * v * dt, J.r);
+      const recorrido = Math.hypot(J.x - x0, J.y - y0);
+      J.paso += recorrido;
+      J.moviendo = recorrido > 0.001;
+      if (J.estado === 'normal') this.orientar(mx / L, my / L);
+    }
+    for (const e of this.estelas) e.t -= dt;
+    this.estelas = this.estelas.filter(e => e.t > 0);
+    this.recoger();
+    this.balizas(dt);
+  },
+  orientar(dx, dy) {
+    const J = this.J;
+    J.dir = [dx, dy];
+    const su = dx - dy, sv = (dx + dy) / 2, L = Math.hypot(su, sv) || 1;
+    J.vista = sv / L < -0.4 ? 'espalda' : 'frente';
+    if (Math.abs(su / L) > 0.15) J.volteado = su > 0;
+  },
+  iniciarAtaque(obj, mov) {
+    const J = this.J, s = J.s;
+    if (obj) { const d = this.dist(J, obj) || 1; this.orientar((obj.x - J.x) / d, (obj.y - J.y) / d); }
+    else if (Math.hypot(mov[0], mov[1]) > 0.1) { const L = Math.hypot(mov[0], mov[1]); this.orientar(mov[0] / L, mov[1] / L); }
+    J.estado = 'golpeando'; J.t = 0;
+    J.durGolpe = Math.min(0.32, 0.62 / s.velAtq);
+    J.impacto = J.durGolpe * 0.42;
+    J.golpeHecho = false;
+    J.cdAtaque = 1 / s.velAtq;
+    const fam = FAMILIAS[J.arma.fam];
+    if (fam.distancia) return;
+    Sonido.sonar('tajo');
+    this.efectos.push({ tipo: 'tajo', x: J.x, y: J.y, ang: Math.atan2(J.dir[1], J.dir[0]), arco: fam.arco, radio: fam.alcance * 0.85, t: 0, dur: J.durGolpe * 0.9 });
+  },
+  resolverGolpe() {
+    const J = this.J, fam = FAMILIAS[J.arma.fam];
+    if (fam.distancia) {
+      const obj = this.objetivoCercano(8.5, J.objetivo);
+      let dx = J.dir[0], dy = J.dir[1];
+      if (obj) { const d = this.dist(J, obj) || 1; dx = (obj.x - J.x) / d; dy = (obj.y - J.y) / d; }
+      this.proyectiles.push({ tipo: 'virote', x: J.x + dx * 0.4, y: J.y + dy * 0.4, dx, dy, recorrido: 0 });
+      Sonido.sonar('virote');
+      return;
+    }
+    let tocados = 0;
+    const medio = fam.arco / 2 * Math.PI / 180;
+    for (const e of this.enemigos) {
+      if (!this.despierto(e)) continue;
+      const dx = e.x - J.x, dy = e.y - J.y, d = Math.hypot(dx, dy);
+      if (d > fam.alcance + e.r) continue;
+      if (d > 0.55) {
+        const cos = (dx * J.dir[0] + dy * J.dir[1]) / d;
+        if (Math.acos(Math.max(-1, Math.min(1, cos))) > medio) continue;
+      }
+      if (this.danar(e, 1, { empuje: 2.4, interrumpe: true })) tocados++;
+    }
+    if (tocados) J.luz = Math.min(J.s.luzMax, J.luz + 3);
+  },
+  golpeRemolino() {
+    const J = this.J;
+    let tocados = 0;
+    for (const e of this.enemigos) {
+      if (this.despierto(e) && this.dist(J, e) <= 2.1 + e.r && this.danar(e, 0.9, { empuje: 4.5, interrumpe: true })) tocados++;
+    }
+    if (tocados) this.temblor = Math.max(this.temblor, 2);
+  },
+  lanzar(i) {
+    const J = this.J, h = HABILIDADES[i];
+    if (J.estado === 'esquivando' || J.estado === 'muerto') return;
+    if (J.cdHab[i] > 0) { Sonido.sonar('vacio'); return; }
+    if (J.luz < h.coste) {
+      Sonido.sonar('vacio');
+      if (!this.avisos.some(a => a.texto === 'Falta Luz')) this.aviso('Falta Luz', '#ffd75e', 1.2);
+      return;
+    }
+    if (h.id === 'remolino') {
+      J.estado = 'remolino'; J.t = 0; J.impactos = 0;
+      this.efectos.push({ tipo: 'anillo', x: J.x, y: J.y, t: 0, dur: 0.45 });
+      Sonido.sonar('remolino');
+    } else if (h.id === 'rayo') {
+      const obj = this.objetivoCercano(8, J.objetivo);
+      if (obj) { const d = this.dist(J, obj) || 1; this.orientar((obj.x - J.x) / d, (obj.y - J.y) / d); }
+      const [dx, dy] = J.dir, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, largo = 7;
+      J.estado = 'lanzando'; J.t = 0;
+      for (const e of this.enemigos) {
+        if (!this.despierto(e)) continue;
+        const ex = e.x - J.x, ey = e.y - J.y, p = ex * ux + ey * uy;
+        if (p < 0 || p > largo + e.r) continue;
+        if (Math.abs(ex * uy - ey * ux) <= 0.55 + e.r) this.danar(e, 2.2, { empuje: 1.6, interrumpe: true });
+      }
+      this.efectos.push({ tipo: 'rayo', x: J.x, y: J.y, ux, uy, largo, t: 0, dur: 0.38 });
+      for (let k = 0; k < 14; k++) {
+        const p = Math.random() * largo;
+        this.particula(J.x + ux * p, J.y + uy * p, 12 + Math.random() * 6, azarEntre(-0.5, 0.5), azarEntre(-0.5, 0.5), azarEntre(5, 25),
+          azarEntre(0.3, 0.6), Math.random() > 0.5 ? '#fff6d2' : '#ffd75e', { aditivo: true });
+      }
+      Sonido.sonar('rayo');
+      this.temblor = Math.max(this.temblor, 1.5);
+    } else if (h.id === 'gancho') {
+      const obj = this.objetivoCercano(6.5, J.objetivo);
+      if (!obj) {
+        Sonido.sonar('vacio');
+        if (!this.avisos.some(a => a.texto === 'Ningún enemigo cerca')) this.aviso('Ningún enemigo cerca', '#c8c8c8', 1.2);
+        return;
+      }
+      const d = this.dist(J, obj) || 1;
+      this.orientar((obj.x - J.x) / d, (obj.y - J.y) / d);
+      this.proyectiles.push({ tipo: 'gancho', x: J.x, y: J.y, obj, fase: 'ida', t: 0 });
+      J.estado = 'lanzando'; J.t = 0;
+      Sonido.sonar('gancho');
+    }
+    J.luz -= h.coste;
+    J.cdHab[i] = h.cd;
+  },
+  esquivar(mov) {
+    const J = this.J;
+    if (J.cdEsquiva > 0 || J.estado === 'muerto' || J.estado === 'esquivando') return;
+    const L = Math.hypot(mov[0], mov[1]);
+    const dir = L > 0.1 ? [mov[0] / L, mov[1] / L] : J.dir;
+    if (L > 0.1) this.orientar(dir[0], dir[1]);
+    J.estado = 'esquivando'; J.t = 0; J.esqDir = dir; J.invul = Math.max(J.invul, 0.3); J.cdEsquiva = 0.9;
+    Sonido.sonar('esquiva');
+  },
+  beberPocion() {
+    const J = this.J;
+    if (J.pociones <= 0) { Sonido.sonar('vacio'); this.aviso('No te quedan pociones', '#ff7a7a', 1.4); return; }
+    if (J.cdPocion > 0 || J.vida >= J.s.vidaMax) return;
+    J.pociones--;
+    J.cdPocion = 1;
+    const cura = Math.round(J.s.vidaMax * 0.4);
+    J.vida = Math.min(J.s.vidaMax, J.vida + cura);
+    this.numero(J.x, J.y, '+' + cura, '#7aff8a', false, 32);
+    this.rafaga(J.x, J.y, 12, ['#ff6a6a', '#7aff8a', '#ffffff'], { aditivo: true, vmin: 0.3, vmax: 1, vzmin: 20, vzmax: 45, tmin: 0.4, tmax: 0.8, z: 4 });
+    Sonido.sonar('pocion');
+  },
+
+  // ---------------------------------------------------------------- muerte y balizas
+  morir() {
+    const J = this.J;
+    J.vida = 0; J.estado = 'muerto'; J.t = 0;
+    J.perdida = Math.floor(J.doblones * 0.1);
+    J.doblones -= J.perdida;
+    Sonido.sonar('caer');
+    this.anunciar('Has caído', 'Vuelves a la última baliza encendida', '#ff6a5a', 2.8);
+    for (const e of this.enemigos) if (this.despierto(e) && e.estado !== 'muriendo') { e.estado = 'volviendo'; e.t = 0; }
+  },
+  reaparecer() {
+    const J = this.J, b = Mundo.balizas[J.balizaActual];
+    J.x = b.x + 1.2; J.y = b.y + 0.7;
+    J.estado = 'normal'; J.t = 0;
+    J.vida = J.s.vidaMax; J.luz = J.s.luzMax; J.invul = 2;
+    J.objetivo = null;
+    if (J.perdida > 0) this.aviso('Pierdes ' + textoDoblones(J.perdida), '#f2d23c', 3.5);
+    this.guardar();
+  },
+  balizas(dt) {
+    const J = this.J;
+    Mundo.balizas.forEach((b, i) => {
+      b.brillo += ((b.encendida ? 1 : 0) - b.brillo) * Math.min(1, dt * 3);
+      const d = this.dist(J, b);
+      if (b.encendida) {
+        if (d < 2) {
+          J.vida = Math.min(J.s.vidaMax, J.vida + J.s.vidaMax * 0.25 * dt);
+          J.luz = Math.min(J.s.luzMax, J.luz + J.s.luzMax * 0.25 * dt);
+          if (J.balizaActual !== i) { J.balizaActual = i; this.aviso('Reaparecerás en la ' + b.nombre.toLowerCase(), '#ffe07a'); this.guardar(); }
+        }
+        return;
+      }
+      const amenaza = this.enemigos.some(e => this.despierto(e) && e.estado !== 'volviendo' && this.dist(e, b) < 7);
+      if (d < 1.9 && !amenaza) {
+        b.progreso += dt / 1.6;
+        if (Math.random() < 0.5) this.particula(b.x + azarEntre(-0.3, 0.3), b.y + azarEntre(-0.3, 0.3), 26, 0, 0, 25, 0.5, '#ffe07a', { aditivo: true });
+        if (b.progreso >= 1) this.encender(b, i);
+      } else {
+        if (d < 1.9 && amenaza && b.progreso === 0 && !this.avisos.some(a => a.texto.startsWith('Acaba'))) this.aviso('Acaba con los cangrejos cercanos para encenderla', '#c8c8c8', 1.6);
+        b.progreso = Math.max(0, b.progreso - dt);
+      }
+    });
+  },
+  encender(b, i) {
+    const J = this.J;
+    b.encendida = true; b.progreso = 0;
+    J.balizaActual = i;
+    Sonido.sonar('baliza');
+    this.efectos.push({ tipo: 'destello', x: b.x, y: b.y, t: 0, dur: 1.2 });
+    this.rafaga(b.x, b.y, 24, ['#ffe07a', '#fff6d2', '#ffb84a'], { aditivo: true, vmin: 1, vmax: 4, vzmin: 30, vzmax: 90, z: 26, tmin: 0.5, tmax: 1, g: 40 });
+    J.vida = J.s.vidaMax; J.luz = J.s.luzMax;
+    if (i === 2) {
+      Mundo.limiteBrumaObjetivo = 1000;
+      this.anunciar('La Bruma retrocede', 'La luz de la baliza despeja el este de la playa', '#ffe07a');
+    } else this.anunciar('Baliza encendida', 'Aquí reaparecerás si caes', '#ffe07a');
+    this.progresoMision('baliza');
+    this.guardar();
+  },
+
+  // ---------------------------------------------------------------- botín
+  generarArma(nivel, probMagico) {
+    const fam = elegirPeso(PESO_FAMILIA), F = FAMILIAS[fam];
+    let base = F.nombre;
+    if (fam === 'espada' && nivel >= 4 && Math.random() < 0.5) base = 'Sable de contrabandista';
+    const dano = Math.max(1, Math.round(BAL.danoArma(nivel) * F.mult * azarEntre(0.9, 1.1)));
+    const magico = Math.random() < probMagico, afijos = [];
+    if (magico) {
+      const ids = Object.keys(AFIJOS).sort(() => Math.random() - 0.5), n = Math.random() < 0.35 ? 2 : 1;
+      for (let k = 0; k < n; k++) afijos.push({ id: ids[k], v: AFIJOS[ids[k]].tirar(nivel) });
+    }
+    return { fam, nombre: magico ? base + ' ' + AFIJOS[afijos[0].id][F.g] : base, rareza: magico ? 'magico' : 'comun', nivel, dano, afijos, id: idObjeto++ };
+  },
+  soltar(tipo, valor, x, y) {
+    let tx = x, ty = y;
+    for (let k = 0; k < 10; k++) {
+      const a = Math.random() * 6.283, r = 0.4 + Math.random() * 1.1, cx = x + Math.cos(a) * r, cy = y + Math.sin(a) * r;
+      if (Mundo.libre(cx, cy, 0.2) && Mundo.terreno(cx, cy) >= 2) { tx = cx; ty = cy; break; }
+    }
+    this.suelo.push({ tipo, valor, x: tx, y: ty, x0: x, y0: y, t: 0, noRecoger: false });
+    if (this.suelo.length > 70) {
+      const i = this.suelo.findIndex(o => o.tipo !== 'arma' || o.valor.rareza === 'comun');
+      if (i >= 0) this.suelo.splice(i, 1);
+    }
+    if (tipo === 'arma') Sonido.sonar(valor.rareza === 'magico' ? 'magico' : 'objeto');
+  },
+  soltarBotin(e) {
+    const bruma = this.enBruma(e.x, e.y);
+    if (e.elite || Math.random() < 0.5) this.soltar('doblones', Math.round((azarEntero(2, 5) + e.nivel * azarEntero(1, 3)) * (e.elite ? 3 : 1)), e.x, e.y);
+    if (Math.random() < (e.elite ? 0.4 : 0.07)) this.soltar('pocion', 1, e.x, e.y);
+    const n = e.elite ? azarEntero(1, 3) : (Math.random() < BAL.probObjeto * (bruma ? 1.5 : 1) ? 1 : 0);
+    for (let k = 0; k < n; k++) this.soltar('arma', this.generarArma(e.nivel, bruma ? 0.4 : BAL.probMagico), e.x, e.y);
+  },
+  recoger() {
+    const J = this.J;
+    for (const o of this.suelo) {
+      if (o.t < 0.45 || o.recogido) continue;
+      const d = this.dist(J, o);
+      if (o.noRecoger) { if (d > 1.6) o.noRecoger = false; continue; }
+      if (o.tipo !== 'arma' && d < 1.8 && d > 0.5) { o.x += (J.x - o.x) * 0.25; o.y += (J.y - o.y) * 0.25; }
+      if (d > (o.tipo === 'arma' ? 1 : 0.8) || J.estado === 'muerto') continue;
+      if (o.tipo === 'doblones') {
+        J.doblones += o.valor; o.recogido = true;
+        this.numero(J.x, J.y, '+' + o.valor, '#f2d23c', false, 30);
+        Sonido.sonar('monedas');
+      } else if (o.tipo === 'pocion') {
+        if (J.pociones >= 5) continue;
+        J.pociones++; o.recogido = true;
+        Sonido.sonar('recoger');
+        this.aviso('Poción', '#ff7a7a', 1.4);
+      } else if (o.tipo === 'arma') {
+        if (J.bolsa.length >= 12) {
+          if (!this.avisos.some(a => a.texto.startsWith('Bolsa llena'))) this.aviso('Bolsa llena: tira algo desde la bolsa', '#ff7a7a', 2);
+          continue;
+        }
+        J.bolsa.push(o.valor); o.recogido = true;
+        Sonido.sonar('recoger');
+        this.aviso(o.valor.nombre, RAREZAS[o.valor.rareza].color, 2.4);
+        this.consejo('bolsa', 'Toca la bolsa, arriba a la derecha, para ver tus armas', 'Pulsa B para abrir la bolsa y ver tus armas', 5);
+        this.ofrecer(o.valor);
+        this.guardar();
+      }
+    }
+    this.suelo = this.suelo.filter(o => !o.recogido);
+  },
+  ofrecer(item) {
+    const J = this.J;
+    if (item.nivel > J.nivel) return;
+    const mejora = this.calcular(item).dps - J.s.dps;
+    if (mejora > 0.05 && (!this.oferta || this.calcular(this.oferta.item).dps < this.calcular(item).dps)) this.oferta = { item, mejora, t: 7 };
+  },
+  equipar(item) {
+    const J = this.J, i = J.bolsa.indexOf(item);
+    if (i < 0 || item.nivel > J.nivel) return false;
+    J.bolsa[i] = J.arma;
+    J.arma = item;
+    this.recalcular();
+    if (this.oferta && this.oferta.item === item) this.oferta = null;
+    Sonido.sonar('recoger');
+    this.guardar();
+    return true;
+  },
+  tirar(item) {
+    const J = this.J, i = J.bolsa.indexOf(item);
+    if (i < 0) return;
+    J.bolsa.splice(i, 1);
+    this.suelo.push({ tipo: 'arma', valor: item, x: J.x + 0.3, y: J.y + 0.3, x0: J.x, y0: J.y, t: 0.5, noRecoger: true });
+    if (this.oferta && this.oferta.item === item) this.oferta = null;
+    this.guardar();
+  },
+
+  // ---------------------------------------------------------------- experiencia y misiones
+  ganarXP(n) {
+    const J = this.J;
+    J.xp += n;
+    let subio = false;
+    while (J.xp >= BAL.xpNivel(J.nivel) && J.nivel < 60) { J.xp -= BAL.xpNivel(J.nivel); J.nivel++; subio = true; }
+    if (subio) {
+      this.recalcular();
+      J.vida = J.s.vidaMax; J.luz = J.s.luzMax;
+      Sonido.sonar('nivel');
+      this.anunciar('¡Nivel ' + J.nivel + '!', '+1 a ataque, defensa, velocidad, vida y Luz', '#ffd75e', 2.6);
+      this.efectos.push({ tipo: 'nivel', x: J.x, y: J.y, t: 0, dur: 1.4 });
+      this.rafaga(J.x, J.y, 30, ['#ffe07a', '#fff6d2', '#ffb84a'], { aditivo: true, vmin: 0.2, vmax: 1.2, vzmin: 40, vzmax: 120, z: 2, tmin: 0.6, tmax: 1.3 });
+      for (const it of J.bolsa) this.ofrecer(it);
+      this.guardar();
+    }
+  },
+  progresoMision(tipo) {
+    const m = MISIONES[this.mision];
+    if (!m || m.tipo !== tipo) return;
+    this.progreso++;
+    if (this.progreso >= m.meta) {
+      const J = this.J;
+      Sonido.sonar('mision');
+      this.aviso('Misión cumplida: ' + m.texto, '#ffd75e', 3.5);
+      this.aviso('+' + textoDoblones(m.doblones), '#f2d23c', 3.5);
+      J.doblones += m.doblones;
+      if (m.arma) {
+        const a = this.generarArma(J.nivel, 1);
+        this.soltar('arma', a, J.x, J.y);
+      }
+      this.mision++;
+      this.progreso = 0;
+      const sig = MISIONES[this.mision];
+      if (sig && sig.tipo === 'baliza') this.progreso = Mundo.balizas.filter((b, i) => i > 0 && b.encendida).length;
+      this.ganarXP(m.xp);
+      if (sig && this.progreso >= sig.meta) { this.progreso = sig.meta - 1; this.progresoMision(sig.tipo); }
+      this.guardar();
+    }
+  },
+
+  // ---------------------------------------------------------------- guardar (solo en este navegador)
+  guardar() {
+    const J = this.J;
+    if (!J) return;
+    try {
+      localStorage.setItem(CLAVE_GUARDADO, JSON.stringify({
+        v: 1, nivel: J.nivel, xp: J.xp, doblones: J.doblones, pociones: J.pociones, arma: J.arma, bolsa: J.bolsa,
+        balizas: Mundo.balizas.map(b => b.encendida), balizaActual: J.balizaActual,
+        mision: this.mision, progreso: this.progreso, contador: this.contador,
+      }));
+    } catch (e) { /* sin almacenamiento: se juega igual */ }
+  },
+  leerGuardado() {
+    try {
+      const g = JSON.parse(localStorage.getItem(CLAVE_GUARDADO));
+      return g && g.v === 1 ? g : null;
+    } catch (e) { return null; }
+  },
+  borrarGuardado() { try { localStorage.removeItem(CLAVE_GUARDADO); } catch (e) { /* nada */ } },
+  aplicarGuardado(g) {
+    const J = this.J;
+    J.nivel = g.nivel; J.xp = g.xp; J.doblones = g.doblones; J.pociones = g.pociones;
+    J.arma = g.arma; J.bolsa = g.bolsa || [];
+    for (const it of [J.arma, ...J.bolsa]) idObjeto = Math.max(idObjeto, (it.id || 0) + 1);
+    (g.balizas || []).forEach((on, i) => { if (Mundo.balizas[i]) { Mundo.balizas[i].encendida = on || i === 0; Mundo.balizas[i].brillo = on ? 1 : 0; } });
+    J.balizaActual = Mundo.balizas[g.balizaActual] && Mundo.balizas[g.balizaActual].encendida ? g.balizaActual : 0;
+    if (Mundo.balizas[2].encendida) Mundo.limiteBruma = Mundo.limiteBrumaObjetivo = 1000;
+    this.mision = g.mision || 0; this.progreso = g.progreso || 0; this.contador = g.contador || { cangrejos: 0, elites: 0 };
+    const b = Mundo.balizas[J.balizaActual];
+    J.x = b.x + 1.2; J.y = b.y + 0.7;
+  },
+
+  // ---------------------------------------------------------------- bucle
+  actualizar(dt, ord) {
+    this.tiempo += dt;
+    if (this.pausaGolpe > 0) { this.pausaGolpe -= dt; dt *= 0.1; }
+    Mundo.actualizar(dt);
+    this.actualizarJugador(dt, ord);
+    for (const e of this.enemigos) this.actualizarEnemigo(e, dt);
+    this.separar();
+    this.enemigos = this.enemigos.filter(e => !e.borrar);
+    this.actualizarProyectiles(dt);
+    for (const o of this.suelo) o.t += dt;
+    for (const p of this.particulas) {
+      p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz -= p.g * dt;
+      if (p.z < 0) { p.z = 0; p.vz *= -0.3; p.vx *= 0.5; p.vy *= 0.5; }
+    }
+    this.particulas = this.particulas.filter(p => p.t < p.vida);
+    for (const n of this.numeros) n.t += dt;
+    this.numeros = this.numeros.filter(n => n.t < 0.9);
+    for (const f of this.efectos) {
+      f.t += dt;
+      if (f.tipo === 'explosion' && !f.hecho && f.t >= f.dur) {
+        f.hecho = true;
+        Sonido.sonar('explosion');
+        this.temblor = Math.max(this.temblor, 4);
+        this.rafaga(f.x, f.y, 26, ['#ff6a3a', '#ffb84a', '#8a52a6', '#ffffff'], { aditivo: true, vmin: 2, vmax: 6, vzmin: 20, vzmax: 80, g: 120, tmin: 0.3, tmax: 0.7, tam: 2 });
+        if (this.dist(this.J, f) < 2.3) this.herirJugador(f.dano * 1.5, f.nivel);
+      }
+    }
+    this.efectos = this.efectos.filter(f => f.t < f.dur + (f.tipo === 'explosion' ? 0.3 : 0));
+    for (const n of Mundo.nidos) {
+      if (n.vivos > 0) continue;
+      n.espera += dt;
+      const protegido = Mundo.balizas.some(b => b.encendida && Math.hypot(b.x - n.x, b.y - n.y) < 7);
+      if (n.espera > 40 && !protegido && Math.hypot(this.J.x - n.x, this.J.y - n.y) > 14) this.poblarNido(n);
+    }
+    for (const a of this.avisos) a.t -= dt;
+    this.avisos = this.avisos.filter(a => a.t > 0);
+    if (this.cartel && (this.cartel.t -= dt) <= 0) this.cartel = null;
+    if (this.oferta && (this.oferta.t -= dt) <= 0) this.oferta = null;
+    this.temblor = Math.max(0, this.temblor - dt * 12);
+  },
+  actualizarProyectiles(dt) {
+    const J = this.J;
+    for (const p of this.proyectiles) {
+      p.t = (p.t || 0) + dt;
+      if (p.tipo === 'virote') {
+        const v = 15 * dt;
+        p.x += p.dx * v; p.y += p.dy * v; p.recorrido += v;
+        if (p.recorrido > 8.5 || !Mundo.terreno(p.x, p.y)) { p.fin = true; continue; }
+        for (const e of this.enemigos) {
+          if (this.despierto(e) && Math.hypot(e.x - p.x, e.y - p.y) < 0.45 + e.r) {
+            if (this.danar(e, 1, { empuje: 1.6, ox: p.x - p.dx, oy: p.y - p.dy, interrumpe: true })) J.luz = Math.min(J.s.luzMax, J.luz + 3);
+            p.fin = true;
+            break;
+          }
+        }
+      } else if (p.tipo === 'gancho') {
+        if (p.fase === 'ida') {
+          const o = p.obj;
+          if (!o || o.vida <= 0 || !this.despierto(o)) { p.fase = 'vuelta'; p.obj = null; continue; }
+          const dx = o.x - p.x, dy = o.y - p.y, d = Math.hypot(dx, dy), v = 22 * dt;
+          if (d <= v + 0.3) {
+            p.x = o.x; p.y = o.y; p.fase = 'vuelta';
+            Sonido.sonar('enganche');
+            if (this.danar(o, 0.8, {}) && o.vida > 0) { o.estado = 'enganchado'; o.t = 0; o.vx = o.vy = 0; } else p.obj = null;
+          } else { p.x += dx / d * v; p.y += dy / d * v; }
+        } else {
+          const dx = J.x - p.x, dy = J.y - p.y, d = Math.hypot(dx, dy), v = 17 * dt;
+          const parada = p.obj ? 1.05 : 0.2;
+          if (d <= parada + v || p.t > 1.6) {
+            if (p.obj && p.obj.estado === 'enganchado') { p.obj.estado = 'aturdido'; p.obj.t = 0; p.obj.aturdidoDur = 1.5; }
+            p.fin = true;
+          } else {
+            const nx = p.x + dx / d * v, ny = p.y + dy / d * v;
+            if (p.obj) {
+              if (p.obj.estado !== 'enganchado') p.obj = null;
+              else if (Mundo.libre(nx, ny, p.obj.r * 0.6)) { p.obj.x = nx; p.obj.y = ny; }
+            }
+            p.x = nx; p.y = ny;
+          }
+        }
+      }
+    }
+    this.proyectiles = this.proyectiles.filter(p => !p.fin);
+  },
+};
