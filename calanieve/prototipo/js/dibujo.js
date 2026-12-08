@@ -1,5 +1,5 @@
 'use strict';
-/* Dibujo del mundo: suelo, agua, decorado, personajes, efectos de las habilidades y textos flotantes. */
+/* Dibujo del mundo: suelo, agua, decorado, personajes, Chispa, efectos de las habilidades y textos flotantes. */
 
 const Dibujo = {
   cx: 0, cy: 0, W: 0, H: 0, lista: [],
@@ -89,10 +89,15 @@ const Dibujo = {
       const [sx, sy] = this.scr(J.x, J.y);
       L.push({ k: (J.x + J.y) * 8, tipo: 'jugador', o: J, sx, sy });
     }
+    if (Juego.chispa) {
+      const C = Juego.chispa, [sx, sy] = this.scr(C.x, C.y);
+      if (this.visible(sx, sy)) L.push({ k: (C.x + C.y) * 8, tipo: 'chispa', o: C, sx, sy });
+    }
     L.sort((a, b) => a.k - b.k);
     for (const it of L) {
       if (it.tipo === 'decor') this.decor(ctx, it.o, it.sx, it.sy, t);
       else if (it.tipo === 'enemigo') this.cangrejo(ctx, it.o, it.sx, it.sy, t);
+      else if (it.tipo === 'chispa') this.chispa(ctx, it.o, it.sx, it.sy);
       else if (it.tipo === 'estela') {
         const s = it.o, cv = SP.estela[s.vista][s.volteado ? 'v' : 'n'];
         ctx.globalAlpha = s.t / 0.25 * 0.55;
@@ -165,6 +170,16 @@ const Dibujo = {
       ctx.drawImage(SP.herido[vista][volteado ? 'v' : 'n'], x, y);
     }
     ctx.globalAlpha = 1;
+    // Escudo de Luz: burbuja dorada que parpadea cuando está a punto de apagarse
+    if (J.escudo > 0 && !(J.tEscudo < 1.5 && Math.floor(t * 8) % 2)) {
+      ctx.globalAlpha = 0.6 + 0.2 * Math.sin(t * 6);
+      ctx.drawImage(SP.escudo, sx - 15, sy - 34);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.35;
+      ctx.drawImage(brillo(20, '#ffd75e'), sx - 20, sy - 25);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+    }
     // la radiobaliza del cinturón parpadea en rojo si hay un élite cerca
     if (vista === 'frente' && Juego.enemigos.some(e => e.elite && Juego.despierto(e) && Juego.dist(J, e) < 9) && Math.floor(t * 4) % 2) {
       const col = volteado ? cv.width - 1 - 13 : 13;
@@ -184,8 +199,18 @@ const Dibujo = {
       if (e.parpadeo > 0 || e.estado === 'despertando') ctx.drawImage(S.ojos, sx - 3 + jx, sy - 7);
       return;
     }
+    if (e.estado === 'muriendo') {
+      // sin sangre: se vuelve bruma, sube un poco y se deshace
+      const p = Math.min(1, e.t / 0.75), cv = e.t < 0.07 ? S.blanco : S.bruma[Math.min(7, Math.floor(p * 8))];
+      ctx.globalAlpha = 1 - p;
+      ctx.drawImage(sombra(e.elite ? 8 : 7), sx - (e.elite ? 9 : 8), sy - 4);
+      ctx.globalAlpha = e.t < 0.07 ? 1 : 0.9;
+      ctx.drawImage(cv, sx - Math.floor(cv.width / 2), sy - cv.height + 2 - Math.round(p * 8));
+      ctx.globalAlpha = 1;
+      return;
+    }
     ctx.drawImage(sombra(e.elite ? 8 : 7), sx - (e.elite ? 9 : 8), sy - 4);
-    if (e.elite && e.estado !== 'muriendo') {
+    if (e.elite) {
       ctx.globalAlpha = 0.55 + 0.35 * Math.sin(t * 5);
       ctx.drawImage(SP.aura, sx - 15, sy - 7);
       ctx.globalCompositeOperation = 'lighter';
@@ -200,13 +225,6 @@ const Dibujo = {
     if (e.estado === 'emergiendo') {
       const vis = Math.max(1, Math.ceil(h * Math.min(1, e.t / 0.5)));
       ctx.drawImage(S.a, 0, 0, w, vis, sx - Math.floor(w / 2), sy - vis + 2, w, vis);
-      return;
-    }
-    if (e.estado === 'muriendo') {
-      const p = Math.min(1, e.t / 0.55), hh = Math.max(2, Math.round(h * (1 - 0.6 * p)));
-      ctx.globalAlpha = 1 - p;
-      ctx.drawImage(S.c, sx - Math.floor(w / 2), sy - hh + 2, w, hh);
-      ctx.globalAlpha = 1;
       return;
     }
     if (e.estado === 'preparando') { oy = -1; ox = Math.floor(t * 40) % 2 ? 1 : 0; }
@@ -228,6 +246,30 @@ const Dibujo = {
         const a = t * 6 + i * 2.09;
         ctx.fillRect(Math.round(sx + Math.cos(a) * 6), Math.round(y - 3 + Math.sin(a) * 2), 1, 1);
       }
+    }
+  },
+
+  // Chispa: de perfil, con cuatro pasos al trotar; se sienta si el personaje se para un rato.
+  chispa(ctx, C, sx, sy) {
+    const S = Juego.SP.chispa, fase = Math.floor(C.paso * 2.2) % 4;
+    let m;
+    if (C.ladra > 0) m = Math.floor(C.ladra * 9) % 2 ? S.ladra : S.quieto;
+    else if (C.moviendo) m = [S.pasoA, S.quieto, S.pasoB, S.quieto][fase];
+    else m = C.quieta > 1.5 ? S.sentada : S.quieto;
+    const cv = C.derecha ? m.n : m.v;
+    const x = Math.round(sx - cv.width / 2), y = sy - cv.height + 2 - (C.moviendo && fase % 2 === 0 ? 1 : 0);
+    ctx.drawImage(sombra(5), sx - 6, sy - 3);
+    if (Mundo.terreno(C.x, C.y) === 1) {
+      // en el agua solo asoman el lomo y la cabeza
+      const corte = 3;
+      ctx.drawImage(cv, 0, 0, cv.width, cv.height - corte, x, y + 1, cv.width, cv.height - corte);
+    } else ctx.drawImage(cv, x, y);
+    if (C.lleva) {
+      // un doblón en la boca
+      ctx.fillStyle = '#f2d23c';
+      ctx.fillRect(C.derecha ? x + 14 : x + 1, y + 5, 2, 2);
+      ctx.fillStyle = '#fff6b0';
+      ctx.fillRect(C.derecha ? x + 14 : x + 1, y + 5, 1, 1);
     }
   },
 
@@ -334,6 +376,19 @@ const Dibujo = {
         ctx.drawImage(brillo(40, '#ffe9a0'), sx - 40, sy - 40);
         ctx.globalCompositeOperation = 'source-over';
         ctx.globalAlpha = 1;
+      } else if (f.tipo === 'escudo') {
+        const R = 0.4 + 1.1 * p, k = 1 - p;
+        ctx.globalAlpha = k;
+        for (let a = 0; a < 6.283; a += 0.06) {
+          const [px, py] = this.scr(J.x + Math.cos(a) * R, J.y + Math.sin(a) * R);
+          ctx.fillStyle = Math.floor(a * 4 + t * 20) % 3 ? '#ffe07a' : '#fff6d2';
+          ctx.fillRect(px, py - 4, 2, 1);
+        }
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.5 * k;
+        ctx.drawImage(brillo(30, '#ffd75e'), Math.round(this.scr(J.x, J.y)[0] - 30), Math.round(this.scr(J.x, J.y)[1] - 30));
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 1;
       } else if (f.tipo === 'nivel') {
         const [sx, sy] = this.scr(J.x, J.y), k = 1 - p;
         ctx.globalCompositeOperation = 'lighter';
@@ -413,6 +468,20 @@ const Dibujo = {
     if (Mundo.cartel && Juego.dist(J, Mundo.cartel) < 3.5) {
       const [sx, sy] = this.scr(Mundo.cartel.x, Mundo.cartel.y);
       poner(sx, sy - 26, 'Calanieve: llega en la fase 2', '#f2ece0');
+    }
+    // bocadillo cuando Chispa ladra
+    const C = Juego.chispa;
+    if (C && C.burbuja > 0) {
+      const [sx, sy] = this.scr(C.x, C.y), w = Fuente.ancho(C.texto) + 8, x = Math.round(sx - w / 2), y = sy - 32;
+      ctx.globalAlpha = Math.min(1, C.burbuja * 4);
+      ctx.fillStyle = '#1a1420';
+      ctx.fillRect(x - 1, y - 1, w + 2, 13);
+      ctx.fillStyle = '#f2ece0';
+      ctx.fillRect(x, y, w, 11);
+      ctx.fillRect(sx - 1, y + 11, 3, 1);
+      ctx.fillRect(sx, y + 12, 1, 1);
+      Fuente.dibujar(ctx, C.texto, x + 4, y + 2, '#1a1420');
+      ctx.globalAlpha = 1;
     }
   },
 };

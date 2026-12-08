@@ -1,5 +1,5 @@
 'use strict';
-/* Reglas del juego: el personaje, los cangrejos de bruma, las tres habilidades, el botín y la progresión.
+/* Reglas del juego: el personaje, Chispa, los cangrejos de bruma, las cuatro habilidades, el botín y la progresión.
    Cada frame, la interfaz entrega unas "órdenes" (moverse, atacar, habilidad...) y el juego las aplica.
    Así, más adelante, las órdenes de un segundo jugador podrán llegar por internet (cooperativo). */
 
@@ -35,8 +35,16 @@ const Juego = {
       const a = unirFilas(SPR.pinzasAbiertas, SPR.cangrejoCuerpo, SPR.patasA);
       const b = unirFilas(SPR.pinzasAbiertas, SPR.cangrejoCuerpo, SPR.patasB);
       const c = unirFilas(SPR.pinzasCerradas, SPR.cangrejoCuerpo, SPR.patasA);
-      return { a: sprite(a, pal), b: sprite(b, pal), c: sprite(c, pal), blanco: sprite(a, pal, blanco), ojos: sprite(SPR.ojos, pal) };
+      return { a: sprite(a, pal), b: sprite(b, pal), c: sprite(c, pal), blanco: sprite(a, pal, blanco), ojos: sprite(SPR.ojos, pal), bruma: this.disolver(sprite(c, pal)) };
     };
+    const perro = f => { const n = sprite(f, PAL.chispa); return { n, v: voltear(n) }; };
+    // Escudo de Luz: una burbuja dorada alrededor del personaje.
+    const escudo = new Px(30, 38);
+    for (let y = 0; y < 38; y++) for (let x = 0; x < 30; x++) {
+      const dx = (x - 14.5) / 14.5, dy = (y - 18.5) / 18.5, r = dx * dx + dy * dy;
+      if (r < 1 && r > 0.8) escudo.set(x, y, dx < -0.3 && dy < -0.3 ? [255, 255, 240, 255] : [255, 215, 94, 230]);
+      else if (r <= 0.8 && (x + y) % 4 === 0) escudo.set(x, y, [255, 233, 160, 80]);
+    }
     const montoncito = new Px(15, 7);
     montoncito.elipse(7.5, 4, 7, 2.6, hex('#a88c5a'));
     montoncito.elipse(7.5, 3.4, 5, 1.8, hex('#c8b080'));
@@ -58,7 +66,8 @@ const Juego = {
       estela: { frente: par(sprite(frente, P, azul, null)), espalda: par(sprite(espalda, P, azul, null)) },
       cangrejo: cangrejo(PAL.cangrejo), elite: cangrejo(PAL.cangrejoElite),
       montoncito: montoncito.lienzo(), aura: aura.lienzo(), burbuja: burbuja.lienzo(), anilloRojo: anilloRojo.lienzo(),
-      suelo: {}, armas: {}, habilidades: {},
+      escudo: escudo.lienzo(), suelo: {}, armas: {}, habilidades: {},
+      chispa: { quieto: perro(SPR.chispa), pasoA: perro(SPR.chispaPasoA), pasoB: perro(SPR.chispaPasoB), sentada: perro(SPR.chispaSentada), ladra: perro(SPR.chispaLadra) },
     };
     for (const [k, f] of Object.entries(FAMILIAS)) this.SP.suelo[k] = sprite(SPR[f.suelo], PAL.suelo);
     this.SP.suelo.pocion = sprite(SPR.sueloPocion, PAL.suelo);
@@ -69,20 +78,40 @@ const Juego = {
     this.SP.bolsa = sprite(SPR.iconoBolsa, PAL.icono);
     this.SP.pausa = sprite(SPR.iconoPausa, PAL.icono);
   },
+  // Sin sangre: al caer, el cangrejo se vuelve una silueta de bruma que se deshace con un tramado.
+  disolver(base) {
+    const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], oscuro = hex('#5a3a7a'), claro = hex('#c0a0e0'), etapas = [];
+    for (let k = 0; k < 8; k++) {
+      const c = crearLienzo(base.width, base.height), x = c.getContext('2d');
+      x.drawImage(base, 0, 0);
+      const im = x.getImageData(0, 0, c.width, c.height), d = im.data;
+      for (let i = 0; i < d.length; i += 4) {
+        if (!d[i + 3]) continue;
+        const px = (i / 4) % c.width, py = Math.floor(i / 4 / c.width);
+        if (bayer[(py % 4) * 4 + (px % 4)] < k * 2) { d[i + 3] = 0; continue; }
+        const col = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11 < 60 ? oscuro : claro;
+        d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2];
+      }
+      x.putImageData(im, 0, 0);
+      etapas.push(c);
+    }
+    return etapas;
+  },
 
   // ---------------------------------------------------------------- partida
   nuevoJugador() {
     return {
       x: Mundo.inicio.x, y: Mundo.inicio.y, r: 0.3, dir: [1, -0.2], vista: 'frente', volteado: true,
-      nivel: 1, xp: 0, doblones: 12, pociones: 3,
+      nombre: '', nivel: 1, xp: 0, doblones: 12, pociones: 3, puntos: 0,
+      attr: Object.fromEntries(ATRIBUTOS.map(a => [a.id, ATRIBUTO_INICIAL])),
       arma: { fam: 'espada', nombre: 'Machete oxidado', rareza: 'comun', nivel: 1, dano: 9, afijos: [], id: 0 },
       bolsa: [], vida: 1, luz: 1, s: null,
-      estado: 'normal', t: 0, cdAtaque: 0, cdHab: [0, 0, 0], cdEsquiva: 0, cdPocion: 0,
+      estado: 'normal', t: 0, cdAtaque: 0, cdHab: HABILIDADES.map(() => 0), cdEsquiva: 0, cdPocion: 0, escudo: 0, escudoMax: 0, tEscudo: 0,
       invul: 0, flash: 0, paso: 0, moviendo: false, objetivo: null, balizaActual: 0, sinCombate: 10,
       golpeHecho: false, impactos: 0, empujeLunge: 0,
     };
   },
-  empezar(cargar) {
+  empezar(cargar, nombre) {
     this.enemigos = []; this.suelo = []; this.particulas = []; this.numeros = []; this.proyectiles = [];
     this.efectos = []; this.avisos = []; this.estelas = []; this.cartel = null; this.oferta = null;
     this.mision = 0; this.progreso = 0; this.contador = { cangrejos: 0, elites: 0 };
@@ -91,31 +120,40 @@ const Juego = {
     this.J = this.nuevoJugador();
     const g = cargar ? this.leerGuardado() : null;
     if (g) this.aplicarGuardado(g);
+    this.J.nombre = this.J.nombre || nombre || NOMBRES_NIETO[0];
     this.recalcular();
     this.J.vida = this.J.s.vidaMax;
     this.J.luz = this.J.s.luzMax;
+    this.chispa = this.nuevaChispa();
     for (const n of Mundo.nidos) { n.vivos = 0; n.espera = 0; this.poblarNido(n); }
-    this.ayuda = g ? {} : { ataque: true, habilidades: true, bolsa: true, pocion: true };
+    // Consejos pendientes: en una partida nueva, todos; en una guardada, los que aún no salieron.
+    this.ayuda = g ? Object.assign({ atributos: true, ladrido: true }, g.ayuda || {})
+      : { ataque: true, habilidades: true, bolsa: true, pocion: true, atributos: true, ladrido: true };
     if (!g) {
+      this.anunciar('"La costa es cosa tuya"', 'Nota del abuelo Miguel para ' + this.J.nombre, '#ffd75e', 4.5);
       this.aviso(this.tactil() ? 'Arrastra el pulgar por la izquierda para caminar' : 'Camina con WASD o con las flechas', '#f2ece0', 5);
-      this.aviso('Los cangrejos de bruma se esconden bajo la arena', '#f2ece0', 5);
-    } else this.aviso('Partida recuperada: nivel ' + this.J.nivel, '#f2ece0', 3);
+      this.aviso('Chispa, el perro de agua del abuelo, viene contigo', '#f2ece0', 5, 2.5);
+      this.aviso('Los cangrejos de bruma se esconden bajo la arena', '#f2ece0', 5, 5);
+    } else {
+      this.aviso('Partida recuperada: ' + this.J.nombre + ', nivel ' + this.J.nivel, '#f2ece0', 3);
+      if (this.J.puntos > 0) this.aviso('Tienes ' + this.J.puntos + ' puntos de atributo para repartir', '#ffd75e', 4);
+    }
   },
 
   // ---------------------------------------------------------------- estadísticas (capítulo 15)
   calcular(arma) {
-    const J = this.J, f = FAMILIAS[arma.fam], a = 10 + J.nivel;
+    const J = this.J, f = FAMILIAS[arma.fam], A = J.attr;
     const af = id => arma.afijos.filter(x => x.id === id).reduce((s, x) => s + x.v, 0);
-    const vel = BAL.velBonus(a);
+    const vel = BAL.velBonus(A.velocidad);
     const danoArma = arma.dano * (1 + af('afilado') / 100);
     const s = {
-      ataque: a, defensa: a, velocidad: a, vidaAttr: a, luzAttr: a,
-      vidaMax: BAL.vidaMax(J.nivel, a) + af('robusto'),
-      luzMax: BAL.luzMax(a) + af('luminoso'),
-      velMov: 5.2 * (1 + vel),
+      ataque: A.ataque, defensa: A.defensa, velocidad: A.velocidad, vidaAttr: A.vida, luzAttr: A.luz,
+      vidaMax: BAL.vidaMax(J.nivel, A.vida) + af('robusto'),
+      luzMax: BAL.luzMax(A.luz) + af('luminoso'),
+      velMov: 5.2 * (1 + vel), velBonus: vel,
       velAtq: f.vel * (1 + vel) * (1 + af('veloz') / 100),
       crit: BAL.critBase + f.crit + af('certero') / 100,
-      danoArma, danoBase: danoArma * (1 + a / 100), bruma: 1 + 0.005 * a,
+      danoArma, danoBase: danoArma * (1 + A.ataque / 100), bruma: 1 + 0.005 * A.luz,
     };
     s.dps = s.danoBase * s.velAtq * (1 + s.crit * (BAL.critMult - 1));
     return s;
@@ -125,6 +163,40 @@ const Juego = {
     J.s = this.calcular(J.arma);
     J.vida = Math.min(J.vida, J.s.vidaMax);
     J.luz = Math.min(J.luz, J.s.luzMax);
+  },
+
+  // ---------------------------------------------------------------- atributos
+  // Pone o quita puntos; la vida y la Luz actuales suben o bajan con su máximo.
+  cambiarAtributo(id, n) {
+    const J = this.J, v0 = J.s.vidaMax, l0 = J.s.luzMax;
+    J.attr[id] += n; J.puntos -= n;
+    this.recalcular();
+    J.vida = Math.max(1, Math.min(J.s.vidaMax, J.vida + J.s.vidaMax - v0));
+    J.luz = Math.max(0, Math.min(J.s.luzMax, J.luz + J.s.luzMax - l0));
+  },
+  puntosGastados() { const J = this.J; return ATRIBUTOS.reduce((s, a) => s + J.attr[a.id] - ATRIBUTO_INICIAL, 0); },
+  // «Repartir solo»: sigue el reparto pensado para el arma que llevas. Devuelve cuántos puso en cada atributo.
+  repartirSolo() {
+    const J = this.J, patron = REPARTO[J.arma.fam] || REPARTO.espada, puestos = {};
+    let k = this.puntosGastados();
+    while (J.puntos > 0) {
+      const id = patron[k++ % patron.length];
+      this.cambiarAtributo(id, 1);
+      puestos[id] = (puestos[id] || 0) + 1;
+    }
+    return puestos;
+  },
+  costeRecolocar() { return 10 * this.J.nivel; },
+  // Devuelve todos los puntos gastados a cambio de doblones (en el juego, en el taller de la abuela).
+  recolocar() {
+    const J = this.J, coste = this.costeRecolocar(), gastados = this.puntosGastados();
+    if (gastados <= 0 || J.doblones < coste) return false;
+    J.doblones -= coste;
+    for (const a of ATRIBUTOS) J.attr[a.id] = ATRIBUTO_INICIAL;
+    J.puntos += gastados;
+    this.recalcular();
+    this.guardar();
+    return true;
   },
 
   // ---------------------------------------------------------------- utilidades
@@ -151,8 +223,8 @@ const Juego = {
     }
     return mejor;
   },
-  aviso(texto, color = '#f2ece0', dur = 2.6) {
-    this.avisos.push({ texto, color, t: dur, dur });
+  aviso(texto, color = '#f2ece0', dur = 2.6, espera = 0) {
+    this.avisos.push({ texto, color, t: dur, dur, espera });
     if (this.avisos.length > 4) this.avisos.shift();
   },
   anunciar(texto, sub, color, dur = 2.2) { this.cartel = { texto, sub, color, t: dur, dur }; },
@@ -198,6 +270,7 @@ const Juego = {
       n.vivos++;
     }
     n.espera = 0;
+    n.olido = false;
   },
   crearCangrejo(nido, x, y, elite) {
     const nivel = this.nivelZona(nido.zona);
@@ -304,7 +377,7 @@ const Juego = {
         if (Math.hypot(e.x - e.hx, e.y - e.hy) < 0.3) { e.estado = 'enterrado'; e.vida = e.vidaMax; e.yaHuyo = false; e.t = 0; }
         break;
       case 'muriendo':
-        if (e.t > 0.55) e.borrar = true;
+        if (e.t > 0.75) e.borrar = true;
         break;
     }
   },
@@ -365,12 +438,13 @@ const Juego = {
     e.vida = 0; e.estado = 'muriendo'; e.t = 0; e.vx *= 0.3; e.vy *= 0.3;
     e.nido.vivos--;
     Sonido.sonar('muerte');
-    this.rafaga(e.x, e.y, e.elite ? 18 : 10, ['#8a52a6', '#5e3c76', '#c8a0e0'], { vmin: 0.3, vmax: 1.2, vzmin: 8, vzmax: 25, tmin: 0.5, tmax: 1.1, z: 6, tam: 2 });
+    // sin sangre: se deshace en jirones de bruma que suben
+    this.rafaga(e.x, e.y, e.elite ? 16 : 9, ['#c0a0e0', '#8a62b0', '#e4d4f6'], { vmin: 0.15, vmax: 0.7, vzmin: 4, vzmax: 14, g: -16, tmin: 0.8, tmax: 1.4, z: 6, tam: 2 });
     let xp = BAL.xpEnemigo(e.nivel) * (e.elite ? BAL.elite.xp : 1);
     if (J.nivel - e.nivel >= 5) xp *= 0.1;
     this.ganarXP(xp);
     this.contador.cangrejos++;
-    if (this.contador.cangrejos === 2) this.consejo('habilidades', 'Los botones de colores son habilidades: gastan Luz', 'Las teclas 1, 2 y 3 son habilidades: gastan Luz', 5);
+    if (this.contador.cangrejos === 2) this.consejo('habilidades', 'Los botones de colores son habilidades: gastan Luz', 'Las teclas 1, 2, 3 y 4 son habilidades: gastan Luz', 5);
     this.progresoMision('matar');
     if (e.elite) {
       this.contador.elites++;
@@ -382,10 +456,18 @@ const Juego = {
   herirJugador(dano, nivel) {
     const J = this.J;
     if (J.invul > 0 || J.estado === 'muerto') return;
-    const d = Math.max(1, Math.round(dano * (1 - BAL.reduccion(J.s.defensa, nivel))));
+    let d = Math.max(1, Math.round(dano * (1 - BAL.reduccion(J.s.defensa, nivel))));
+    J.sinCombate = 0;
+    if (J.escudo > 0) {
+      const a = Math.min(J.escudo, d);
+      J.escudo -= a; d -= a;
+      this.numero(J.x, J.y, a, '#ffe07a', false, 30);
+      this.rafaga(J.x, J.y, 5, ['#ffe07a', '#fff6d2'], { aditivo: true, vmin: 1, vmax: 3, vzmin: 10, vzmax: 40, tmin: 0.2, tmax: 0.4, z: 14 });
+      if (J.escudo <= 0) this.romperEscudo(); else Sonido.sonar('absorber');
+      if (d <= 0) return;
+    }
     J.vida -= d;
     J.flash = 0.2;
-    J.sinCombate = 0;
     this.numero(J.x, J.y, d, '#ff5a5a', false, 30);
     Sonido.sonar('herido');
     this.temblor = Math.max(this.temblor, 2.5);
@@ -393,11 +475,19 @@ const Juego = {
     else if (J.vida < J.s.vidaMax * 0.35 && J.pociones > 0) this.consejo('pocion', 'Te queda poca vida: toca la poción roja de la izquierda', 'Te queda poca vida: pulsa Q para beber una poción');
   },
 
+  romperEscudo() {
+    const J = this.J;
+    J.escudo = 0; J.tEscudo = 0;
+    Sonido.sonar('escudoRoto');
+    this.rafaga(J.x, J.y, 16, ['#ffe07a', '#fff6d2', '#ffb84a'], { aditivo: true, vmin: 1.5, vmax: 4, vzmin: 10, vzmax: 60, tmin: 0.3, tmax: 0.6, z: 14 });
+  },
+
   // ---------------------------------------------------------------- el personaje
   actualizarJugador(dt, ord) {
     const J = this.J, s = J.s;
     J.cdAtaque -= dt; J.cdEsquiva -= dt; J.cdPocion -= dt; J.invul -= dt; J.flash -= dt;
-    for (let i = 0; i < 3; i++) J.cdHab[i] -= dt;
+    for (let i = 0; i < J.cdHab.length; i++) J.cdHab[i] -= dt;
+    if (J.tEscudo > 0 && (J.tEscudo -= dt) <= 0) J.escudo = 0;
     J.t += dt;
     if (J.estado === 'muerto') {
       if (J.t > 2.8) this.reaparecer();
@@ -409,7 +499,7 @@ const Juego = {
 
     if (ord.pocion) this.beberPocion();
     if (ord.esquivar) this.esquivar(ord.mover);
-    for (let i = 0; i < 3; i++) if (ord.habilidad[i]) this.lanzar(i);
+    for (let i = 0; i < HABILIDADES.length; i++) if (ord.habilidad[i]) this.lanzar(i);
 
     let mx = ord.mover[0], my = ord.mover[1], factor = 1;
     const usaJoystick = Math.hypot(mx, my) > 0.1;
@@ -565,6 +655,13 @@ const Juego = {
       this.proyectiles.push({ tipo: 'gancho', x: J.x, y: J.y, obj, fase: 'ida', t: 0 });
       J.estado = 'lanzando'; J.t = 0;
       Sonido.sonar('gancho');
+    } else if (h.id === 'escudo') {
+      // no detiene al personaje: se lanza mientras caminas o atacas
+      J.escudoMax = J.escudo = Math.round(J.s.vidaMax * ESCUDO_LUZ.parte);
+      J.tEscudo = ESCUDO_LUZ.dur;
+      this.efectos.push({ tipo: 'escudo', x: J.x, y: J.y, t: 0, dur: 0.5 });
+      this.rafaga(J.x, J.y, 14, ['#ffe07a', '#fff6d2', '#ffb84a'], { aditivo: true, vmin: 0.5, vmax: 1.6, vzmin: 20, vzmax: 60, z: 4, tmin: 0.4, tmax: 0.8 });
+      Sonido.sonar('escudoLuz');
     }
     J.luz -= h.coste;
     J.cdHab[i] = h.cd;
@@ -594,7 +691,7 @@ const Juego = {
   // ---------------------------------------------------------------- muerte y balizas
   morir() {
     const J = this.J;
-    J.vida = 0; J.estado = 'muerto'; J.t = 0;
+    J.vida = 0; J.estado = 'muerto'; J.t = 0; J.escudo = 0; J.tEscudo = 0;
     J.perdida = Math.floor(J.doblones * 0.1);
     J.doblones -= J.perdida;
     Sonido.sonar('caer');
@@ -607,6 +704,7 @@ const Juego = {
     J.estado = 'normal'; J.t = 0;
     J.vida = J.s.vidaMax; J.luz = J.s.luzMax; J.invul = 2;
     J.objetivo = null;
+    this.acercarChispa();
     if (J.perdida > 0) this.aviso('Pierdes ' + textoDoblones(J.perdida), '#f2d23c', 3.5);
     this.guardar();
   },
@@ -746,12 +844,13 @@ const Juego = {
     const J = this.J;
     J.xp += n;
     let subio = false;
-    while (J.xp >= BAL.xpNivel(J.nivel) && J.nivel < 60) { J.xp -= BAL.xpNivel(J.nivel); J.nivel++; subio = true; }
+    while (J.xp >= BAL.xpNivel(J.nivel) && J.nivel < 60) { J.xp -= BAL.xpNivel(J.nivel); J.nivel++; J.puntos += PUNTOS_NIVEL; subio = true; }
     if (subio) {
       this.recalcular();
       J.vida = J.s.vidaMax; J.luz = J.s.luzMax;
       Sonido.sonar('nivel');
-      this.anunciar('¡Nivel ' + J.nivel + '!', '+1 a ataque, defensa, velocidad, vida y Luz', '#ffd75e', 2.6);
+      this.anunciar('¡Nivel ' + J.nivel + '!', J.puntos + ' puntos de atributo para repartir', '#ffd75e', 2.6);
+      this.consejo('atributos', 'Toca tu nivel, arriba a la izquierda, para repartir los puntos', 'Pulsa C o haz clic en tu nivel para repartir los puntos', 6);
       this.efectos.push({ tipo: 'nivel', x: J.x, y: J.y, t: 0, dur: 1.4 });
       this.rafaga(J.x, J.y, 30, ['#ffe07a', '#fff6d2', '#ffb84a'], { aditivo: true, vmin: 0.2, vmax: 1.2, vzmin: 40, vzmax: 120, z: 2, tmin: 0.6, tmax: 1.3 });
       for (const it of J.bolsa) this.ofrecer(it);
@@ -788,22 +887,27 @@ const Juego = {
     if (!J) return;
     try {
       localStorage.setItem(CLAVE_GUARDADO, JSON.stringify({
-        v: 1, nivel: J.nivel, xp: J.xp, doblones: J.doblones, pociones: J.pociones, arma: J.arma, bolsa: J.bolsa,
+        v: 2, nombre: J.nombre, nivel: J.nivel, xp: J.xp, attr: J.attr, puntos: J.puntos,
+        doblones: J.doblones, pociones: J.pociones, arma: J.arma, bolsa: J.bolsa,
         balizas: Mundo.balizas.map(b => b.encendida), balizaActual: J.balizaActual,
-        mision: this.mision, progreso: this.progreso, contador: this.contador,
+        mision: this.mision, progreso: this.progreso, contador: this.contador, ayuda: this.ayuda,
       }));
     } catch (e) { /* sin almacenamiento: se juega igual */ }
   },
   leerGuardado() {
     try {
       const g = JSON.parse(localStorage.getItem(CLAVE_GUARDADO));
-      return g && g.v === 1 ? g : null;
+      return g && (g.v === 1 || g.v === 2) ? g : null;
     } catch (e) { return null; }
   },
   borrarGuardado() { try { localStorage.removeItem(CLAVE_GUARDADO); } catch (e) { /* nada */ } },
   aplicarGuardado(g) {
     const J = this.J;
     J.nivel = g.nivel; J.xp = g.xp; J.doblones = g.doblones; J.pociones = g.pociones;
+    J.nombre = g.nombre || '';
+    // Las partidas de la versión 1 subían todos los atributos a la vez: se convierten a puntos ya repartidos.
+    for (const a of ATRIBUTOS) J.attr[a.id] = g.attr && g.attr[a.id] ? g.attr[a.id] : ATRIBUTO_INICIAL + g.nivel - 1;
+    J.puntos = g.puntos || 0;
     J.arma = g.arma; J.bolsa = g.bolsa || [];
     for (const it of [J.arma, ...J.bolsa]) idObjeto = Math.max(idObjeto, (it.id || 0) + 1);
     (g.balizas || []).forEach((on, i) => { if (Mundo.balizas[i]) { Mundo.balizas[i].encendida = on || i === 0; Mundo.balizas[i].brillo = on ? 1 : 0; } });
@@ -820,6 +924,7 @@ const Juego = {
     if (this.pausaGolpe > 0) { this.pausaGolpe -= dt; dt *= 0.1; }
     Mundo.actualizar(dt);
     this.actualizarJugador(dt, ord);
+    this.actualizarChispa(dt);
     for (const e of this.enemigos) this.actualizarEnemigo(e, dt);
     this.separar();
     this.enemigos = this.enemigos.filter(e => !e.borrar);
@@ -849,12 +954,120 @@ const Juego = {
       const protegido = Mundo.balizas.some(b => b.encendida && Math.hypot(b.x - n.x, b.y - n.y) < 7);
       if (n.espera > 40 && !protegido && Math.hypot(this.J.x - n.x, this.J.y - n.y) > 14) this.poblarNido(n);
     }
-    for (const a of this.avisos) a.t -= dt;
+    for (const a of this.avisos) { if (a.espera > 0) a.espera -= dt; else a.t -= dt; }
     this.avisos = this.avisos.filter(a => a.t > 0);
     if (this.cartel && (this.cartel.t -= dt) <= 0) this.cartel = null;
     if (this.oferta && (this.oferta.t -= dt) <= 0) this.oferta = null;
     this.temblor = Math.max(0, this.temblor - dt * 12);
   },
+  // ---------------------------------------------------------------- Chispa, el perro de agua de Miguel
+  // No lucha ni recibe daño (los cangrejos no le hacen caso): trae los doblones y ladra a los nidos y élites.
+  nuevaChispa() {
+    const J = this.J, C = { x: J.x, y: J.y, r: 0.2, t: 0, paso: 0, quieta: 0, derecha: true, moviendo: false,
+      objetivo: null, lleva: 0, ladra: -2, burbuja: 0, texto: '', mira: 1, atasco: 0 };
+    this.chispa = C;
+    this.acercarChispa();
+    return C;
+  },
+  acercarChispa() {
+    const C = this.chispa, J = this.J;
+    if (!C) return;
+    for (let k = 0; k < 20; k++) {
+      const a = Math.random() * 6.283, r = 0.8 + Math.random() * 0.7, x = J.x + Math.cos(a) * r, y = J.y + Math.sin(a) * r;
+      if (Mundo.libre(x, y, C.r)) { C.x = x; C.y = y; break; }
+    }
+    C.objetivo = null; C.atasco = 0;
+  },
+  actualizarChispa(dt) {
+    const C = this.chispa, J = this.J;
+    if (!C) return;
+    C.t += dt; C.ladra -= dt; C.burbuja -= dt;
+    if (this.dist(C, J) > 9) this.acercarChispa();
+    if (J.estado !== 'muerto' && C.ladra < -1) this.olfatear();
+    let tx = C.x, ty = C.y, vel = 0;
+    if (C.ladra > 0) C.derecha = C.mira > 0;
+    else {
+      // busca el doblón más cercano al personaje (si no lleva ya uno en la boca)
+      if (!C.lleva && (!C.objetivo || C.objetivo.recogido)) {
+        C.objetivo = null;
+        let md = 7;
+        for (const o of this.suelo) {
+          if (o.tipo !== 'doblones' || o.t < 0.45 || o.recogido || o.inalcanzable) continue;
+          const d = this.dist(J, o);
+          if (d < md) { md = d; C.objetivo = o; }
+        }
+      }
+      if (C.objetivo) { tx = C.objetivo.x; ty = C.objetivo.y; vel = 7.5; }
+      else if (C.lleva) { tx = J.x; ty = J.y; vel = 7.5; }
+      else {
+        // va a un lado del personaje, por detrás de hacia donde mira (así no queda tapada por él)
+        let ox = J.volteado ? -0.4 : 1.1, oy = J.volteado ? 1.1 : -0.4;
+        if (!Mundo.libre(J.x + ox, J.y + oy, C.r)) [ox, oy] = [oy, ox];
+        if (!Mundo.libre(J.x + ox, J.y + oy, C.r)) { ox = 0.6; oy = 0.6; }
+        tx = J.x + ox; ty = J.y + oy;
+        const d = Math.hypot(tx - C.x, ty - C.y);
+        if (d > (C.moviendo ? 0.25 : 0.7)) vel = Math.min(7.5, Math.max(J.s.velMov * 0.95, d * 2.5));
+      }
+    }
+    C.moviendo = false;
+    if (vel > 0) {
+      const dx = tx - C.x, dy = ty - C.y, d = Math.hypot(dx, dy);
+      if (d > 0.02) {
+        const paso = Math.min(d, vel * dt), x0 = C.x, y0 = C.y;
+        Mundo.mover(C, dx / d * paso, dy / d * paso, C.r);
+        const hecho = Math.hypot(C.x - x0, C.y - y0);
+        C.paso += hecho;
+        C.moviendo = hecho > 0.001;
+        if (Math.abs(dx - dy) > 0.05) C.derecha = dx - dy > 0;
+        // si una roca le corta el paso: deja ese doblón, o aparece junto al personaje si se ha quedado lejos
+        C.atasco = hecho < paso * 0.3 ? C.atasco + dt : 0;
+        if (C.atasco > 1) {
+          C.atasco = 0;
+          if (C.objetivo) { C.objetivo.inalcanzable = true; C.objetivo = null; } else if (this.dist(C, J) > 2.5) this.acercarChispa();
+        }
+      }
+    }
+    C.quieta = C.moviendo || C.ladra > 0 ? 0 : C.quieta + dt;
+    if (C.objetivo && this.dist(C, C.objetivo) < 0.4) {
+      C.lleva = C.objetivo.valor; C.objetivo.recogido = true; C.objetivo = null;
+      Sonido.sonar('recoger');
+    }
+    if (C.lleva && J.estado !== 'muerto' && this.dist(C, J) < 0.9) {
+      J.doblones += C.lleva;
+      this.numero(J.x, J.y, '+' + C.lleva, '#f2d23c', false, 30);
+      Sonido.sonar('monedas');
+      C.lleva = 0;
+    }
+  },
+  // Ladra una vez a cada nido escondido que huele cerca; dos veces si dentro hay un élite.
+  olfatear() {
+    const J = this.J;
+    for (const n of Mundo.nidos) {
+      if (n.olido || this.dist(J, n) > 6.8) continue;
+      const dentro = this.enemigos.filter(e => e.nido === n && e.estado === 'enterrado');
+      if (!dentro.length) continue;
+      n.olido = true;
+      const elite = dentro.find(e => e.elite);
+      if (elite) elite.olido = true;
+      this.ladrar(n.x, n.y, !!elite);
+      return;
+    }
+    for (const e of this.enemigos) {
+      if (!e.elite || e.olido || e.vida <= 0 || !this.despierto(e) || this.dist(J, e) > 7.5) continue;
+      e.olido = true;
+      this.ladrar(e.x, e.y, true);
+      return;
+    }
+  },
+  ladrar(x, y, doble) {
+    const C = this.chispa;
+    C.ladra = doble ? 1.1 : 0.8; C.burbuja = 1.5; C.texto = doble ? '¡Guau, guau!' : '¡Guau!';
+    C.mira = (x - y) - (C.x - C.y);
+    Sonido.sonar(doble ? 'ladridoDoble' : 'ladrido');
+    const txt = 'Chispa ladra si huele un nido escondido. Si ladra dos veces, hay un élite';
+    this.consejo('ladrido', txt, txt, 6);
+  },
+
   actualizarProyectiles(dt) {
     const J = this.J;
     for (const p of this.proyectiles) {

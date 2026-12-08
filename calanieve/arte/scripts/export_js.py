@@ -39,7 +39,7 @@ armas = {
 P = hud.P
 habil = {
     'remolino': add_outline(hud.icon_whirl()), 'rayo': add_outline(hud.icon_beam()),
-    'gancho': add_outline(hud.icon_hook()),
+    'gancho': add_outline(hud.icon_hook()), 'escudoLuz': add_outline(hud.icon_lshield()),
     'pocion': add_outline(hud.icon_potion(P('#c0202c'), P('#ff7a7a'))),
 }
 glyphs = dict(px.GLYPHS)

@@ -45,6 +45,12 @@ const SPR = {
     'kkkkkkkkkkkkkkkk', 'kKKKKKKKKKKKKKKk', 'kKyyKKyyyKKyKKKk', 'kKKKKKKKKKKKKKKk', 'kkkkkkkkkkkkkkkk',
     '.......kK.......', '.......kK.......', '.......kK.......', '.......kK.......', '......kkKk......',
   ],
+  // Chispa, el perro de agua de Miguel, de perfil y mirando a la derecha (se voltea para ir a la izquierda).
+  chispa: ['.........cbc...', '........cbcbc..', '.c.....BBbbnbb.', 'cb.....BBbbbbbn', 'bc.....BBBbbbb.', '.bbcbcbbBrrr...', '.bcbcbcbbbRrw..', '.bbcbcbcbbbww..', '..bbbbbbbbbw...', '..bb....bb.....', '..bb....bb.....'],
+  chispaPasoA: ['.........cbc...', '........cbcbc..', '.......BBbbnbb.', 'c......BBbbbbbn', 'bb.....BBBbbbb.', '.bbcbcbbBrrr...', '.bcbcbcbbbRrw..', '.bbcbcbcbbbww..', '..bbbbbbbbbw...', '..b.b..b.b.....', '.b...bb...b....'],
+  chispaPasoB: ['.........cbc...', '........cbcbc..', '.c.....BBbbnbb.', 'cb.....BBbbbbbn', 'bc.....BBBbbbb.', '.bbcbcbbBrrr...', '.bcbcbcbbbRrw..', '.bbcbcbcbbbww..', '..bbbbbbbbbw...', '...bb..bb......', '...b...b.......'],
+  chispaSentada: ['.........cbc...', '........cbcbc..', '.......BBbbnbb.', '.......BBbbbbbn', '.......BBBbbbb.', '......cbBrrr...', '......bcbbRrw..', '.....cbcbbbww..', '.....bcbcbbw...', '....bcbcb.bb...', '..bbbbcbb.bb...'],
+  chispaLadra: ['.........cbc...', '........cbcbc..', '.c.....BBbbnbbn', 'cb.....BBbbbb..', 'bc.....BBBbbt..', '.bbcbcbbBrrrbb.', '.bcbcbcbbbRrw..', '.bbcbcbcbbbww..', '..bbbbbbbbbw...', '..bb....bb.....', '..bb....bb.....'],
   // objetos tirados en el suelo
   sueloEspada: ['..y..........', 'kkyymmmmmmmm.', '..y.MMMMMMMMm'],
   sueloDaga: ['.y......', 'kymmmmm.', '.yMMMMMm'],
@@ -81,6 +87,7 @@ const PAL = {
   cartel: { k: '#5a3a22', K: '#8a5a32', y: '#e8c050' },
   suelo: { k: '#8a5a32', y: '#e8c050', m: '#e4e8ee', M: '#9aa2ae', w: '#c8d8e8', r: '#c0202c', R: '#ff7a7a', Y: '#b8901e' },
   icono: { k: '#3a2618', K: '#8a5a32', y: '#e8c050', w: '#f2ece0', W: '#8d939f', b: '#7ad0ff' },
+  chispa: { b: '#6e4026', c: '#9a6438', B: '#4a2816', w: '#efe6d6', n: '#1a1010', r: '#c23b2c', R: '#8e2a20', t: '#e8707a' },
 };
 
 // ---------------------------------------------------------------- números del capítulo 15
@@ -151,11 +158,35 @@ const MISIONES = [
   { id: 'elites', texto: 'Derrota cangrejos élite', meta: 3, tipo: 'elite', xp: 300, doblones: 150, arma: true },
 ];
 
+// Las cuatro habilidades de la barra, una por botón alrededor del de ataque (rama = color del botón).
 const HABILIDADES = [
-  { id: 'remolino', nombre: 'Remolino', coste: 20, cd: 2.5, icono: 'remolino' },
-  { id: 'rayo', nombre: 'Rayo de Luz', coste: 25, cd: 1.2, icono: 'rayo' },
-  { id: 'gancho', nombre: 'Gancho', coste: 10, cd: 4, icono: 'gancho' },
+  { id: 'remolino', nombre: 'Remolino', coste: 20, cd: 2.5, icono: 'remolino', rama: 'acero' },
+  { id: 'rayo', nombre: 'Rayo de Luz', coste: 25, cd: 1.2, icono: 'rayo', rama: 'luz' },
+  { id: 'escudo', nombre: 'Escudo de Luz', coste: 30, cd: 10, icono: 'escudoLuz', rama: 'luz' },
+  { id: 'gancho', nombre: 'Gancho', coste: 10, cd: 4, icono: 'gancho', rama: 'art' },
 ];
+// El Escudo de Luz absorbe daño (una parte de la vida máxima) durante unos segundos.
+const ESCUDO_LUZ = { parte: 0.35, dur: 6 };
+
+// Atributos (capítulo 6): empiezas con 10 en cada uno y cada nivel da 5 puntos para repartir.
+const ATRIBUTO_INICIAL = 10, PUNTOS_NIVEL = 5;
+const ATRIBUTOS = [
+  { id: 'ataque', nombre: 'Ataque', efecto: '+1 % de daño por punto' },
+  { id: 'defensa', nombre: 'Defensa', efecto: 'Recibes menos daño' },
+  { id: 'velocidad', nombre: 'Velocidad', efecto: '+0,5 % de velocidad por punto' },
+  { id: 'vida', nombre: 'Vida', efecto: '+5 de vida por punto' },
+  { id: 'luz', nombre: 'Luz', efecto: '+2 de Luz y +0,5 % contra la Bruma' },
+];
+// Cómo reparte «Repartir solo» cada tanda de 5 puntos, según el arma que llevas.
+const REPARTO = {
+  espada: ['ataque', 'vida', 'defensa', 'ataque', 'velocidad'],
+  daga: ['ataque', 'velocidad', 'vida', 'ataque', 'velocidad'],
+  hacha: ['ataque', 'vida', 'defensa', 'ataque', 'vida'],
+  arpon: ['ataque', 'defensa', 'vida', 'ataque', 'luz'],
+  ballesta: ['ataque', 'velocidad', 'luz', 'ataque', 'vida'],
+};
+// El héroe siempre es el mismo; el jugador solo elige cómo se llama. Sugerencias para el campo del nombre:
+const NOMBRES_NIETO = ['Martín', 'Bruno', 'Hugo', 'Telmo', 'Mateo', 'Darío', 'Íñigo', 'Marcos'];
 
 // "1 doblón", "12 doblones"
 function textoDoblones(n) { return n + (n === 1 ? ' doblón' : ' doblones'); }

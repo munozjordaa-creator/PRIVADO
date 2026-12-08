@@ -655,36 +655,38 @@ def icon_potion(liq, hi):
 
 
 BRANCH = {'acero': P('#3c2226'), 'luz': P('#3c3420'), 'art': P('#1f3532')}
-skills = [('acero', icon_whirl()), ('acero', icon_charge()), ('luz', icon_beam()), ('luz', icon_lshield()),
-          ('art', icon_flare()), ('art', icon_hook())]
-BX0 = 224 - 93
+# four skills at a time (decided with the author): Remolino, Rayo de Luz, Escudo de Luz and Gancho
+skills = [('acero', icon_whirl()), ('luz', icon_beam()), ('luz', icon_lshield()), ('art', icon_hook())]
+NS = len(skills)
+BW = NS * 22 + 54  # skills + separator + two potion slots
+BX0 = 224 - BW // 2
 BY0 = 221
-hud.rectangle([BX0, BY0, BX0 + 186, BY0 + 24], fill=PANEL)
-hud.rectangle([BX0, BY0, BX0 + 186, BY0 + 24], outline=BRONZE)
+hud.rectangle([BX0, BY0, BX0 + BW, BY0 + 24], fill=PANEL)
+hud.rectangle([BX0, BY0, BX0 + BW, BY0 + 24], outline=BRONZE)
 for i, (br, ic) in enumerate(skills):
     sx2, sy2 = BX0 + 4 + i * 22, BY0 + 2
     hud.rectangle([sx2, sy2, sx2 + 19, sy2 + 19], fill=BRANCH[br])
-    border = P('#ffd75e') if i == 2 else P('#5a5270')
+    border = P('#ffd75e') if i == 1 else P('#5a5270')  # the beam is being cast
     hud.rectangle([sx2, sy2, sx2 + 19, sy2 + 19], outline=border)
     frame.alpha_composite(add_outline(ic), (sx2 + 2, sy2 + 2))
-    if i == 3:  # cooling down
+    if i == 2:  # cooling down
         cd = Image.new('RGBA', (18, 11), (8, 6, 12, 170))
         frame.alpha_composite(cd, (sx2 + 1, sy2 + 1))
         hud.line([(sx2 + 1, sy2 + 11), (sx2 + 18, sy2 + 11)], fill=P('#b0a8c0'))
     tiny(frame, sx2 + 2, sy2 + 13, str(i + 1), P('#e8e0d0'), outline=P('#100c14'))
-sep = BX0 + 4 + 6 * 22 + 1
+sep = BX0 + 4 + NS * 22 + 1
 hud.line([(sep, BY0 + 3), (sep, BY0 + 21)], fill=BRONZE_D)
 for j, (liq, hi, n) in enumerate(((P('#c0202c'), P('#ff7a7a'), '4'), (P('#e0a420'), P('#fff0a0'), '2'))):
-    sx2, sy2 = BX0 + 4 + 6 * 22 + 6 + j * 22, BY0 + 2
+    sx2, sy2 = BX0 + 4 + NS * 22 + 6 + j * 22, BY0 + 2
     hud.rectangle([sx2, sy2, sx2 + 19, sy2 + 19], fill=P('#24202e'))
     hud.rectangle([sx2, sy2, sx2 + 19, sy2 + 19], outline=P('#5a5270'))
     frame.alpha_composite(add_outline(icon_potion(liq, hi)), (sx2 + 2, sy2 + 2))
     tiny(frame, sx2 + 14, sy2 + 13, n, P('#ffffff'), outline=P('#100c14'))
 # experience bar
-hud.rectangle([BX0, BY0 + 26, BX0 + 186, BY0 + 29], fill=P('#120e18'))
-hud.rectangle([BX0 + 1, BY0 + 27, BX0 + 1 + int(184 * 0.62), BY0 + 28], fill=P('#d8b440'))
+hud.rectangle([BX0, BY0 + 26, BX0 + BW, BY0 + 29], fill=P('#120e18'))
+hud.rectangle([BX0 + 1, BY0 + 27, BX0 + 1 + int((BW - 2) * 0.62), BY0 + 28], fill=P('#d8b440'))
 for k in range(1, 10):
-    xx = BX0 + int(186 * k / 10)
+    xx = BX0 + int(BW * k / 10)
     hud.point([(xx, BY0 + 27), (xx, BY0 + 28)], fill=P('#120e18'))
 
 frame = frame.convert('RGB')

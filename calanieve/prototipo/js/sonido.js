@@ -1,5 +1,5 @@
 'use strict';
-/* Sonidos sintetizados en el momento (sin archivos): golpes, pinzas, habilidades, botín y el mar de fondo. */
+/* Sonidos sintetizados en el momento (sin archivos): golpes, pinzas, habilidades, botín, los ladridos de Chispa y el mar. */
 
 const Sonido = {
   ctx: null, master: null, ruido: null, activo: true, _ultimo: {},
@@ -122,6 +122,17 @@ const Sonido = {
         case 'virote': this.soplo(0.07, 1500 * r, 3000, 2, 0.12); this.tono(320, 200, 0.05, 'square', 0.05); break;
         case 'caer': this.tono(400, 90, 0.8, 'triangle', 0.12); this.soplo(0.7, 900, 120, 0.7, 0.12); break;
         case 'mision': [659, 784, 988].forEach((f, i) => this.tono(f, f, 0.14, 'triangle', 0.09, i * 0.08)); break;
+        case 'escudoLuz':
+          [523, 784, 1047].forEach((f, i) => this.tono(f, f * 1.5, 0.22, 'sine', 0.09, i * 0.06));
+          this.soplo(0.4, 3000, 7000, 3, 0.04); break;
+        case 'absorber': this.tono(1400 * r, 900, 0.07, 'triangle', 0.08); break;
+        case 'escudoRoto': this.tono(1200, 300, 0.3, 'triangle', 0.09); this.soplo(0.25, 5000, 1500, 2, 0.08); break;
+        // ladrido de Chispa: un golpe de voz que cae de tono, con un poco de soplo
+        case 'ladrido': this.tono(620 * r, 330, 0.09, 'square', 0.06); this.soplo(0.07, 1500 * r, 700, 1.4, 0.1); break;
+        case 'ladridoDoble':
+          for (const d of [0, 0.2]) { this.tono(620 * r, 330, 0.09, 'square', 0.06, d); this.soplo(0.07, 1500 * r, 700, 1.4, 0.1, d); }
+          break;
+        case 'punto': this.tono(660, 990, 0.07, 'square', 0.05); break;
       }
     } catch (e) { /* el sonido nunca debe parar el juego */ }
   },

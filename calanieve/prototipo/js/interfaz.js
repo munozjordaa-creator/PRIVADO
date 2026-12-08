@@ -1,5 +1,5 @@
 'use strict';
-/* Controles táctiles (y teclado para probar en el ordenador), la interfaz de juego, la bolsa y los menús. */
+/* Controles táctiles (y teclado para probar en el ordenador), la interfaz de juego, la bolsa, los atributos y los menús. */
 
 const HIERRO = '#5a5f6b', HIERRO_C = '#8d939f', HIERRO_O = '#2e3038';
 const RAMA = {
@@ -7,7 +7,6 @@ const RAMA = {
   luz: { fondo: '#3c3420', borde: '#ffd75e' },
   art: { fondo: '#1f3532', borde: '#7ad0c0' },
 };
-const RAMA_HAB = ['acero', 'luz', 'art'];
 
 // Círculo de píxeles con relleno y borde (se guarda para no repetirlo cada frame).
 const _circulos = new Map();
@@ -84,9 +83,11 @@ const Entrada = {
   tecla(k, abajo) {
     if (!abajo) { this.teclas.delete(k); return; }
     this.teclas.add(k);
-    const mapa = { 1: 'hab0', u: 'hab0', 2: 'hab1', i: 'hab1', 3: 'hab2', o: 'hab2', k: 'esquivar', shift: 'esquivar', q: 'pocion' };
-    if (Principal.estado === 'titulo') { if (k === 'enter' || k === ' ') Principal.empezar(!!Juego.leerGuardado()); return; }
+    const mapa = { 1: 'hab0', u: 'hab0', 2: 'hab1', i: 'hab1', 3: 'hab2', o: 'hab2', 4: 'hab3', l: 'hab3', k: 'esquivar', shift: 'esquivar', q: 'pocion' };
+    if (Principal.estado === 'titulo') { if (k === 'enter' || k === ' ') Principal.elegir(!!Principal.guardado); return; }
+    if (Principal.estado !== 'juego') return;
     if (k === 'b' || k === 'tab') { UI.alternar('bolsa'); return; }
+    if (k === 'c') { UI.alternar('atributos'); return; }
     if (k === 'escape' || k === 'p') { UI.alternar('pausa'); return; }
     if (k === 'm') { Sonido.alternar(); return; }
     if (k === 'e' && Juego.oferta) { Juego.equipar(Juego.oferta.item); return; }
@@ -110,7 +111,7 @@ const Entrada = {
     const P = this.pulsado;
     const o = {
       mover: [wx, wy], atacar: !UI.panel && (this.atacar || T.has('j') || T.has(' ')),
-      habilidad: [P.has('hab0'), P.has('hab1'), P.has('hab2')], esquivar: P.has('esquivar'), pocion: P.has('pocion'),
+      habilidad: HABILIDADES.map((h, i) => P.has('hab' + i)), esquivar: P.has('esquivar'), pocion: P.has('pocion'),
     };
     P.clear();
     return o;
@@ -119,23 +120,23 @@ const Entrada = {
 
 // ---------------------------------------------------------------- interfaz
 const UI = {
-  W: 0, H: 0, b: {}, panel: null, sel: -1, zonas: {}, confirmar: 0,
+  W: 0, H: 0, b: {}, panel: null, sel: -1, zonas: {}, confirmar: 0, prov: {},
   tactil: ('ontouchstart' in window) || (window.matchMedia && matchMedia('(pointer: coarse)').matches),
 
   disponer(W, H) {
     this.W = W; this.H = H;
-    const ax = W - 52, ay = H - 52, R = 64;
+    // Las cuatro habilidades y la esquiva forman un arco alrededor del botón de ataque.
+    const ax = W - 52, ay = H - 52, R = 68;
     const pol = (g) => ({ x: Math.round(ax + Math.cos(g * Math.PI / 180) * R), y: Math.round(ay + Math.sin(g * Math.PI / 180) * R) });
     const viejo = this.b;
     this.b = {
       atacar: { id: 'atacar', x: ax, y: ay, r: 25 },
-      hab0: { id: 'hab0', ...pol(178), r: 17 },
-      hab1: { id: 'hab1', ...pol(214), r: 17 },
-      hab2: { id: 'hab2', ...pol(250), r: 17 },
-      esquivar: { id: 'esquivar', ...pol(288), r: 14 },
+      esquivar: { id: 'esquivar', ...pol(295), r: 14 },
       pocion: { id: 'pocion', x: 24, y: H - 120, r: 14 },
     };
+    HABILIDADES.forEach((h, i) => { this.b['hab' + i] = { id: 'hab' + i, ...pol(170 + i * 31), r: 16 }; });
     for (const k in this.b) if (viejo[k]) this.b[k].pulsado = viejo[k].pulsado;
+    this.zonas.nivel = { x: 64, y: 0, w: 86, h: 40 };
     this.zonas.bolsa = { x: W - 58, y: 0, w: 30, h: 30 };
     this.zonas.pausa = { x: W - 28, y: 0, w: 28, h: 30 };
   },
@@ -148,11 +149,16 @@ const UI = {
     return mejor;
   },
   abrir(p) {
-    this.panel = p; this.sel = -1; this.confirmar = 0;
+    this.panel = p; this.sel = -1; this.confirmar = 0; this.prov = {};
     Entrada.soltarTodo();
     Sonido.sonar('boton');
   },
-  cerrar() { this.panel = null; Sonido.sonar('boton'); },
+  cerrar() {
+    // los puntos puestos en el panel de atributos se pueden quitar hasta cerrarlo
+    if (this.panel === 'atributos') { this.prov = {}; Juego.guardar(); }
+    this.panel = null;
+    Sonido.sonar('boton');
+  },
   alternar(p) { if (Principal.estado !== 'juego') return; if (this.panel === p) this.cerrar(); else this.abrir(p); },
 
   // Toques que no son de combate: menús, bolsa y la oferta de equipar.
@@ -161,6 +167,8 @@ const UI = {
     if (Principal.estado !== 'juego' || Principal.vertical) return true;
     if (this.panel === 'bolsa') { this.tocarBolsa(x, y); return true; }
     if (this.panel === 'pausa') { this.tocarPausa(x, y); return true; }
+    if (this.panel === 'atributos') { this.tocarAtributos(x, y); return true; }
+    if (dentro(x, y, this.zonas.nivel)) { this.abrir('atributos'); return true; }
     if (dentro(x, y, this.zonas.bolsa)) { this.abrir('bolsa'); return true; }
     if (dentro(x, y, this.zonas.pausa)) { this.abrir('pausa'); return true; }
     if (Juego.oferta && dentro(x, y, this.zonas.oferta)) { Juego.equipar(Juego.oferta.item); return true; }
@@ -179,10 +187,16 @@ const UI = {
       ctx.fillRect(0, 0, W, 3); ctx.fillRect(0, H - 3, W, 3); ctx.fillRect(0, 0, 3, H); ctx.fillRect(W - 3, 0, 3, H);
       ctx.globalAlpha = 1;
     }
-    this.farol(ctx, 3, 3, J.vida / J.s.vidaMax, '#c0202c', '#ff6a6a', '#7a1018', Math.ceil(J.vida), t);
+    this.farol(ctx, 3, 3, J.vida / J.s.vidaMax, '#c0202c', '#ff6a6a', '#7a1018', Math.ceil(J.vida), t, J.escudo / J.s.vidaMax);
     this.farol(ctx, 35, 3, J.luz / J.s.luzMax, '#e0a420', '#fff0a0', '#9a6a10', Math.floor(J.luz), t + 1.3);
     // nivel, experiencia y doblones
-    Fuente.dibujar(ctx, 'Nivel ' + J.nivel, 70, 6, '#ffd75e', '#100c14');
+    const anchoNivel = Fuente.dibujar(ctx, 'Nivel ' + J.nivel, 70, 6, '#ffd75e', '#100c14');
+    if (J.puntos > 0) {
+      // puntos de atributo sin repartir: una insignia que parpadea junto al nivel
+      const txt = '+' + J.puntos, bx = 70 + anchoNivel + 4, bw = Fuente.ancho(txt) + 6;
+      caja(ctx, bx, 4, bw, 11, Math.floor(t * 2.5) % 2 ? '#ffd75e' : '#c8962a', '#100c14');
+      Fuente.dibujar(ctx, txt, bx + 3, 6, '#2a1606');
+    }
     const xpMax = BAL.xpNivel(J.nivel), fx = Math.min(1, J.xp / xpMax);
     ctx.fillStyle = '#100c14'; ctx.fillRect(69, 16, 76, 6);
     ctx.fillStyle = '#2a2234'; ctx.fillRect(70, 17, 74, 4);
@@ -206,7 +220,7 @@ const UI = {
     this.cartel(ctx);
   },
 
-  farol(ctx, x, y, frac, liq, hi, os, valor, t) {
+  farol(ctx, x, y, frac, liq, hi, os, valor, t, escudo = 0) {
     frac = Math.max(0, Math.min(1, frac));
     const f = (c, a, b, w, h) => { ctx.fillStyle = c; ctx.fillRect(x + a, y + b, w, h); };
     f(HIERRO_C, 11, 0, 8, 1); f(HIERRO_C, 9, 1, 2, 1); f(HIERRO_C, 19, 1, 2, 1); f(HIERRO_C, 8, 2, 1, 3); f(HIERRO_C, 21, 2, 1, 3);
@@ -219,9 +233,16 @@ const UI = {
       for (let i = 0; i < 22; i++) if ((Math.floor(i / 3 + t * 3)) % 2) f(hi, 4 + i, top, 1, 1);
       for (const [bx, by] of [[9, 4], [16, 10], [21, 2]]) if (33 - by - 2 > top + 2) f(hi, bx, 33 - by - 2 - Math.floor((t * 6 + bx) % 4), 1, 1);
     }
+    // Escudo de Luz: una capa dorada encima de la vida
+    const capa = escudo > 0 ? Math.min(24 - alto, Math.max(1, Math.round(24 * escudo))) : 0;
+    if (capa > 0) { f('#ffd75e', 4, top - capa, 22, capa); f('#fff6d2', 4, top - capa, 22, 1); }
     for (const bx of [4, 11, 18, 25]) f(HIERRO, bx, 9, 1, 24);
     f('rgba(255,255,255,0.3)', 7, 11, 1, 8);
     f(HIERRO, 2, 33, 26, 3); f(HIERRO_C, 2, 33, 26, 1); f(HIERRO, 5, 36, 20, 2); f(HIERRO_O, 5, 37, 20, 1);
+    if (escudo > 0) {
+      const oro = Math.floor(t * 4) % 2 ? '#ffe07a' : '#ffb84a';
+      f(oro, 3, 8, 24, 1); f(oro, 3, 33, 24, 1); f(oro, 3, 8, 1, 26); f(oro, 26, 8, 1, 26);
+    }
     Mini.dibujar(ctx, valor, x + 15, y + 40, '#f2ece0', '#100c14', 'c');
   },
 
@@ -290,6 +311,7 @@ const UI = {
     let y = this.hayElite ? 34 : 6;
     const max = Math.max(190, this.W - 300);
     for (const a of Juego.avisos) {
+      if (a.espera > 0) continue;
       const lineas = Fuente.ancho(a.texto) + 8 > max ? Fuente.envolver(a.texto, max - 8) : [a.texto];
       const w = Math.max(...lineas.map(l => Fuente.ancho(l))) + 8, h = 1 + lineas.length * 10, x = Math.round(this.W / 2 - w / 2);
       ctx.globalAlpha = Math.min(1, a.t * 3);
@@ -338,7 +360,7 @@ const UI = {
     ctx.drawImage(ic, a.x - 12, a.y - 12);
     // habilidades
     HABILIDADES.forEach((h, i) => {
-      const s = b['hab' + i], rama = RAMA[RAMA_HAB[i]];
+      const s = b['hab' + i], rama = RAMA[h.rama];
       ctx.drawImage(circulo(s.r, rama.fondo + (s.pulsado ? 'ff' : 'dd'), rama.borde, 2), s.x - s.r, s.y - s.r);
       ctx.drawImage(SP.habilidades[h.icono], s.x - 8, s.y - 8);
       const cd = Math.max(0, J.cdHab[i]);
@@ -380,7 +402,7 @@ const UI = {
     const o = Juego.oferta;
     this.zonas.oferta = null;
     if (!o || this.panel) return;
-    const nombre = o.item.nombre, w = Math.min(this.W - 260, Math.max(170, Fuente.ancho(nombre) + 40)), h = 34;
+    const nombre = o.item.nombre, w = Math.min(this.W - 290, Math.max(170, Fuente.ancho(nombre) + 40)), h = 34;
     if (w < 150) return;
     const x = Math.round(this.W / 2 - w / 2), y = this.H - h - 6, col = RAREZAS[o.item.rareza].color;
     caja(ctx, x, y, w, h, 'rgba(14,10,20,0.92)', col);
@@ -476,6 +498,87 @@ const UI = {
     this.sel = -1;
   },
 
+  // ---------------------------------------------------------------- atributos
+  dibujarAtributos(ctx) {
+    const J = Juego.J, W = this.W, H = this.H, s = J.s, z = this.zonas;
+    ctx.fillStyle = 'rgba(6,4,10,0.6)';
+    ctx.fillRect(0, 0, W, H);
+    const pw = Math.min(W - 12, 470), ph = Math.min(H - 12, 258), px = Math.round((W - pw) / 2), py = Math.round((H - ph) / 2);
+    caja(ctx, px, py, pw, ph, 'rgba(18,13,26,0.97)', '#8a6a32');
+    const w0 = Fuente.dibujar(ctx, 'Atributos', px + 8, py + 7, '#ffd75e', '#100c14');
+    Fuente.dibujar(ctx, `${J.nombre} · nivel ${J.nivel}`, px + 16 + w0, py + 7, '#b8a8c8');
+    z.cerrar = { x: px + pw - 30, y: py, w: 30, h: 24 };
+    caja(ctx, px + pw - 22, py + 4, 16, 14, '#3a1418', '#c05050');
+    Fuente.dibujar(ctx, 'X', px + pw - 16, py + 8, '#ffd0d0');
+    const hay = J.puntos > 0;
+    Fuente.dibujar(ctx, hay ? `Puntos para repartir: ${J.puntos}` : 'Sin puntos: cada nivel da 5', px + 8, py + 24, hay ? '#ffd75e' : '#8a8098');
+    // una fila por atributo, con sus botones de quitar y poner
+    const ci = pw - 186, bx = px + ci - 52;
+    z.mas = []; z.menos = [];
+    ATRIBUTOS.forEach((a, i) => {
+      const y = py + 38 + i * 25, prov = this.prov[a.id] || 0;
+      Fuente.dibujar(ctx, a.nombre, px + 8, y + 2, '#f2ece0');
+      Fuente.dibujar(ctx, String(J.attr[a.id]), px + 104, y + 2, prov ? '#7aff8a' : '#f2ece0', null, 1, 'd');
+      if (prov) Fuente.dibujar(ctx, '(+' + prov + ')', px + 110, y + 2, '#7aff8a');
+      Fuente.dibujar(ctx, a.efecto, px + 8, y + 13, '#8a8098');
+      caja(ctx, bx, y, 22, 20, prov ? '#3a1a1a' : '#201a26', prov ? '#c05050' : '#3a3048');
+      Fuente.dibujar(ctx, '-', bx + 11, y + 7, prov ? '#ffd0d0' : '#4a4058', null, 1, 'c');
+      caja(ctx, bx + 26, y, 22, 20, hay ? '#2a4a2a' : '#201a26', hay ? '#7aff8a' : '#3a3048');
+      Fuente.dibujar(ctx, '+', bx + 37, y + 7, hay ? '#d0ffd0' : '#4a4058', null, 1, 'c');
+      z.menos.push(prov ? { x: bx - 2, y: y - 2, w: 25, h: 24 } : null);
+      z.mas.push({ x: bx + 24, y: y - 2, w: 26, h: 24 });
+    });
+    // lo que dan los atributos con el arma que llevas
+    const cx = px + ci, cw = pw - ci - 8, cy = py + 22;
+    caja(ctx, cx, cy, cw, ph - 54, 'rgba(26,20,36,0.95)', '#3a3048');
+    const red = BAL.reduccion(s.defensa, J.nivel);
+    const datos = [['Vida', Math.round(s.vidaMax)], ['Luz', Math.round(s.luzMax)], ['Daño por seg.', decimal(s.dps)],
+      ['Golpes por seg.', decimal(s.velAtq, 2)], ['Crítico', decimal(s.crit * 100, 0) + ' %'], ['Más velocidad', '+' + decimal(s.velBonus * 100, 1) + ' %'],
+      ['Daño evitado', decimal(red * 100, 0) + ' %'], ['Contra la Bruma', '+' + decimal((s.bruma - 1) * 100, 0) + ' %']];
+    datos.forEach(([k, v], i) => {
+      Fuente.dibujar(ctx, k, cx + 6, cy + 6 + i * 11, '#b8a8c8');
+      Fuente.dibujar(ctx, String(v), cx + cw - 6, cy + 6 + i * 11, '#f2ece0', null, 1, 'd');
+    });
+    const nota = Fuente.envolver('Daño evitado: contra un enemigo de tu nivel. En el juego completo, los puntos se recolocan en el taller de la abuela.', cw - 12);
+    nota.forEach((l, i) => { const ny = cy + 100 + i * 10; if (ny < cy + ph - 64) Fuente.dibujar(ctx, l, cx + 6, ny, '#6a6078'); });
+    // repartir solo y recolocar
+    const by = py + ph - 26, gastados = Juego.puntosGastados(), coste = Juego.costeRecolocar();
+    caja(ctx, px + 8, by, 112, 20, hay ? '#2a4a2a' : '#201a26', hay ? '#7aff8a' : '#3a3048');
+    Fuente.dibujar(ctx, 'Repartir solo', px + 64, by + 7, hay ? '#d0ffd0' : '#4a4058', null, 1, 'c');
+    z.repartir = hay ? { x: px + 8, y: by - 2, w: 112, h: 24 } : null;
+    const puede = gastados > 0 && J.doblones >= coste, seguro = this.confirmar > Juego.tiempoReal();
+    const tr = seguro ? '¿Seguro? Toca otra vez' : `Recolocar · ${textoDoblones(coste)}`, rw = Math.max(150, Fuente.ancho(tr) + 14);
+    caja(ctx, px + 126, by, rw, 20, puede ? '#3a2a14' : '#201a26', puede ? '#ffd75e' : '#3a3048');
+    Fuente.dibujar(ctx, tr, px + 126 + rw / 2, by + 7, puede ? '#ffe9a0' : '#4a4058', null, 1, 'c');
+    z.recolocar = puede ? { x: px + 126, y: by - 2, w: rw, h: 24 } : null;
+  },
+  tocarAtributos(x, y) {
+    const J = Juego.J, z = this.zonas;
+    if (dentro(x, y, z.cerrar)) { this.cerrar(); return; }
+    const i = (z.mas || []).findIndex(r => dentro(x, y, r));
+    if (i >= 0) {
+      const id = ATRIBUTOS[i].id;
+      if (J.puntos > 0) { Juego.cambiarAtributo(id, 1); this.prov[id] = (this.prov[id] || 0) + 1; Sonido.sonar('punto'); } else Sonido.sonar('vacio');
+      return;
+    }
+    const k = (z.menos || []).findIndex(r => dentro(x, y, r));
+    if (k >= 0) {
+      const id = ATRIBUTOS[k].id;
+      if (this.prov[id] > 0) { Juego.cambiarAtributo(id, -1); this.prov[id]--; Sonido.sonar('boton'); }
+      return;
+    }
+    if (dentro(x, y, z.repartir)) {
+      const puestos = Juego.repartirSolo();
+      for (const id in puestos) this.prov[id] = (this.prov[id] || 0) + puestos[id];
+      Sonido.sonar('punto');
+      return;
+    }
+    if (dentro(x, y, z.recolocar)) {
+      if (this.confirmar > Juego.tiempoReal()) { if (Juego.recolocar()) { this.prov = {}; Sonido.sonar('monedas'); } this.confirmar = 0; }
+      else { this.confirmar = Juego.tiempoReal() + 3; Sonido.sonar('boton'); }
+    }
+  },
+
   // ---------------------------------------------------------------- pausa
   dibujarPausa(ctx) {
     const W = this.W, H = this.H;
@@ -504,7 +607,8 @@ const UI = {
     else if (r.id === 'sonido') Sonido.alternar();
     else if (r.id === 'completa') Principal.pidePantalla = true;
     else if (r.id === 'nueva') {
-      if (this.confirmar > Juego.tiempoReal()) { Juego.borrarGuardado(); this.panel = null; Principal.empezar(false); }
+      // la partida nueva empieza al escribir el nombre (la guardada no se borra hasta entonces)
+      if (this.confirmar > Juego.tiempoReal()) { Juego.guardar(); this.panel = null; Principal.volverAlTitulo(); Principal.elegir(false, true); }
       else this.confirmar = Juego.tiempoReal() + 3;
     }
   },

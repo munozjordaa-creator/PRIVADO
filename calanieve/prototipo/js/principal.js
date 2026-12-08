@@ -4,7 +4,7 @@
 const Principal = {
   cv: null, ctx: null, W: 0, H: 0, esc: 1, estado: 'cargando', vertical: false,
   camX: 0, camY: 0, encuadrar: true, vineta: null, ultimo: 0, tituloT: 0, guardado: null, zonasTitulo: [],
-  pidePantalla: false, yaCompleta: false,
+  pidePantalla: false, yaCompleta: false, pideNombre: false, cargarAlEmpezar: false,
 
   iniciar() {
     this.cv = document.getElementById('lienzo');
@@ -70,18 +70,38 @@ const Principal = {
       fin(e);
       Sonido.iniciar();
       if (this.pidePantalla) { this.pidePantalla = false; this.pantallaCompleta(); }
+      // el campo del nombre se abre al levantar el dedo, para que el iPhone saque el teclado
+      if (this.pideNombre) { this.pideNombre = false; this.pedirNombre(this.cargarAlEmpezar); }
     });
     cv.addEventListener('pointercancel', fin);
     cv.addEventListener('lostpointercapture', fin);
     cv.addEventListener('contextmenu', e => e.preventDefault());
     window.addEventListener('keydown', e => {
       const k = e.key.toLowerCase();
+      if (this.estado === 'nombre') { if (k === 'escape') this.cerrarNombre(); return; }  // se está escribiendo el nombre
       if ([' ', 'tab', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
+      if (k === 'enter' && this.estado === 'titulo') e.preventDefault();  // que el Enter no llegue al campo del nombre
       if (e.repeat) return;
       Sonido.iniciar();
       Entrada.tecla(k, true);
     });
-    window.addEventListener('keyup', e => Entrada.tecla(e.key.toLowerCase(), false));
+    window.addEventListener('keyup', e => { if (this.estado !== 'nombre') Entrada.tecla(e.key.toLowerCase(), false); });
+    // ficha del nombre
+    const f = document.getElementById('nombre'), campo = document.getElementById('campoNombre');
+    f.addEventListener('submit', e => {
+      e.preventDefault();
+      const nombre = this.limpiarNombre(campo.value) || NOMBRES_NIETO[0];
+      this.cerrarNombre();
+      // En Android, empezar pasa a pantalla completa: pulsar el botón cuenta como toque del jugador.
+      if (UI.tactil && !this.yaCompleta && document.fullscreenEnabled && !document.fullscreenElement) { this.yaCompleta = true; this.pantallaCompleta(); }
+      this.empezar(this.cargarAlEmpezar, nombre);
+    });
+    document.getElementById('volverNombre').addEventListener('click', () => this.cerrarNombre());
+    campo.addEventListener('input', e => {
+      if (e.isComposing) return;
+      const limpio = campo.value.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ \-]/g, '');
+      if (limpio !== campo.value) campo.value = limpio;
+    });
     window.addEventListener('blur', () => Entrada.soltarTodo());
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
@@ -101,12 +121,12 @@ const Principal = {
     requestAnimationFrame(m => { this.ultimo = m; this.bucle(m); });
   },
 
-  empezar(cargar) {
+  empezar(cargar, nombre) {
     if (!cargar) Juego.borrarGuardado();
     // En Android, al empezar se pasa a pantalla completa (el iPhone no lo permite en el navegador).
     if (UI.tactil && !this.yaCompleta && document.fullscreenEnabled && !document.fullscreenElement) { this.yaCompleta = true; this.pidePantalla = true; }
     Sonido.iniciar();
-    Juego.empezar(cargar);
+    Juego.empezar(cargar, nombre);
     this.estado = 'juego';
     this.encuadrar = true;
     UI.panel = null;
@@ -115,9 +135,43 @@ const Principal = {
   },
   tocarTitulo(x, y) {
     if (this.vertical) return;
-    if (!this.guardado) { this.empezar(false); return; }
+    if (!this.guardado) { this.elegir(false, true); return; }
     const z = this.zonasTitulo.find(r => dentro(x, y, r));
-    if (z) this.empezar(z.id === 'seguir');
+    if (z) this.elegir(z.id === 'seguir', true);
+  },
+  // Continuar la partida guardada, o empezar una nueva: antes, el jugador escribe el nombre del nieto.
+  elegir(seguir, tocando) {
+    if (seguir && this.guardado && this.guardado.nombre) { this.empezar(true); return; }
+    this.cargarAlEmpezar = seguir;
+    if (tocando) this.pideNombre = true; else this.pedirNombre(seguir);
+  },
+  pedirNombre(cargar) {
+    const f = document.getElementById('nombre'), campo = document.getElementById('campoNombre');
+    this.estado = 'nombre';
+    this.cargarAlEmpezar = !!cargar;
+    Entrada.soltarTodo();
+    campo.value = NOMBRES_NIETO[Math.floor(Math.random() * NOMBRES_NIETO.length)];
+    f.hidden = false;
+    Sonido.sonar('boton');
+    try { campo.focus({ preventScroll: true }); campo.select(); } catch (e) { /* nada */ }
+  },
+  cerrarNombre() {
+    const f = document.getElementById('nombre'), campo = document.getElementById('campoNombre');
+    campo.blur();
+    f.hidden = true;
+    if (this.estado === 'nombre') this.volverAlTitulo();
+    window.scrollTo(0, 0);
+  },
+  volverAlTitulo() {
+    this.estado = 'titulo';
+    this.guardado = Juego.leerGuardado();
+    UI.panel = null;
+    Entrada.soltarTodo();
+  },
+  // Solo letras (con tildes y eñe), espacios y guiones: lo que sabe escribir la fuente del juego.
+  limpiarNombre(t) {
+    const n = String(t || '').replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ \-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12).trim();
+    return n ? n[0].toUpperCase() + n.slice(1) : '';
   },
   pantallaCompleta() {
     const d = document;
@@ -135,7 +189,7 @@ const Principal = {
     const dt = Math.min(0.05, Math.max(0, (ms - this.ultimo) / 1000));
     this.ultimo = ms;
     const ctx = this.ctx, W = this.W, H = this.H;
-    if (this.estado === 'titulo') {
+    if (this.estado === 'titulo' || this.estado === 'nombre') {
       this.tituloT += dt;
       Juego.tiempo += dt;
       Mundo.actualizar(dt);
@@ -145,7 +199,8 @@ const Principal = {
       Dibujo.mundo(ctx, W, H, this.camX, this.camY);
       Mundo.dibujarBruma(ctx, Dibujo.cx, Dibujo.cy, W, H, Juego.tiempo);
       ctx.drawImage(this.vineta, 0, 0);
-      this.dibujarTitulo(ctx, this.tituloT);
+      if (this.estado === 'titulo') this.dibujarTitulo(ctx, this.tituloT);
+      else this.dibujarNombre(ctx, this.tituloT);
       if (this.vertical) this.dibujarGirar(ctx);
       return;
     }
@@ -169,6 +224,7 @@ const Principal = {
     UI.dibujar(ctx);
     if (UI.panel === 'bolsa') UI.dibujarBolsa(ctx);
     else if (UI.panel === 'pausa') UI.dibujarPausa(ctx);
+    else if (UI.panel === 'atributos') UI.dibujarAtributos(ctx);
     if (this.vertical) this.dibujarGirar(ctx);
   },
   // Si la viñeta se desplaza, se oscurece también la franja que queda al descubierto.
@@ -200,8 +256,9 @@ const Principal = {
     this.zonasTitulo = [];
     const yb = Math.round(H * 0.56);
     if (this.guardado) {
-      const bw = 200, bh = 24, x = Math.round(W / 2 - bw / 2);
-      [['seguir', `Continuar · nivel ${this.guardado.nivel}`, '#2a4a2a', '#7aff8a'], ['nueva', 'Nueva partida', '#2a2238', '#8a7aa0']].forEach(([id, txt, f, b], i) => {
+      const g = this.guardado, seguir = g.nombre ? `Continuar · ${g.nombre} · nivel ${g.nivel}` : `Continuar · nivel ${g.nivel}`;
+      const bw = Math.max(200, Fuente.ancho(seguir) + 20), bh = 24, x = Math.round(W / 2 - bw / 2);
+      [['seguir', seguir, '#2a4a2a', '#7aff8a'], ['nueva', 'Nueva partida', '#2a2238', '#8a7aa0']].forEach(([id, txt, f, b], i) => {
         const y = yb + i * (bh + 8);
         caja(ctx, x, y, bw, bh, f, b);
         Fuente.dibujar(ctx, txt, W / 2, y + 9, '#f2ece0', null, 1, 'c');
@@ -212,8 +269,19 @@ const Principal = {
     }
     const ayuda = UI.tactil
       ? ['Joystick a la izquierda: moverse', 'Botones a la derecha: atacar, habilidades y esquivar']
-      : ['WASD o flechas: moverse · J o espacio: atacar · 1 2 3: habilidades', 'K: esquivar · Q: poción · B: bolsa · P: pausa · M: sonido'];
+      : ['WASD o flechas: moverse · J o espacio: atacar · 1 2 3 4: habilidades', 'K: esquivar · Q: poción · B: bolsa · C: atributos · P: pausa · M: sonido'];
     ayuda.forEach((l, i) => Fuente.dibujar(ctx, l, W / 2, H - 26 + i * 11, '#c8bca8', '#100c14', 1, 'c'));
+  },
+  // Mientras se escribe el nombre: el héroe y Chispa en grande, debajo de la ficha.
+  dibujarNombre(ctx, t) {
+    const W = this.W, H = this.H, SP = Juego.SP;
+    ctx.fillStyle = 'rgba(8,5,16,0.55)';
+    ctx.fillRect(0, 0, W, H);
+    const heroe = SP.frente.quieto[Math.floor(t * 1.5) % 2].n, perro = SP.chispa.sentada.v, e = H >= 250 ? 3 : 2;
+    const suelo = H - 16, hx = Math.round(W / 2 - heroe.width * e / 2) - 10;
+    ctx.drawImage(sombra(12), Math.round(W / 2 - 23), suelo - 6);
+    ctx.drawImage(heroe, hx, suelo - heroe.height * e, heroe.width * e, heroe.height * e);
+    ctx.drawImage(perro, hx + heroe.width * e + 2, suelo - perro.height * e, perro.width * e, perro.height * e);
   },
   dibujarGirar(ctx) {
     const W = this.W, H = this.H, t = performance.now() / 1000;
