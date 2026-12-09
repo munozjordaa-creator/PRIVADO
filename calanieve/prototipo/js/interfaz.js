@@ -45,7 +45,8 @@ const Entrada = {
     if (b) {
       this.punteros.set(id, { tipo: 'boton', b });
       b.pulsado = true;
-      if (b.id === 'atacar') this.atacar = true;
+      if (b.id === 'atacar' && Mundo.seguro) this.pulsado.add('accion');
+      else if (b.id === 'atacar') this.atacar = true;
       else this.pulsado.add(b.id);
       return;
     }
@@ -86,12 +87,19 @@ const Entrada = {
     const mapa = { 1: 'hab0', u: 'hab0', 2: 'hab1', i: 'hab1', 3: 'hab2', o: 'hab2', 4: 'hab3', l: 'hab3', k: 'esquivar', shift: 'esquivar', q: 'pocion' };
     if (Principal.estado === 'titulo') { if (k === 'enter' || k === ' ') Principal.elegir(!!Principal.guardado); return; }
     if (Principal.estado !== 'juego') return;
+    if (UI.panel && UI.teclaPanel(k)) return;
     if (k === 'b' || k === 'tab') { UI.alternar('bolsa'); return; }
     if (k === 'c') { UI.alternar('atributos'); return; }
+    if (k === 'escape' && UI.panel && UI.panel !== 'pausa') { UI.cerrar(); return; }
     if (k === 'escape' || k === 'p') { UI.alternar('pausa'); return; }
     if (k === 'm') { Sonido.alternar(); return; }
-    if (k === 'e' && Juego.oferta) { Juego.equipar(Juego.oferta.item); return; }
-    if (mapa[k] && !UI.panel) this.pulsado.add(mapa[k]);
+    if (UI.panel) return;
+    // E (y, en el pueblo, también J y espacio): hablar, abrir el baúl, viajar... o equipar la mejor arma
+    if (k === 'e' || (Mundo.seguro && (k === 'j' || k === ' '))) {
+      if (Juego.accion) { this.pulsado.add('accion'); return; }
+      if (k === 'e' && Juego.oferta) { Juego.equipar(Juego.oferta.item); return; }
+    }
+    if (mapa[k] && !Mundo.seguro) this.pulsado.add(mapa[k]);
   },
   // Convierte lo que pulsa el jugador en órdenes para el personaje.
   ordenes() {
@@ -112,6 +120,7 @@ const Entrada = {
     const o = {
       mover: [wx, wy], atacar: !UI.panel && (this.atacar || T.has('j') || T.has(' ')),
       habilidad: HABILIDADES.map((h, i) => P.has('hab' + i)), esquivar: P.has('esquivar'), pocion: P.has('pocion'),
+      accion: P.has('accion'),
     };
     P.clear();
     return o;
@@ -143,20 +152,22 @@ const UI = {
   botonEn(x, y) {
     let mejor = null, md = Infinity;
     for (const b of Object.values(this.b)) {
+      if (Mundo.seguro && b.id !== 'atacar') continue;
       const d = Math.hypot(x - b.x, y - b.y);
       if (d <= b.r + 9 && d < md) { md = d; mejor = b; }
     }
     return mejor;
   },
   abrir(p) {
-    this.panel = p; this.sel = -1; this.confirmar = 0; this.prov = {};
+    this.panel = p; this.sel = -1; this.confirmar = 0; this.prov = {}; this.nota = null;
+    if (p === 'viaje') this.prepararViajes();
     Entrada.soltarTodo();
     Sonido.sonar('boton');
   },
   cerrar() {
     // los puntos puestos en el panel de atributos se pueden quitar hasta cerrarlo
     if (this.panel === 'atributos') { this.prov = {}; Juego.guardar(); }
-    this.panel = null;
+    this.panel = null; this.dlg = null; this.nota = null;
     Sonido.sonar('boton');
   },
   alternar(p) { if (Principal.estado !== 'juego') return; if (this.panel === p) this.cerrar(); else this.abrir(p); },
@@ -168,6 +179,9 @@ const UI = {
     if (this.panel === 'bolsa') { this.tocarBolsa(x, y); return true; }
     if (this.panel === 'pausa') { this.tocarPausa(x, y); return true; }
     if (this.panel === 'atributos') { this.tocarAtributos(x, y); return true; }
+    if (this.tocarPaneles(x, y)) return true;
+    if (Juego.viaje) return true;
+    if (Juego.accion && dentro(x, y, this.zonas.accion)) { Juego.interactuar(); return true; }
     if (dentro(x, y, this.zonas.nivel)) { this.abrir('atributos'); return true; }
     if (dentro(x, y, this.zonas.bolsa)) { this.abrir('bolsa'); return true; }
     if (dentro(x, y, this.zonas.pausa)) { this.abrir('pausa'); return true; }
@@ -214,10 +228,54 @@ const UI = {
     caja(ctx, W - 28, 3, 24, 22, 'rgba(14,10,20,0.8)', '#8a6a32');
     ctx.drawImage(Juego.SP.pausa, W - 23, 7);
     this.barraElite(ctx);
+    this.flechaMision(ctx, t);
     this.avisos(ctx);
     this.controles(ctx, t);
     this.oferta(ctx);
+    this.pildora(ctx, t);
     this.cartel(ctx);
+  },
+
+  // Lo que hay cerca para usar ("Hablar con Remedios"): una píldora abajo, en el centro, que también se toca.
+  pildora(ctx, t) {
+    const a = Juego.accion;
+    this.zonas.accion = null;
+    if (!a || this.panel || Juego.viaje) return;
+    const texto = this.tactil ? a.texto : a.texto + ' (E)', ic = IconosAccion.get(a.tipo);
+    const w = Fuente.ancho(texto) + ic.width + 18, h = 20, x = Math.round(this.W / 2 - w / 2);
+    const y = this.zonas.oferta ? this.zonas.oferta.y - h - 4 : this.H - h - 8;
+    caja(ctx, x, y, w, h, 'rgba(18,13,26,0.92)', Math.floor(t * 2) % 2 ? '#ffd75e' : '#c8a050');
+    ctx.drawImage(ic, x + 6, y + Math.round((h - ic.height) / 2));
+    Fuente.dibujar(ctx, texto, x + ic.width + 11, y + 7, '#f2ece0');
+    this.zonas.accion = { x: x - 4, y: y - 4, w: w + 8, h: h + 8 };
+  },
+  // Flecha en el borde de la pantalla hacia el objetivo de la misión, si está fuera de la vista.
+  flechaMision(ctx, t) {
+    const o = Juego.objetivoMision();
+    if (!o || Juego.viaje) return;
+    const [sx, sy0] = Dibujo.scr(o.x, o.y), sy = sy0 - (o.id ? 18 : 8), W = this.W, H = this.H;
+    const m = 18, dentroVista = sx > m && sx < W - m && sy > 40 && sy < H - m;
+    if (dentroVista) {
+      if (o.id) return;  // a un vecino ya lo señala su exclamación
+      // una salida: una flecha que bota encima
+      const by = Math.round(sy - 22 + Math.sin(t * 5) * 3);
+      ctx.fillStyle = '#ffd75e';
+      for (let k = 0; k < 5; k++) ctx.fillRect(sx - 4 + k, by + k, 9 - k * 2, 1);
+      ctx.fillRect(sx - 1, by - 6, 3, 6);
+      return;
+    }
+    // dentro de un marco que deja libres los botones de abajo y los textos de arriba
+    const top = 44, bot = H - 84, cx = W / 2, cy = (top + bot) / 2, dx = sx - cx, dy = sy - cy;
+    const k = Math.min((W / 2 - m) / Math.abs(dx || 1e-6), ((bot - top) / 2) / Math.abs(dy || 1e-6));
+    const ax = cx + dx * k, ay = cy + dy * k, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+    ctx.globalAlpha = 0.65 + 0.35 * Math.sin(t * 5);
+    ctx.fillStyle = '#ffd75e';
+    // un triángulo de píxeles que apunta hacia el objetivo
+    for (let s = 0; s < 9; s++) {
+      const half = Math.round((9 - s) * 0.55);
+      for (let q = -half; q <= half; q++) ctx.fillRect(Math.round(ax + ux * (s - 6) - uy * q), Math.round(ay + uy * (s - 6) + ux * q), 1, 1);
+    }
+    ctx.globalAlpha = 1;
   },
 
   farol(ctx, x, y, frac, liq, hi, os, valor, t, escudo = 0) {
@@ -248,7 +306,9 @@ const UI = {
 
   mision(ctx) {
     const m = MISIONES[Juego.mision], x = 4, y = 52;
-    const lineas = m ? Fuente.envolver(`${m.texto} ${Juego.progreso}/${m.meta}`, 132) : Fuente.envolver('Misiones cumplidas. Sigue probando armas y habilidades', 132);
+    const texto = m ? (m.meta > 1 ? `${m.texto} ${Juego.progreso}/${m.meta}` : m.texto)
+      : 'Hecho por ahora. Pronto: las cuevas marinas y el Capitán Ahogado';
+    const lineas = Fuente.envolver(texto, 132);
     const h = 14 + lineas.length * 10;
     ctx.fillStyle = 'rgba(10,8,14,0.55)';
     ctx.fillRect(x, y, 140, h);
@@ -257,14 +317,24 @@ const UI = {
   },
 
   minimapa(ctx) {
-    const x = this.W - 105, y = 30, J = Juego.J, t = Juego.tiempo;
+    const mm = Mundo.minimapa, mw = mm.width, mh = mm.height, x = this.W - mw - 5, y = 30, J = Juego.J, t = Juego.tiempo;
     if (this.W < 420) return;
-    caja(ctx, x - 2, y - 2, 104, 54, 'rgba(10,8,14,0.85)', '#8a6a32');
-    ctx.drawImage(Mundo.minimapa, x, y);
-    const mx = u => x + (u + OX) / 20, my = v => y + v / 20;
+    caja(ctx, x - 2, y - 2, mw + 4, mh + 4, 'rgba(10,8,14,0.85)', '#8a6a32');
+    ctx.drawImage(mm, x, y);
+    const ex = mw / MW, ey = mh / MH, mx = u => x + (u + OX) * ex, my = v => y + v * ey;
     if (Mundo.limiteBruma < 980) {
       ctx.fillStyle = 'rgba(60,20,90,0.45)';
-      ctx.fillRect(Math.round(mx(Mundo.limiteBruma)), y, Math.round(x + 100 - mx(Mundo.limiteBruma)), 50);
+      ctx.fillRect(Math.round(mx(Mundo.limiteBruma)), y, Math.round(x + mw - mx(Mundo.limiteBruma)), mh);
+    }
+    for (const n of Mundo.npcs) {
+      const [u, v] = proy(n.x, n.y);
+      ctx.fillStyle = '#7aff8a';
+      ctx.fillRect(Math.round(mx(u)), Math.round(my(v)), 2, 2);
+    }
+    for (const s of Mundo.salidas) {
+      const [u, v] = proy(s.x, s.y);
+      ctx.fillStyle = Math.floor(t * 2) % 2 ? '#f2ece0' : '#c8a050';
+      ctx.fillRect(Math.round(mx(u)) - 1, Math.round(my(v)) - 1, 2, 3);
     }
     for (const b of Mundo.balizas) {
       const [u, v] = proy(b.x, b.y);
@@ -308,10 +378,11 @@ const UI = {
   },
 
   avisos(ctx) {
+    // durante una charla no se ven (esperan a que acabe); fuera, como mucho los tres más nuevos
+    if (this.panel === 'dialogo') return;
     let y = this.hayElite ? 34 : 6;
     const max = Math.max(190, this.W - 300);
-    for (const a of Juego.avisos) {
-      if (a.espera > 0) continue;
+    for (const a of Juego.avisos.filter(a => a.espera <= 0).slice(-3)) {
       const lineas = Fuente.ancho(a.texto) + 8 > max ? Fuente.envolver(a.texto, max - 8) : [a.texto];
       const w = Math.max(...lineas.map(l => Fuente.ancho(l))) + 8, h = 1 + lineas.length * 10, x = Math.round(this.W / 2 - w / 2);
       ctx.globalAlpha = Math.min(1, a.t * 3);
@@ -325,10 +396,11 @@ const UI = {
 
   cartel(ctx) {
     const c = Juego.cartel;
-    if (!c) return;
+    if (!c || this.panel) return;
     const p = 1 - c.t / c.dur, a = Math.min(1, p * 6, c.t * 2);
     ctx.globalAlpha = a;
-    const y = Math.round(this.H * 0.3);
+    // por encima de la cabeza del personaje, que va en el centro de la pantalla
+    const y = Math.round(this.H * 0.24);
     Fuente.dibujar(ctx, c.texto, this.W / 2, y, c.color, '#1a0e0a', 3, 'c');
     if (c.sub) {
       const w = Fuente.ancho(c.sub) + 10;
@@ -353,6 +425,16 @@ const UI = {
     }
     ctx.drawImage(circulo(12, '#e8dcc0cc', '#2a2234'), Math.round(kx - 12), Math.round(ky - 12));
     ctx.globalAlpha = 1;
+    if (Mundo.seguro) {
+      // en el pueblo no se lucha: el botón grande sirve para hablar, abrir el baúl, viajar o acariciar a Chispa
+      const a = b.atacar, acc = Juego.accion, ic = IconosAccion.get(acc ? acc.tipo : 'hablar');
+      ctx.globalAlpha = acc ? 1 : 0.4;
+      ctx.drawImage(circulo(a.r, a.pulsado ? '#4a3a5aee' : '#1e1628cc', acc ? '#ffd75e' : '#8a7a5a', 2), a.x - a.r, a.y - a.r);
+      ctx.drawImage(ic, Math.round(a.x - ic.width), Math.round(a.y - ic.height), ic.width * 2, ic.height * 2);
+      ctx.globalAlpha = 1;
+      if (!this.tactil) Fuente.dibujar(ctx, 'E', a.x + a.r - 4, a.y - a.r - 2, '#f2ece0', '#100c14');
+      return;
+    }
     // ataque
     const a = b.atacar, fondoA = a.pulsado ? '#4a3a5aee' : '#1e1628cc';
     ctx.drawImage(circulo(a.r, fondoA, '#c8a050', 2), a.x - a.r, a.y - a.r);
@@ -402,12 +484,16 @@ const UI = {
     const o = Juego.oferta;
     this.zonas.oferta = null;
     if (!o || this.panel) return;
-    const nombre = o.item.nombre, w = Math.min(this.W - 290, Math.max(170, Fuente.ancho(nombre) + 40)), h = 34;
-    if (w < 150) return;
+    // la caja mide lo que su texto más largo; si no cabe entre el joystick y los botones, se acorta o no sale
+    const nombre = o.item.nombre, max = this.W - 250, mide = c => Math.max(Fuente.ancho(c), Fuente.ancho(nombre), 130) + 40;
+    let cab = this.tactil ? 'Mejor arma: toca para equipar' : 'Mejor arma: pulsa E para equipar';
+    if (mide(cab) > max) cab = this.tactil ? 'Toca para equipar' : 'E: equipar';
+    const w = mide(cab), h = 34;
+    if (w > max) return;
     const x = Math.round(this.W / 2 - w / 2), y = this.H - h - 6, col = RAREZAS[o.item.rareza].color;
     caja(ctx, x, y, w, h, 'rgba(14,10,20,0.92)', col);
     ctx.drawImage(Juego.SP.armas[FAMILIAS[o.item.fam].icono], x + 4, y + 5);
-    Fuente.dibujar(ctx, this.tactil ? 'Mejor arma: toca para equipar' : 'Mejor arma: pulsa E para equipar', x + 32, y + 4, '#ffd75e');
+    Fuente.dibujar(ctx, cab, x + 32, y + 4, '#ffd75e');
     Fuente.dibujar(ctx, nombre, x + 32, y + 13, col);
     Fuente.dibujar(ctx, `+${decimal(o.mejora)} daño por segundo`, x + 32, y + 23, '#7aff8a');
     this.zonas.oferta = { x, y, w, h };
@@ -452,6 +538,20 @@ const UI = {
     this.ficha(ctx, it || J.arma, !it, px + 8, py + 22, gx - px - 18, ph - 30);
   },
   ficha(ctx, it, equipada, x, y, w, h) {
+    this.fichaDatos(ctx, it, equipada, x, y, w, h);
+    const J = Juego.J;
+    this.zonas.equipar = this.zonas.tirar = null;
+    if (equipada) return;
+    const by = y + h - 24, bw = Math.floor((w - 18) / 2);
+    const puede = it.nivel <= J.nivel;
+    caja(ctx, x + 6, by, bw, 18, puede ? '#2a4a2a' : '#2a2a2a', puede ? '#7aff8a' : '#5a5a5a');
+    Fuente.dibujar(ctx, 'Equipar', x + 6 + bw / 2, by + 6, puede ? '#d0ffd0' : '#8a8a8a', null, 1, 'c');
+    caja(ctx, x + 12 + bw, by, bw, 18, '#3a1a1a', '#c05050');
+    Fuente.dibujar(ctx, 'Tirar', x + 12 + bw + bw / 2, by + 6, '#ffd0d0', null, 1, 'c');
+    this.zonas.equipar = puede ? { x: x + 6, y: by, w: bw, h: 18 } : null;
+    this.zonas.tirar = { x: x + 12 + bw, y: by, w: bw, h: 18 };
+  },
+  fichaDatos(ctx, it, equipada, x, y, w, h) {
     const J = Juego.J, f = FAMILIAS[it.fam], col = RAREZAS[it.rareza].color;
     caja(ctx, x, y, w, h, 'rgba(26,20,36,0.95)', '#3a3048');
     let cy = y + 6;
@@ -471,21 +571,12 @@ const UI = {
       cy += 11;
     }
     for (const a of it.afijos) { Fuente.dibujar(ctx, AFIJOS[a.id].texto(a.v), x + 6, cy, '#7aa8ff'); cy += 11; }
-    this.zonas.equipar = this.zonas.tirar = null;
     if (equipada) return;
     const dif = s.dps - J.s.dps;
     cy += 2;
     Fuente.dibujar(ctx, `${dif >= 0 ? '+' : '-'}${decimal(Math.abs(dif))} daño por segundo`, x + 6, cy, dif >= 0 ? '#7aff8a' : '#ff7a7a');
     cy += 11;
     if (it.nivel > J.nivel) Fuente.dibujar(ctx, `Necesitas nivel ${it.nivel}`, x + 6, cy, '#ff7a7a');
-    const by = y + h - 24, bw = Math.floor((w - 18) / 2);
-    const puede = it.nivel <= J.nivel;
-    caja(ctx, x + 6, by, bw, 18, puede ? '#2a4a2a' : '#2a2a2a', puede ? '#7aff8a' : '#5a5a5a');
-    Fuente.dibujar(ctx, 'Equipar', x + 6 + bw / 2, by + 6, puede ? '#d0ffd0' : '#8a8a8a', null, 1, 'c');
-    caja(ctx, x + 12 + bw, by, bw, 18, '#3a1a1a', '#c05050');
-    Fuente.dibujar(ctx, 'Tirar', x + 12 + bw + bw / 2, by + 6, '#ffd0d0', null, 1, 'c');
-    this.zonas.equipar = puede ? { x: x + 6, y: by, w: bw, h: 18 } : null;
-    this.zonas.tirar = { x: x + 12 + bw, y: by, w: bw, h: 18 };
   },
   tocarBolsa(x, y) {
     const J = Juego.J, z = this.zonas;
@@ -539,18 +630,13 @@ const UI = {
       Fuente.dibujar(ctx, k, cx + 6, cy + 6 + i * 11, '#b8a8c8');
       Fuente.dibujar(ctx, String(v), cx + cw - 6, cy + 6 + i * 11, '#f2ece0', null, 1, 'd');
     });
-    const nota = Fuente.envolver('Daño evitado: contra un enemigo de tu nivel. En el juego completo, los puntos se recolocan en el taller de la abuela.', cw - 12);
+    const nota = Fuente.envolver('Daño evitado: contra un enemigo de tu nivel. Para recolocar los puntos, ve al taller de la abuela, en Calanieve.', cw - 12);
     nota.forEach((l, i) => { const ny = cy + 100 + i * 10; if (ny < cy + ph - 64) Fuente.dibujar(ctx, l, cx + 6, ny, '#6a6078'); });
-    // repartir solo y recolocar
-    const by = py + ph - 26, gastados = Juego.puntosGastados(), coste = Juego.costeRecolocar();
+    // repartir solo
+    const by = py + ph - 26;
     caja(ctx, px + 8, by, 112, 20, hay ? '#2a4a2a' : '#201a26', hay ? '#7aff8a' : '#3a3048');
     Fuente.dibujar(ctx, 'Repartir solo', px + 64, by + 7, hay ? '#d0ffd0' : '#4a4058', null, 1, 'c');
     z.repartir = hay ? { x: px + 8, y: by - 2, w: 112, h: 24 } : null;
-    const puede = gastados > 0 && J.doblones >= coste, seguro = this.confirmar > Juego.tiempoReal();
-    const tr = seguro ? '¿Seguro? Toca otra vez' : `Recolocar · ${textoDoblones(coste)}`, rw = Math.max(150, Fuente.ancho(tr) + 14);
-    caja(ctx, px + 126, by, rw, 20, puede ? '#3a2a14' : '#201a26', puede ? '#ffd75e' : '#3a3048');
-    Fuente.dibujar(ctx, tr, px + 126 + rw / 2, by + 7, puede ? '#ffe9a0' : '#4a4058', null, 1, 'c');
-    z.recolocar = puede ? { x: px + 126, y: by - 2, w: rw, h: 24 } : null;
   },
   tocarAtributos(x, y) {
     const J = Juego.J, z = this.zonas;
@@ -571,11 +657,6 @@ const UI = {
       const puestos = Juego.repartirSolo();
       for (const id in puestos) this.prov[id] = (this.prov[id] || 0) + puestos[id];
       Sonido.sonar('punto');
-      return;
-    }
-    if (dentro(x, y, z.recolocar)) {
-      if (this.confirmar > Juego.tiempoReal()) { if (Juego.recolocar()) { this.prov = {}; Sonido.sonar('monedas'); } this.confirmar = 0; }
-      else { this.confirmar = Juego.tiempoReal() + 3; Sonido.sonar('boton'); }
     }
   },
 

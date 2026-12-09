@@ -76,6 +76,15 @@ const Sonido = {
     s.start();
     lfo.start();
   },
+  // La voz de los vecinos: un murmullo corto de tono distinto para cada uno (como sílabas sin palabras).
+  murmullo(tono = 1) {
+    if (!this.ctx || !this.activo || this.ctx.state !== 'running') return;
+    try {
+      const f = (170 + Math.random() * 110) * tono;
+      this.tono(f, f * (0.85 + Math.random() * 0.3), 0.055, 'square', 0.022);
+      this.tono(f * 2, f * 1.9, 0.04, 'triangle', 0.018);
+    } catch (e) { /* nada */ }
+  },
   sonar(nombre) {
     if (!this.ctx || !this.activo || this.ctx.state !== 'running') return;
     const ahora = this.ctx.currentTime;
@@ -133,6 +142,12 @@ const Sonido = {
           for (const d of [0, 0.2]) { this.tono(620 * r, 330, 0.09, 'square', 0.06, d); this.soplo(0.07, 1500 * r, 700, 1.4, 0.1, d); }
           break;
         case 'punto': this.tono(660, 990, 0.07, 'square', 0.05); break;
+        // viajar entre mapas: un soplo que sube y una campanilla
+        case 'viaje': this.soplo(0.55, 300, 1800, 0.8, 0.07); this.tono(523, 1047, 0.45, 'sine', 0.06, 0.12); this.tono(784, 1568, 0.4, 'sine', 0.04, 0.24); break;
+        // el martillo del herrero sobre el yunque, flojito (suena cada poco)
+        case 'yunque': this.tono(1760 * r, 1700, 0.1, 'square', 0.018); this.tono(2637 * r, 2600, 0.22, 'triangle', 0.03); this.soplo(0.04, 6000, 4000, 4, 0.03); break;
+        // la tapa del baúl del abuelo
+        case 'baul': this.tono(190, 140, 0.28, 'sawtooth', 0.025); this.soplo(0.22, 400, 900, 3, 0.05); this.tono(98, 70, 0.12, 'sine', 0.12, 0.26); break;
       }
     } catch (e) { /* el sonido nunca debe parar el juego */ }
   },

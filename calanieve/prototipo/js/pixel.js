@@ -47,7 +47,9 @@ class Px {
       if (e2 <= dx) { err += dx; y0 += sy; }
     }
   }
-  poligono(pts, c) {
+  poligono(pts, c) { this.relleno(pts, () => c); }
+  // Polígono en el que cada píxel toma el color que diga f(x, y) (o ninguno): para paredes y tejados con textura.
+  relleno(pts, f) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
     for (let y = Math.floor(y0); y <= Math.ceil(y1); y++) {
@@ -58,7 +60,7 @@ class Px {
           const xi = pts[i][0], yi = pts[i][1], xj = pts[j][0], yj = pts[j][1];
           if ((yi > py) !== (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) dentro = !dentro;
         }
-        if (dentro) this.set(x, y, c);
+        if (dentro) { const c = f(x, y); if (c) this.set(x, y, c); }
       }
     }
   }

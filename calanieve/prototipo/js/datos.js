@@ -152,10 +152,15 @@ const MODS_ELITE = {
   explosivo: { nombre: 'explosivo' },
 };
 
+// La cadena de misiones de la fase 2: empieza en Calanieve, sigue en la Costa y vuelve a la taberna.
+// tipo: hablar (con un vecino), llegar (a un mapa), matar, baliza, elite. dato: con quién o adónde.
 const MISIONES = [
+  { id: 'abuela', texto: 'Habla con la abuela en su taller', meta: 1, tipo: 'hablar', dato: 'abuela', xp: 20, doblones: 25 },
+  { id: 'costa', texto: 'Sal a la Costa por el camino del este', meta: 1, tipo: 'llegar', dato: 'costa', xp: 20, doblones: 0 },
   { id: 'cangrejos', texto: 'Caza cangrejos de bruma', meta: 15, tipo: 'matar', xp: 60, doblones: 40, arma: true },
-  { id: 'balizas', texto: 'Enciende las balizas apagadas', meta: 2, tipo: 'baliza', xp: 150, doblones: 80, arma: false },
+  { id: 'balizas', texto: 'Enciende las balizas apagadas', meta: 2, tipo: 'baliza', xp: 150, doblones: 80 },
   { id: 'elites', texto: 'Derrota cangrejos élite', meta: 3, tipo: 'elite', xp: 300, doblones: 150, arma: true },
+  { id: 'taberna', texto: 'Cuéntaselo a Anselmo en la taberna', meta: 1, tipo: 'hablar', dato: 'tabernero', xp: 100, doblones: 60 },
 ];
 
 // Las cuatro habilidades de la barra, una por botón alrededor del de ataque (rama = color del botón).

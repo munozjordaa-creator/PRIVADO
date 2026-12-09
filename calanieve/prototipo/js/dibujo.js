@@ -2,7 +2,13 @@
 /* Dibujo del mundo: suelo, agua, decorado, personajes, Chispa, efectos de las habilidades y textos flotantes. */
 
 const Dibujo = {
-  cx: 0, cy: 0, W: 0, H: 0, lista: [],
+  cx: 0, cy: 0, W: 0, H: 0, lista: [], copos: null,
+
+  // Cuánto brilla una luz que tiembla: k = 0 no tiembla; con k = 3 (la forja) baila mucho.
+  parpadeo(k, t, f) {
+    if (!k) return 1;
+    return 1 - Math.min(0.45, 0.13 * k) * (0.5 + 0.5 * Math.sin(t * (2.1 + k * 2.6) + f) * Math.sin(t * 5.3 + f * 1.7));
+  },
 
   // Posición en pantalla de un punto del mundo (x, y en baldosas).
   scr(x, y) { return [Math.round((x - y) * 16 + OX - this.cx), Math.round((x + y) * 8 - this.cy)]; },
@@ -26,6 +32,13 @@ const Dibujo = {
       ctx.globalAlpha = b.brillo * (0.75 + 0.1 * Math.sin(t * 3));
       const g = brillo(110, '#ffcc66');
       ctx.drawImage(g, sx - 110, sy - 55);
+    }
+    // charcos de luz de ventanas, farolas, la forja y la puerta del faro
+    for (const l of Mundo.luces) {
+      const [sx, sy] = this.scr(l.x, l.y);
+      if (!this.visible(sx, sy, l.r + 10)) continue;
+      ctx.globalAlpha = 0.62 * this.parpadeo(l.k, t, l.fase);
+      ctx.drawImage(brillo(l.r, l.color), sx - l.r, sy - l.r / 2);
     }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
@@ -108,14 +121,65 @@ const Dibujo = {
 
     this.proyectiles(ctx);
     this.efectos(ctx, t);
+    if (Mundo.faro) this.haz(ctx, t);
     this.particulas(ctx);
+    if (Mundo.nieve) this.nieve(ctx, t);
     this.barras(ctx);
     this.numeros(ctx);
   },
 
+  // El haz del faro: gira despacio, a la altura del farol, y el farol destella cuando apunta hacia ti.
+  haz(ctx, t) {
+    const F = Mundo.faro, a = t * 0.5, [fx, fy0] = this.scr(F.x, F.y), fy = fy0 - F.z;
+    if (!this.visible(fx, fy, 320)) return;
+    const c = Math.cos(a), s = Math.sin(a), largo = 28, ancho = 0.12;
+    const fin = q => { const [x, y] = this.scr(F.x + c * largo - s * q, F.y + s * largo + c * q); return [x, y - F.z]; };
+    const [x1, y1] = fin(-largo * ancho), [x2, y2] = fin(largo * ancho), mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+    ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createLinearGradient(fx, fy, mx, my);
+    g.addColorStop(0, 'rgba(255,226,150,0.34)');
+    g.addColorStop(0.5, 'rgba(255,226,150,0.12)');
+    g.addColorStop(1, 'rgba(255,226,150,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.moveTo(fx, fy - 1); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(fx, fy + 1); ctx.closePath();
+    ctx.fill();
+    // destello: más fuerte cuando el haz baja hacia la pantalla
+    const k = Math.pow(Math.max(0, Math.cos(a - Math.PI / 4)), 6);
+    if (k > 0.02) {
+      ctx.globalAlpha = k;
+      ctx.drawImage(brillo(44, '#ffe9a0'), fx - 44, fy - 22);
+      ctx.drawImage(brillo(14, '#ffffff'), fx - 14, fy - 7);
+      ctx.globalAlpha = 1;
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  },
+  // Nieve que cae: copos atados al mundo (se mueven con la cámara) y unos pocos más cerca, que van más deprisa.
+  nieve(ctx, t) {
+    if (!this.copos) {
+      const rng = generadorSemilla(7);
+      this.copos = [];
+      for (let i = 0; i < 110; i++) {
+        const cerca = i % 5 === 0;
+        this.copos.push({ x: rng() * 2000, y: rng() * 2000, v: (cerca ? 20 : 9) + rng() * 8, f: rng() * 6.28, cerca,
+          a: cerca ? 0.9 : 0.35 + rng() * 0.45, tam: cerca ? 2 : 1 });
+      }
+    }
+    const W = this.W + 8, H = this.H + 8;
+    ctx.fillStyle = '#eef3fa';
+    for (const c of this.copos) {
+      const par = c.cerca ? 1.3 : 1;
+      let x = (c.x + t * 5 + Math.sin(t * 0.8 + c.f) * 5 - this.cx * par) % W, y = (c.y + t * c.v - this.cy * par) % H;
+      if (x < 0) x += W;
+      if (y < 0) y += H;
+      ctx.globalAlpha = c.a;
+      ctx.fillRect(Math.round(x) - 4, Math.round(y) - 4, c.tam, c.tam);
+    }
+    ctx.globalAlpha = 1;
+  },
+
   decor(ctx, o, sx, sy, t) {
     if (o.tipo === 'baliza') {
-      const b = o.baliza, cv = Mundo.spriteBaliza[b.encendida ? 1 : 0];
+      const b = o.baliza, cv = Props.baliza(b.encendida);
       ctx.drawImage(sombra(8), sx - 9, sy - 4);
       ctx.drawImage(cv, sx - Math.floor(cv.width / 2), sy - cv.height + 2);
       if (b.brillo > 0.02) {
@@ -129,7 +193,25 @@ const Dibujo = {
       }
       return;
     }
+    if (o.tipo === 'npc') { this.vecino(ctx, o.npc, sx, sy); return; }
     ctx.drawImage(o.cv, sx - o.ax, sy - o.ay);
+    if (o.brillos) {
+      // ventanas, farolillos y la forja: brillan encima del dibujo
+      ctx.globalCompositeOperation = 'lighter';
+      const f = o.x * 7 + o.y * 3;
+      for (const [dx, dy, r, color, k] of o.brillos) {
+        ctx.globalAlpha = 0.85 * this.parpadeo(k, t, f + dx);
+        ctx.drawImage(brillo(r, color), sx + dx - r, sy + dy - r / 2);
+      }
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+    }
+  },
+  // Un vecino: respira (o martillea, si es el herrero) y mira hacia el personaje.
+  vecino(ctx, n, sx, sy) {
+    const S = Vecinos.sprites(n.id).marcos[n.marco || 0], cv = n.volteado ? S.v : S.n;
+    ctx.drawImage(sombra(6), sx - 7, sy - 4);
+    ctx.drawImage(cv, Math.round(sx - cv.width / 2), sy - cv.height + 2);
   },
 
   jugador(ctx, J, sx, sy, t) {
@@ -389,6 +471,16 @@ const Dibujo = {
         ctx.drawImage(brillo(30, '#ffd75e'), Math.round(this.scr(J.x, J.y)[0] - 30), Math.round(this.scr(J.x, J.y)[1] - 30));
         ctx.globalCompositeOperation = 'source-over';
         ctx.globalAlpha = 1;
+      } else if (f.tipo === 'corazones') {
+        // al acariciar a Chispa: tres corazones que suben
+        const ic = IconosAccion.get('chispa'), [sx, sy] = this.scr(f.x, f.y);
+        for (let i = 0; i < 3; i++) {
+          const q = (f.t - i * 0.2) / 0.9;
+          if (q <= 0 || q >= 1) continue;
+          ctx.globalAlpha = 1 - q * q;
+          ctx.drawImage(ic, Math.round(sx - 4 + (i - 1) * 8 + Math.sin(f.t * 6 + i * 2) * 2), Math.round(sy - 24 - q * 20));
+        }
+        ctx.globalAlpha = 1;
       } else if (f.tipo === 'nivel') {
         const [sx, sy] = this.scr(J.x, J.y), k = 1 - p;
         ctx.globalCompositeOperation = 'lighter';
@@ -467,7 +559,19 @@ const Dibujo = {
     }
     if (Mundo.cartel && Juego.dist(J, Mundo.cartel) < 3.5) {
       const [sx, sy] = this.scr(Mundo.cartel.x, Mundo.cartel.y);
-      poner(sx, sy - 26, 'Calanieve: llega en la fase 2', '#f2ece0');
+      poner(sx, sy - 26, Mundo.cartel.texto, '#f2ece0');
+    }
+    // los nombres de los vecinos cercanos, y una exclamación sobre el que tiene algo que contarte
+    const m = MISIONES[Juego.mision], t = Juego.tiempo;
+    for (const n of Mundo.npcs) {
+      const [sx, sy] = this.scr(n.x, n.y), alto = Vecinos.sprites(n.id).marcos[0].n.height;
+      if (!this.visible(sx, sy, 0)) continue;
+      const nombre = VECINOS[n.id].corto;
+      if (Juego.dist(J, n) < 5.5) poner(sx, sy - alto - 12, nombre[0].toUpperCase() + nombre.slice(1), '#c8f0c0');
+      if (m && m.tipo === 'hablar' && m.dato === n.id) {
+        const by = Math.round(sy - alto - 34 + Math.abs(Math.sin(t * 4)) * -5);
+        Fuente.dibujar(ctx, '!', sx + 1, by, '#ffd75e', '#2a1606', 2, 'c');
+      }
     }
     // bocadillo cuando Chispa ladra
     const C = Juego.chispa;

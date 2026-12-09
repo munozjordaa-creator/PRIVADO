@@ -5,6 +5,8 @@
 
 const CLAVE_GUARDADO = 'calanieve-prototipo-v1';
 const DESPIERTOS = new Set(['persiguiendo', 'preparando', 'atacando', 'huyendo', 'aturdido', 'volviendo', 'enganchado']);
+const ORDEN_QUIETO = { mover: [0, 0], atacar: false, habilidad: [false, false, false, false], esquivar: false, pocion: false, accion: false };
+const BAUL_MAX = 24, BOLSA_MAX = 12, POCIONES_MAX = 5, PRECIO_POCION = 12;
 let idObjeto = 1;
 
 const Juego = {
@@ -12,6 +14,8 @@ const Juego = {
   J: null, enemigos: [], suelo: [], particulas: [], numeros: [], proyectiles: [], efectos: [], estelas: [],
   avisos: [], cartel: null, oferta: null,
   mision: 0, progreso: 0, contador: { cangrejos: 0, elites: 0 },
+  // viaje: el fundido al cambiar de mapa. accion: lo que hay cerca para usar (un vecino, el baúl, una baliza...).
+  viaje: null, accion: null, tienda: [], registroBalizas: {}, saltoCamara: false,
   SP: null,
   tiempoReal() { return performance.now() / 1000; },
 
@@ -101,13 +105,14 @@ const Juego = {
   // ---------------------------------------------------------------- partida
   nuevoJugador() {
     return {
-      x: Mundo.inicio.x, y: Mundo.inicio.y, r: 0.3, dir: [1, -0.2], vista: 'frente', volteado: true,
+      x: 0, y: 0, r: 0.3, dir: [1, -0.2], vista: 'frente', volteado: true,
       nombre: '', nivel: 1, xp: 0, doblones: 12, pociones: 3, puntos: 0,
       attr: Object.fromEntries(ATRIBUTOS.map(a => [a.id, ATRIBUTO_INICIAL])),
       arma: { fam: 'espada', nombre: 'Machete oxidado', rareza: 'comun', nivel: 1, dano: 9, afijos: [], id: 0 },
-      bolsa: [], vida: 1, luz: 1, s: null,
+      bolsa: [], baul: [], vida: 1, luz: 1, s: null,
       estado: 'normal', t: 0, cdAtaque: 0, cdHab: HABILIDADES.map(() => 0), cdEsquiva: 0, cdPocion: 0, escudo: 0, escudoMax: 0, tEscudo: 0,
-      invul: 0, flash: 0, paso: 0, moviendo: false, objetivo: null, balizaActual: 0, sinCombate: 10,
+      invul: 0, flash: 0, paso: 0, moviendo: false, objetivo: null, balizaActual: { mapa: 'calanieve', i: 0 }, sinCombate: 10,
+      dentroSalida: false,
       golpeHecho: false, impactos: 0, empujeLunge: 0,
     };
   },
@@ -115,8 +120,8 @@ const Juego = {
     this.enemigos = []; this.suelo = []; this.particulas = []; this.numeros = []; this.proyectiles = [];
     this.efectos = []; this.avisos = []; this.estelas = []; this.cartel = null; this.oferta = null;
     this.mision = 0; this.progreso = 0; this.contador = { cangrejos: 0, elites: 0 };
-    Mundo.balizas.forEach((b, i) => { b.encendida = i === 0; b.progreso = 0; b.brillo = i === 0 ? 1 : 0; });
-    Mundo.limiteBruma = Mundo.limiteBrumaObjetivo = 330;
+    this.viaje = null; this.accion = null; this.tienda = []; this.registroBalizas = {};
+    Mapas.reiniciar();
     this.J = this.nuevoJugador();
     const g = cargar ? this.leerGuardado() : null;
     if (g) this.aplicarGuardado(g);
@@ -125,19 +130,258 @@ const Juego = {
     this.J.vida = this.J.s.vidaMax;
     this.J.luz = this.J.s.luzMax;
     this.chispa = this.nuevaChispa();
-    for (const n of Mundo.nidos) { n.vivos = 0; n.espera = 0; this.poblarNido(n); }
+    // Una partida nueva empieza en Calanieve, en la puerta del faro; una guardada, junto a la última baliza.
+    if (g) this.cambiarMapa(this.J.balizaActual.mapa, this.junto(this.J.balizaActual), true);
+    else this.cambiarMapa('calanieve', 'inicio', true);
     // Consejos pendientes: en una partida nueva, todos; en una guardada, los que aún no salieron.
-    this.ayuda = g ? Object.assign({ atributos: true, ladrido: true }, g.ayuda || {})
-      : { ataque: true, habilidades: true, bolsa: true, pocion: true, atributos: true, ladrido: true };
+    const todos = { ataque: true, habilidades: true, bolsa: true, pocion: true, atributos: true, ladrido: true, hablar: true };
+    this.ayuda = g ? Object.assign({ atributos: true, ladrido: true, hablar: true }, g.ayuda || {}) : todos;
     if (!g) {
-      this.anunciar('"La costa es cosa tuya"', 'Nota del abuelo Miguel para ' + this.J.nombre, '#ffd75e', 4.5);
+      this.anunciar('Calanieve', 'El pueblo del faro. Aquí no entra la Bruma', '#ffd75e', 4.5);
       this.aviso(this.tactil() ? 'Arrastra el pulgar por la izquierda para caminar' : 'Camina con WASD o con las flechas', '#f2ece0', 5);
-      this.aviso('Chispa, el perro de agua del abuelo, viene contigo', '#f2ece0', 5, 2.5);
-      this.aviso('Los cangrejos de bruma se esconden bajo la arena', '#f2ece0', 5, 5);
+      this.aviso('La abuela te está buscando: su taller está junto al muñeco de nieve', '#ffd75e', 6, 2.5);
     } else {
       this.aviso('Partida recuperada: ' + this.J.nombre + ', nivel ' + this.J.nivel, '#f2ece0', 3);
       if (this.J.puntos > 0) this.aviso('Tienes ' + this.J.puntos + ' puntos de atributo para repartir', '#ffd75e', 4);
     }
+  },
+
+  // ---------------------------------------------------------------- mapas y viajes
+  // Pasa a otro mapa. Los cangrejos despiertos del mapa que se deja vuelven a su nido, y ellos y lo que hay en el
+  // suelo se quedan esperando a la vuelta. entrada: el nombre de una entrada del mapa o un punto { x, y, dir }.
+  cambiarMapa(id, entrada, nueva = false) {
+    const J = this.J, viejo = Mundo.mapa;
+    if (viejo && !nueva) {
+      this.anotarBalizas();
+      this.enemigos = this.enemigos.filter(e => e.estado !== 'muriendo');
+      for (const e of this.enemigos) if (e.estado !== 'enterrado') this.enterrar(e);
+      for (const n of viejo.nidos) n.olido = false;
+      viejo.enemigos = this.enemigos;
+      viejo.objetos = this.suelo.filter(o => !o.recogido);
+    }
+    const m = Mundo.usar(id);
+    const primera = !m.enemigos;
+    this.enemigos = m.enemigos || [];
+    this.suelo = m.objetos || [];
+    m.enemigos = m.objetos = null;
+    if (primera) for (const n of m.nidos) { n.vivos = 0; n.espera = 0; this.poblarNido(n); }
+    this.particulas = []; this.numeros = []; this.proyectiles = []; this.efectos = []; this.estelas = [];
+    this.aplicarBalizas(m);
+    const E = (typeof entrada === 'string' ? m.entradas[entrada] : entrada) || m.entradas.inicio || m.inicio;
+    J.x = E.x; J.y = E.y;
+    if (E.dir) this.orientar(E.dir[0], E.dir[1]);
+    J.objetivo = null; J.moviendo = false; J.dentroSalida = true;
+    if (J.estado !== 'muerto') { J.estado = 'normal'; J.t = 0; }
+    this.colocarChispa();
+    if (m.seguro) this.surtir();
+    this.accion = null;
+    this.saltoCamara = true;
+    this.progresoMision('llegar', id);
+  },
+  enterrar(e) {
+    e.x = e.hx; e.y = e.hy; e.estado = 'enterrado'; e.t = 0; e.vida = e.vidaMax;
+    e.yaHuyo = false; e.vx = e.vy = 0; e.escudo = 0; e.olido = false;
+  },
+  // Qué balizas están encendidas en cada mapa (se guarda aunque el mapa aún no se haya generado).
+  anotarBalizas() {
+    const m = Mundo.mapa;
+    if (m && m.balizas.some(b => !b.fija)) this.registroBalizas[m.id] = m.balizas.map(b => b.encendida);
+  },
+  aplicarBalizas(m) {
+    const r = this.registroBalizas[m.id];
+    if (!r) return;
+    m.balizas.forEach((b, i) => {
+      if (b.fija) return;
+      b.encendida = !!r[i]; b.brillo = b.encendida ? 1 : 0; b.progreso = 0;
+    });
+    if (m.balizas.some(b => b.despeja && b.encendida)) m.limiteBruma = m.limiteBrumaObjetivo = 1000;
+  },
+  // Un sitio libre junto a una baliza ({ mapa, i }), para aparecer o llegar de un viaje.
+  junto(ref) {
+    const m = Mapas.preparar(ref.mapa), b = m.balizas[ref.i] || m.balizas[0];
+    return { x: b.x + 1.2, y: b.y + 0.7, dir: [0.4, 1] };
+  },
+  // Empieza el fundido a negro; a mitad, se cambia de mapa (si el mapa no está hecho, se genera con la pantalla en negro).
+  viajar(destino, entrada) {
+    if (this.viaje) return;
+    this.viaje = { t: 0, destino, entrada, hecho: false };
+    this.J.invul = Math.max(this.J.invul, 1.2);
+    Sonido.sonar('viaje');
+  },
+  actualizarViaje(dt) {
+    const v = this.viaje;
+    v.t += dt;
+    if (!v.hecho && v.t >= 0.35) {
+      // un frame con el letrero de "Preparando..." antes de generar un mapa nuevo
+      if (!Mapas.listo(v.destino) && !v.preparando) { v.preparando = true; v.t = 0.35; return; }
+      v.hecho = true;
+      v.t = 0.35;
+      this.cambiarMapa(v.destino, v.entrada);
+      this.anunciarMapa();
+      this.guardar();
+    }
+    if (v.t >= 0.8) this.viaje = null;
+  },
+  anunciarMapa() {
+    const m = Mundo.mapa;
+    this.anunciar(m.nombre, m.lema || '', '#ffd75e', 2.6);
+  },
+  // Al pisar la salida de un mapa. Antes de hablar con la abuela, el camino de la Costa espera.
+  salir(s) {
+    if (s.destino === 'costa' && MISIONES[this.mision] && MISIONES[this.mision].id === 'abuela') {
+      this.aviso('Antes de salir, habla con la abuela: te está buscando', '#ffd75e', 3);
+      Sonido.sonar('vacio');
+      return;
+    }
+    this.viajar(s.destino, s.entrada);
+  },
+
+  // ---------------------------------------------------------------- vecinos, baúl, tienda y Chispa en casa
+  // Lo que hay cerca para usar con el botón de acción: un vecino, el baúl, una baliza encendida o Chispa.
+  buscarAccion() {
+    const J = this.J;
+    if (J.estado === 'muerto' || this.viaje) return null;
+    let mejor = null, md = Infinity;
+    // extra: cuánto se aparta en la preferencia (Chispa cede el sitio al baúl, que está a su lado)
+    const mirar = (o, r, a, extra = 0) => { const d = this.dist(J, o); if (d < r && d + extra < md) { md = d + extra; mejor = a; } };
+    for (const n of Mundo.npcs) mirar(n, 1.75, { tipo: 'hablar', npc: n, texto: 'Hablar con ' + VECINOS[n.id].corto });
+    if (Mundo.baul) mirar(Mundo.baul, 1.6, { tipo: 'baul', texto: 'Abrir el baúl del abuelo' });
+    const C = this.chispa;
+    if (C && C.enCasa) mirar(C, 1.4, { tipo: 'chispa', texto: 'Acariciar a Chispa' }, 0.5);
+    for (const b of Mundo.balizas) {
+      if (!b.encendida || b.brillo < 0.9) continue;
+      if (!Mundo.seguro && this.enemigos.some(e => this.despierto(e) && e.estado !== 'volviendo' && this.dist(e, b) < 7)) continue;
+      mirar(b, 2.1, { tipo: 'viajar', baliza: b, texto: 'Viajar a otra baliza' });
+    }
+    return mejor;
+  },
+  interactuar() {
+    const a = this.accion;
+    if (!a || UI.panel) return false;
+    if (a.tipo === 'hablar') UI.hablar(a.npc);
+    else if (a.tipo === 'baul') { UI.abrir('baul'); Sonido.sonar('baul'); }
+    else if (a.tipo === 'viajar') UI.abrir('viaje');
+    else if (a.tipo === 'chispa') this.acariciar();
+    return true;
+  },
+  acariciar() {
+    const C = this.chispa;
+    if (C.ladra > 0) return;
+    C.ladra = 0.7; C.burbuja = 1.3; C.texto = '¡Guau!'; C.quieta = 0;
+    Sonido.sonar('ladrido');
+    this.efectos.push({ tipo: 'corazones', x: C.x, y: C.y, t: 0, dur: 1.3 });
+  },
+  // Chispa se queda en el faro, junto al baúl del abuelo, mientras estás en el pueblo; fuera, va contigo.
+  colocarChispa() {
+    const C = this.chispa, J = this.J;
+    if (!C) return;
+    if (C.lleva) { J.doblones += C.lleva; C.lleva = 0; }
+    C.objetivo = null; C.ladra = -2; C.burbuja = 0; C.moviendo = false; C.atasco = 0;
+    C.enCasa = !!(Mundo.seguro && Mundo.mapa.casaChispa);
+    if (C.enCasa) { [C.x, C.y] = Mundo.mapa.casaChispa; C.quieta = 5; C.derecha = false; }
+    else this.acercarChispa();
+  },
+  // Lo que vende el herrero: seis armas de tu nivel (una de cada diez, mágica... bueno, tres de cada diez).
+  surtir() {
+    const J = this.J;
+    this.tienda = [];
+    for (let i = 0; i < 6; i++) this.tienda.push(this.generarArma(Math.max(1, J.nivel + azarEntero(-1, 1)), 0.3));
+    this.tienda.sort((a, b) => a.nivel - b.nivel || (a.rareza === b.rareza ? 0 : a.rareza === 'comun' ? -1 : 1));
+  },
+  precioCompra(it) { return Math.round((12 + 6 * it.nivel) * (it.rareza === 'magico' ? 2.2 : 1)); },
+  precioVenta(it) { return Math.max(1, Math.floor(this.precioCompra(it) / 4)); },
+  // Devuelve un texto si no se puede (para que lo diga el herrero), o null si se ha hecho.
+  comprar(it) {
+    const J = this.J, p = this.precioCompra(it), i = this.tienda.indexOf(it);
+    if (i < 0) return 'Eso ya no está';
+    if (J.doblones < p) return 'Te faltan ' + textoDoblones(p - J.doblones);
+    if (J.bolsa.length >= BOLSA_MAX) return 'Tu bolsa está llena';
+    J.doblones -= p;
+    this.tienda.splice(i, 1);
+    J.bolsa.push(it);
+    Sonido.sonar('monedas');
+    this.ofrecer(it);
+    this.guardar();
+    return null;
+  },
+  vender(it) {
+    const J = this.J, i = J.bolsa.indexOf(it);
+    if (i < 0) return;
+    J.bolsa.splice(i, 1);
+    J.doblones += this.precioVenta(it);
+    if (this.oferta && this.oferta.item === it) this.oferta = null;
+    Sonido.sonar('monedas');
+    this.guardar();
+  },
+  // Mueve un arma de la bolsa al baúl o al revés. Devuelve false si no cabe.
+  moverBaul(it) {
+    const J = this.J;
+    let de = J.bolsa, a = J.baul, max = BAUL_MAX;
+    if (J.baul.includes(it)) { de = J.baul; a = J.bolsa; max = BOLSA_MAX; }
+    if (a.length >= max) { Sonido.sonar('vacio'); return false; }
+    de.splice(de.indexOf(it), 1);
+    a.push(it);
+    if (this.oferta && this.oferta.item === it) this.oferta = null;
+    Sonido.sonar('recoger');
+    this.guardar();
+    return true;
+  },
+  // Pociones de Remedios: devuelve cuántas ha comprado (0 si no puede).
+  comprarPociones(n) {
+    const J = this.J;
+    n = Math.min(n, POCIONES_MAX - J.pociones, Math.floor(J.doblones / PRECIO_POCION));
+    if (n <= 0) return 0;
+    J.pociones += n;
+    J.doblones -= n * PRECIO_POCION;
+    Sonido.sonar('pocion');
+    this.guardar();
+    return n;
+  },
+  // Los vecinos miran al personaje cuando se acerca; el herrero no para de martillear.
+  actualizarVecinos(dt) {
+    const J = this.J, Y = Mundo.mapa.yunque;
+    for (const n of Mundo.npcs) {
+      n.t += dt;
+      if (n.id === 'herrero') {
+        const golpe = n.t % 1.3 > 1.12;
+        if (golpe && !n.golpeado && Y && this.dist(J, n) < 10) {
+          Sonido.sonar('yunque');
+          this.rafaga(Y.x - 0.25, Y.y + 0.05, 6, ['#ffe07a', '#ffb84a', '#ffffff'],
+            { aditivo: true, z: 10, vmin: 0.6, vmax: 2.2, vzmin: 20, vzmax: 55, g: 140, tmin: 0.2, tmax: 0.45 });
+        }
+        n.golpeado = golpe;
+        n.marco = golpe ? 1 : 0;
+      } else {
+        n.marco = Math.floor(n.t * 1.3) % 2;
+        if (this.dist(J, n) < 3.5) n.volteado = (J.x - J.y) < (n.x - n.y);
+      }
+    }
+  },
+  // Humo de las chimeneas: sube despacio y el viento lo lleva hacia el mar.
+  humear(dt) {
+    for (const h of Mundo.humos) {
+      h.cd = (h.cd || 0) - dt;
+      if (h.cd > 0) continue;
+      h.cd = h.grande ? 0.14 : 0.3;
+      const gris = h.grande ? ['#4a4652', '#5a5662', '#3e3a46'] : ['#6a6878', '#7a7888', '#5e5c6c'];
+      this.particula(h.x + azarEntre(-0.08, 0.08), h.y + azarEntre(-0.08, 0.08), h.z, azarEntre(0.12, 0.3), azarEntre(-0.3, -0.12),
+        azarEntre(6, 10), azarEntre(2.2, 3.4), gris[azarEntero(0, 2)], { tam: h.grande ? 3 : 2, g: -1.5 });
+    }
+  },
+  // Adónde apunta la flecha de la misión en este mapa (un vecino, una salida o una baliza apagada).
+  objetivoMision() {
+    const m = MISIONES[this.mision];
+    if (!m) return null;
+    const salida = id => Mundo.salidas.find(s => s.destino === id) || null;
+    if (m.tipo === 'hablar') return Mundo.npcs.find(n => n.id === m.dato) || salida('calanieve');
+    if (Mundo.seguro) return salida(m.tipo === 'llegar' ? m.dato : 'costa');
+    if (m.tipo === 'baliza') {
+      const J = this.J;
+      let mejor = null, md = Infinity;
+      for (const b of Mundo.balizas) if (!b.encendida && this.dist(J, b) < md) { md = this.dist(J, b); mejor = b; }
+      return mejor;
+    }
+    return null;
   },
 
   // ---------------------------------------------------------------- estadísticas (capítulo 15)
@@ -493,13 +737,21 @@ const Juego = {
       if (J.t > 2.8) this.reaparecer();
       return;
     }
-    J.luz = Math.min(s.luzMax, J.luz + 3.5 * dt);
+    const seguro = Mundo.seguro;
+    J.luz = Math.min(s.luzMax, J.luz + (seguro ? s.luzMax * 0.25 : 3.5) * dt);
     J.sinCombate += dt;
-    if (J.sinCombate > 4) J.vida = Math.min(s.vidaMax, J.vida + s.vidaMax * 0.04 * dt);
+    // en el pueblo te recuperas enseguida; fuera, poco a poco si no luchas
+    if (seguro) J.vida = Math.min(s.vidaMax, J.vida + s.vidaMax * 0.25 * dt);
+    else if (J.sinCombate > 4) J.vida = Math.min(s.vidaMax, J.vida + s.vidaMax * 0.04 * dt);
 
-    if (ord.pocion) this.beberPocion();
-    if (ord.esquivar) this.esquivar(ord.mover);
-    for (let i = 0; i < HABILIDADES.length; i++) if (ord.habilidad[i]) this.lanzar(i);
+    this.accion = this.buscarAccion();
+    if (this.accion && this.accion.tipo === 'hablar') this.consejo('hablar', 'Toca el botón grande para hablar', 'Pulsa E (o J) para hablar', 4);
+    if (ord.accion && this.interactuar()) return;
+    if (!seguro) {
+      if (ord.pocion) this.beberPocion();
+      if (ord.esquivar) this.esquivar(ord.mover);
+      for (let i = 0; i < HABILIDADES.length; i++) if (ord.habilidad[i]) this.lanzar(i);
+    }
 
     let mx = ord.mover[0], my = ord.mover[1], factor = 1;
     const usaJoystick = Math.hypot(mx, my) > 0.1;
@@ -532,7 +784,7 @@ const Juego = {
 
     // atacar: apunta solo al enemigo más cercano y, si está lejos, se acerca a él
     J.acercando = false;
-    if (ord.atacar && J.estado === 'normal') {
+    if (ord.atacar && J.estado === 'normal' && !seguro) {
       const obj = this.objetivoCercano(fam.distancia ? 8.5 : 4.5, J.objetivo);
       J.objetivo = obj;
       const alcance = obj ? fam.alcance + obj.r + 0.05 : 0;
@@ -557,6 +809,10 @@ const Juego = {
     this.estelas = this.estelas.filter(e => e.t > 0);
     this.recoger();
     this.balizas(dt);
+    // las salidas del mapa: se cruzan al entrar en ellas (no al aparecer encima)
+    const sal = Mundo.salidas.find(o => this.dist(J, o) < o.r);
+    if (sal && !J.dentroSalida && !this.viaje) this.salir(sal);
+    J.dentroSalida = !!sal;
   },
   orientar(dx, dy) {
     const J = this.J;
@@ -699,12 +955,18 @@ const Juego = {
     for (const e of this.enemigos) if (this.despierto(e) && e.estado !== 'muriendo') { e.estado = 'volviendo'; e.t = 0; }
   },
   reaparecer() {
-    const J = this.J, b = Mundo.balizas[J.balizaActual];
-    J.x = b.x + 1.2; J.y = b.y + 0.7;
+    const J = this.J, ref = J.balizaActual, pos = this.junto(ref);
     J.estado = 'normal'; J.t = 0;
     J.vida = J.s.vidaMax; J.luz = J.s.luzMax; J.invul = 2;
     J.objetivo = null;
-    this.acercarChispa();
+    if (ref.mapa !== Mundo.id) {
+      // la última baliza está en otro mapa: se aparece allí, saliendo de negro
+      this.cambiarMapa(ref.mapa, pos);
+      this.viaje = { t: 0.35, hecho: true };
+    } else {
+      J.x = pos.x; J.y = pos.y;
+      this.colocarChispa();
+    }
     if (J.perdida > 0) this.aviso('Pierdes ' + textoDoblones(J.perdida), '#f2d23c', 3.5);
     this.guardar();
   },
@@ -717,7 +979,12 @@ const Juego = {
         if (d < 2) {
           J.vida = Math.min(J.s.vidaMax, J.vida + J.s.vidaMax * 0.25 * dt);
           J.luz = Math.min(J.s.luzMax, J.luz + J.s.luzMax * 0.25 * dt);
-          if (J.balizaActual !== i) { J.balizaActual = i; this.aviso('Reaparecerás en la ' + b.nombre.toLowerCase(), '#ffe07a'); this.guardar(); }
+          const ba = J.balizaActual;
+          if (ba.mapa !== Mundo.id || ba.i !== i) {
+            J.balizaActual = { mapa: Mundo.id, i };
+            this.aviso('Reaparecerás en la ' + b.nombre[0].toLowerCase() + b.nombre.slice(1), '#ffe07a');
+            this.guardar();
+          }
         }
         return;
       }
@@ -735,12 +1002,13 @@ const Juego = {
   encender(b, i) {
     const J = this.J;
     b.encendida = true; b.progreso = 0;
-    J.balizaActual = i;
+    J.balizaActual = { mapa: Mundo.id, i };
+    this.anotarBalizas();
     Sonido.sonar('baliza');
     this.efectos.push({ tipo: 'destello', x: b.x, y: b.y, t: 0, dur: 1.2 });
     this.rafaga(b.x, b.y, 24, ['#ffe07a', '#fff6d2', '#ffb84a'], { aditivo: true, vmin: 1, vmax: 4, vzmin: 30, vzmax: 90, z: 26, tmin: 0.5, tmax: 1, g: 40 });
     J.vida = J.s.vidaMax; J.luz = J.s.luzMax;
-    if (i === 2) {
+    if (b.despeja) {
       Mundo.limiteBrumaObjetivo = 1000;
       this.anunciar('La Bruma retrocede', 'La luz de la baliza despeja el este de la playa', '#ffe07a');
     } else this.anunciar('Baliza encendida', 'Aquí reaparecerás si caes', '#ffe07a');
@@ -857,15 +1125,15 @@ const Juego = {
       this.guardar();
     }
   },
-  progresoMision(tipo) {
+  progresoMision(tipo, dato) {
     const m = MISIONES[this.mision];
-    if (!m || m.tipo !== tipo) return;
+    if (!m || m.tipo !== tipo || (m.dato && m.dato !== dato)) return;
     this.progreso++;
     if (this.progreso >= m.meta) {
       const J = this.J;
       Sonido.sonar('mision');
       this.aviso('Misión cumplida: ' + m.texto, '#ffd75e', 3.5);
-      this.aviso('+' + textoDoblones(m.doblones), '#f2d23c', 3.5);
+      if (m.doblones) this.aviso('+' + textoDoblones(m.doblones), '#f2d23c', 3.5);
       J.doblones += m.doblones;
       if (m.arma) {
         const a = this.generarArma(J.nivel, 1);
@@ -874,9 +1142,11 @@ const Juego = {
       this.mision++;
       this.progreso = 0;
       const sig = MISIONES[this.mision];
-      if (sig && sig.tipo === 'baliza') this.progreso = Mundo.balizas.filter((b, i) => i > 0 && b.encendida).length;
+      this.anotarBalizas();
+      if (sig && sig.tipo === 'baliza') this.progreso = (this.registroBalizas.costa || []).filter((on, i) => i > 0 && on).length;
+      if (sig && sig.tipo === 'llegar' && Mundo.id === sig.dato) this.progreso = sig.meta;
       this.ganarXP(m.xp);
-      if (sig && this.progreso >= sig.meta) { this.progreso = sig.meta - 1; this.progresoMision(sig.tipo); }
+      if (sig && this.progreso >= sig.meta) { this.progreso = sig.meta - 1; this.progresoMision(sig.tipo, sig.dato); }
       this.guardar();
     }
   },
@@ -884,12 +1154,13 @@ const Juego = {
   // ---------------------------------------------------------------- guardar (solo en este navegador)
   guardar() {
     const J = this.J;
-    if (!J) return;
+    if (!J || !Mundo.mapa) return;
+    this.anotarBalizas();
     try {
       localStorage.setItem(CLAVE_GUARDADO, JSON.stringify({
-        v: 2, nombre: J.nombre, nivel: J.nivel, xp: J.xp, attr: J.attr, puntos: J.puntos,
-        doblones: J.doblones, pociones: J.pociones, arma: J.arma, bolsa: J.bolsa,
-        balizas: Mundo.balizas.map(b => b.encendida), balizaActual: J.balizaActual,
+        v: 3, nombre: J.nombre, nivel: J.nivel, xp: J.xp, attr: J.attr, puntos: J.puntos,
+        doblones: J.doblones, pociones: J.pociones, arma: J.arma, bolsa: J.bolsa, baul: J.baul,
+        mapa: Mundo.id, balizas: this.registroBalizas, balizaActual: J.balizaActual,
         mision: this.mision, progreso: this.progreso, contador: this.contador, ayuda: this.ayuda,
       }));
     } catch (e) { /* sin almacenamiento: se juega igual */ }
@@ -897,8 +1168,17 @@ const Juego = {
   leerGuardado() {
     try {
       const g = JSON.parse(localStorage.getItem(CLAVE_GUARDADO));
-      return g && (g.v === 1 || g.v === 2) ? g : null;
+      if (!g || ![1, 2, 3].includes(g.v)) return null;
+      return g.v < 3 ? this.convertirGuardado(g) : g;
     } catch (e) { return null; }
+  },
+  // Las partidas de la fase 1 eran solo de la Costa: sus balizas pasan a la Costa y las misiones se corren dos
+  // puestos (las dos primeras, hablar con la abuela y salir a la Costa, ya están hechas).
+  convertirGuardado(g) {
+    return Object.assign({}, g, {
+      v: 3, mapa: 'costa', baul: [], balizas: { costa: g.balizas || [true, false, false] },
+      balizaActual: { mapa: 'costa', i: g.balizaActual || 0 }, mision: (g.mision || 0) + 2,
+    });
   },
   borrarGuardado() { try { localStorage.removeItem(CLAVE_GUARDADO); } catch (e) { /* nada */ } },
   aplicarGuardado(g) {
@@ -908,23 +1188,31 @@ const Juego = {
     // Las partidas de la versión 1 subían todos los atributos a la vez: se convierten a puntos ya repartidos.
     for (const a of ATRIBUTOS) J.attr[a.id] = g.attr && g.attr[a.id] ? g.attr[a.id] : ATRIBUTO_INICIAL + g.nivel - 1;
     J.puntos = g.puntos || 0;
-    J.arma = g.arma; J.bolsa = g.bolsa || [];
-    for (const it of [J.arma, ...J.bolsa]) idObjeto = Math.max(idObjeto, (it.id || 0) + 1);
-    (g.balizas || []).forEach((on, i) => { if (Mundo.balizas[i]) { Mundo.balizas[i].encendida = on || i === 0; Mundo.balizas[i].brillo = on ? 1 : 0; } });
-    J.balizaActual = Mundo.balizas[g.balizaActual] && Mundo.balizas[g.balizaActual].encendida ? g.balizaActual : 0;
-    if (Mundo.balizas[2].encendida) Mundo.limiteBruma = Mundo.limiteBrumaObjetivo = 1000;
-    this.mision = g.mision || 0; this.progreso = g.progreso || 0; this.contador = g.contador || { cangrejos: 0, elites: 0 };
-    const b = Mundo.balizas[J.balizaActual];
-    J.x = b.x + 1.2; J.y = b.y + 0.7;
+    J.arma = g.arma; J.bolsa = g.bolsa || []; J.baul = g.baul || [];
+    for (const it of [J.arma, ...J.bolsa, ...J.baul]) idObjeto = Math.max(idObjeto, (it.id || 0) + 1);
+    this.registroBalizas = g.balizas || {};
+    // se reaparece junto a la última baliza tocada, si sigue encendida (la del pueblo siempre lo está)
+    const b = g.balizaActual, r = b && this.registroBalizas[b.mapa];
+    const valida = b && (b.mapa === 'calanieve' || (r ? r[b.i] : b.i === 0));
+    J.balizaActual = valida ? { mapa: b.mapa, i: b.i } : { mapa: 'calanieve', i: 0 };
+    this.mision = Math.min(g.mision || 0, MISIONES.length); this.progreso = g.progreso || 0;
+    this.contador = g.contador || { cangrejos: 0, elites: 0 };
   },
 
   // ---------------------------------------------------------------- bucle
   actualizar(dt, ord) {
     this.tiempo += dt;
+    if (this.viaje) {
+      this.actualizarViaje(dt);
+      ord = ORDEN_QUIETO;
+      if (this.viaje && this.viaje.preparando && !this.viaje.hecho) return;
+    }
     if (this.pausaGolpe > 0) { this.pausaGolpe -= dt; dt *= 0.1; }
     Mundo.actualizar(dt);
     this.actualizarJugador(dt, ord);
     this.actualizarChispa(dt);
+    if (Mundo.npcs.length) this.actualizarVecinos(dt);
+    if (Mundo.humos.length) this.humear(dt);
     for (const e of this.enemigos) this.actualizarEnemigo(e, dt);
     this.separar();
     this.enemigos = this.enemigos.filter(e => !e.borrar);
@@ -954,7 +1242,7 @@ const Juego = {
       const protegido = Mundo.balizas.some(b => b.encendida && Math.hypot(b.x - n.x, b.y - n.y) < 7);
       if (n.espera > 40 && !protegido && Math.hypot(this.J.x - n.x, this.J.y - n.y) > 14) this.poblarNido(n);
     }
-    for (const a of this.avisos) { if (a.espera > 0) a.espera -= dt; else a.t -= dt; }
+    if (UI.panel !== 'dialogo') for (const a of this.avisos) { if (a.espera > 0) a.espera -= dt; else a.t -= dt; }
     this.avisos = this.avisos.filter(a => a.t > 0);
     if (this.cartel && (this.cartel.t -= dt) <= 0) this.cartel = null;
     if (this.oferta && (this.oferta.t -= dt) <= 0) this.oferta = null;
@@ -982,6 +1270,13 @@ const Juego = {
     const C = this.chispa, J = this.J;
     if (!C) return;
     C.t += dt; C.ladra -= dt; C.burbuja -= dt;
+    if (C.enCasa) {
+      // en casa, sentada junto al baúl: se levanta y te mira cuando te acercas
+      const d = this.dist(C, J);
+      if (d < 4) C.derecha = (J.x - J.y) > (C.x - C.y);
+      C.quieta = d < 2.4 || C.ladra > 0 ? 0 : C.quieta + dt;
+      return;
+    }
     if (this.dist(C, J) > 9) this.acercarChispa();
     if (J.estado !== 'muerto' && C.ladra < -1) this.olfatear();
     let tx = C.x, ty = C.y, vel = 0;

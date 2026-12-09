@@ -1,0 +1,343 @@
+'use strict';
+/* Los vecinos de Calanieve: su dibujo, lo que dicen y lo que ofrecen. Hablan con texto y un murmullo corto
+   (sin voces grabadas). Los diálogos de las misiones van primero; si no hay misión, saludan y ofrecen lo suyo. */
+
+// Dibujos de frente (un carácter = un píxel). El segundo fotograma, si no está, se hace bajando un píxel la cabeza.
+const SPR_VECINOS = {
+  abuela: {
+    pal: { G: '#c8c8d4', g: '#9a9aac', s: '#e2b494', S: '#bc8c6c', o: '#2a2430', e: '#9ac0dc', p: '#e48a8a', m: '#9a4a4a', v: '#8a4478', V: '#5e2a52', d: '#3a5444', D: '#26382e', w: '#ece4d4', W: '#c4bcac', r: '#d0402e', R: '#902a20', k: '#4a3020', y: '#e8c050', K: '#2a1a14' },
+    marcos: [[
+      '......GGGG......',
+      '.....GgGGgG.....',
+      '....GGGGGGGG....',
+      '...GgGGGGGGgG...',
+      '...GssssssssG...',
+      '...goeeooeeog...',
+      '....psSssSsp....',
+      '.....ssmmss.....',
+      '......ssss......',
+      '....vvvvvvvv....',
+      '...vVvvvvvvVv...',
+      '..vVvvvvvvvvVv..',
+      '..vVvvwwwwvvVv..',
+      '..vVsswwwwssVv..',
+      '..dVvykwwkyvVd..',
+      '..ddDkkwwkkDdd..',
+      '..ddDwrrRwwDdd..',
+      '..ddDwrRRwwDdd..',
+      '..ddDwwwwwwDdd..',
+      '..ddDWwwwwWDdd..',
+      '.dddDWwwwwWDddd.',
+      '.ddDDWWWWWWDDdd.',
+      '.dDDDDDDDDDDDDd.',
+      '...KKK....KKK...',
+    ]],
+  },
+  herrero: {
+    pal: { s: '#c88a62', S: '#9a6644', w: '#e8b890', b: '#2a1a14', B: '#4a3020', e: '#1a1010', k: '#5a3a22', a: '#7a4a2a', A: '#5a3420', c: '#3a3e48', m: '#8d939f', M: '#5a5f6b', p: '#3a3446', P: '#2a2434', K: '#24160e', y: '#e8c050' },
+    marcos: [[
+      '................mm..',
+      '...............mMMm.',
+      '.......ssssss..mMMm.',
+      '......swsssssS..kk..',
+      '......ssssssSS..k...',
+      '......bbssssbb..k...',
+      '......seesseeS..k...',
+      '.....ssssSSssss.k...',
+      '......bssSSssb..sk..',
+      '......bbbeebbb.sss..',
+      '......bbbbbbbb.sSs..',
+      '.......bbbbbb..sS...',
+      '....sscBbbbbBcsss...',
+      '...sssccBbbBccsS....',
+      '..sSsaccaaaaccaS....',
+      '..sSsaaaaaaaaaa.....',
+      '..sSsaaaaaaaaaa.....',
+      '..sSsaaaAaaAaaa.....',
+      '..ssSaaaaaaaaaa.....',
+      '..ss.aaaaaaaaaa.....',
+      '.....aaaayyaaaa.....',
+      '.....aaaAaaAaaa.....',
+      '.....aAaaaaaaAa.....',
+      '.....ppppPPpppp.....',
+      '.....pppP..pppP.....',
+      '.....pppP..pppP.....',
+      '.....pppP..pppP.....',
+      '....KKKKK..KKKKK....',
+      '....KKKKK..KKKKK....',
+    ], [
+      '....................',
+      '....................',
+      '.......ssssss.......',
+      '......swsssssS......',
+      '......ssssssSS......',
+      '......bbssssbb......',
+      '......seesseeS......',
+      '.....ssssSSssss.....',
+      '......bssSSssb......',
+      '......bbbeebbb......',
+      '......bbbbbbbb......',
+      '.......bbbbbb.......',
+      '....sscBbbbbBcss....',
+      '...sssccBbbBccsss...',
+      '..sSsaccaaaaccaSss..',
+      '..sSsaaaaaaaaaa.Ss..',
+      '..sSsaaaaaaaaaa..ss.',
+      '..sSsaaaAaaAaaa..sk.',
+      '..ssSaaaaaaaaaa...k.',
+      '..ss.aaaaaaaaaa..mMm',
+      '.....aaaayyaaaa..MMm',
+      '.....aaaAaaAaaa...m.',
+      '.....aAaaaaaaAa.....',
+      '.....ppppPPpppp.....',
+      '.....pppP..pppP.....',
+      '.....pppP..pppP.....',
+      '.....pppP..pppP.....',
+      '....KKKKK..KKKKK....',
+      '....KKKKK..KKKKK....',
+    ]],
+  },
+  tendera: {
+    pal: { r: '#c8402e', R: '#8e2a20', w: '#f2ece0', h: '#6a4228', s: '#e2aa84', S: '#ba8260', p: '#e47a7a', e: '#1a1010', m: '#8e2a20', b: '#3a5e8e', B: '#28446a', a: '#e8e0d0', A: '#c0b8a8', f: '#c0ccdc', F: '#6a7e94', k: '#2a1a10', K: '#3a2618' },
+    marcos: [[
+      '......rrrrrr......',
+      '.....rrwrrrwrr....',
+      '....rrrrrwrrrrr...',
+      '....rwrhhhhhrwr...',
+      '....rrhssssshrr...',
+      '....rRseesseSRr...',
+      '.....RpssssspR....',
+      '......ssmmss......',
+      '.......rRRr.......',
+      '.....bbbrRbbb.....',
+      '....bBbbbbbbbBb...',
+      '...bBbbaaaaabbBb..',
+      '...bBbaaaaaaabBb..',
+      '...bBs.ffffff.sBb.',
+      '..bBbsFfffffekFsBb',
+      '...bBs.ffffff.sBb.',
+      '...bBbaaaaaaabBb..',
+      '...bBbaaaaaaabBb..',
+      '...bBbaaaAaaabBb..',
+      '...bBbAaaaaaAbBb..',
+      '...bbBAaaaaaABbb..',
+      '..bbBbAAAAAAAbBbb.',
+      '..bBBBBBBBBBBBBBb.',
+      '.....KKK...KKK....',
+    ]],
+  },
+  tabernero: {
+    pal: { s: '#d49a74', S: '#a87250', g: '#a8a2a0', M: '#5a4a40', e: '#1a1010', r: '#c85a4a', m: '#7a2a20', w: '#ece6da', W: '#bcb4a8', v: '#2f5a3a', V: '#1f4028', y: '#e8b030', Y: '#b07a18', k: '#4a3020', p: '#4a3a30', P: '#352a22', K: '#24160e', o: '#e8c050' },
+    marcos: [[
+      '........ssss........',
+      '......sssssssS......',
+      '.....gsssssssSg.....',
+      '.....gseesseeSg.....',
+      '.....gssssrrsSg.....',
+      '.....MMMMMMMMMM.....',
+      '....MM.ssmmss.MM....',
+      '.......ssssss.......',
+      '........ssss........',
+      '.....wwwwsswwww.....',
+      '....wwvvwwwwvvww....',
+      '...wwwvvvwwvvvwww...',
+      '..wwwWvvvwwvvvWww...',
+      '..sswWvvvowvvvWw.ww.',
+      '..ss.vvvvwwvvvv.wwwk',
+      '..ss.vvvvowvvvvsyyYk',
+      '..ss.vvvvwwvvvvsyyYk',
+      '.....vvvvowvvvv.yyY.',
+      '.....VvvvwwvvvV.....',
+      '.....wwwwwwwwww.....',
+      '.....wwwwwwwwww.....',
+      '.....WwwwwwwwwW.....',
+      '.....ppppPPpppp.....',
+      '.....pppP..pppP.....',
+      '.....pppP..pppP.....',
+      '....KKKKK..KKKKK....',
+    ]],
+  },
+  pescador: {
+    pal: { y: '#e8c030', Y: '#b08a18', o: '#f2d860', s: '#d8a07a', S: '#ac7656', b: '#e8e4dc', B: '#b8b4ac', e: '#1a1010', k: '#5a3a22', K: '#24160e', l: '#c8d0d8', p: '#3a3e48', P: '#2a2e36', h: '#7a4a2a', f: '#ff8a3a' },
+    marcos: [[
+      '.................l',
+      '................kl',
+      '......yyyyy....k.l',
+      '.....yoyyyyY..k..l',
+      '...yyyyyyyyyyyk..l',
+      '..YyyyyyyyyyyYk..l',
+      '....sseesseSs.k..l',
+      '....ssssSssSsk...l',
+      '....bbsssssbbk...l',
+      '....bbbhhbbbbk...l',
+      '.....bbbbbfbk....l',
+      '......bbbbbbk....l',
+      '...yyyybbbbyyk...l',
+      '..yYyyyybbyyyks..l',
+      '..yYyyyyyyyyysk..l',
+      '..yYyyyyyyyyyYk..l',
+      '..yYyyyyyyyyyY...f',
+      '..yYyyyoyyyyyY....',
+      '..yYyyyyyyyyyY....',
+      '..yYyyyoyyyyyY....',
+      '..YYyyyyyyyyyY....',
+      '...YYYYYYYYYYY....',
+      '....pppP.pppP.....',
+      '....pppP.pppP.....',
+      '...KKKKK.KKKKK....',
+    ]],
+  },
+};
+
+const VECINOS = {
+  abuela: {
+    nombre: 'La abuela', corto: 'la abuela', tono: 1.25, cabeza: 12,
+    saludos: [
+      '¿Ya has comido? Estás en los huesos.',
+      'Si se te tuercen los puntos de atributo, aquí te los coso de nuevo.',
+      'Tu abuelo también volvía siempre con la ropa hecha jirones.',
+      'Ese muñeco de nieve lo hice yo. Se parece a tu abuelo, ¿a que sí?',
+      'Cuando encuentres ropa buena, tráemela y le coso unas runas.',
+    ],
+    opciones: [['recolocar', 'Recolocar atributos'], ['adios', 'Adiós']],
+  },
+  herrero: {
+    nombre: 'Baldomero, el herrero', corto: 'Baldomero', tono: 0.7, cabeza: 0,
+    saludos: [
+      '¡Clang! Perdona, es que hablo así. ¿Qué te forjo?',
+      'Este hierro lo saqué de un barco hundido. Huele a sardina, pero corta.',
+      'Si un cangrejo te pellizca, tú pellízcale más fuerte. Con esto.',
+      'Mi martillo y yo llevamos treinta años discutiendo. Siempre gana él.',
+      'Compro, vendo y no hago preguntas. Bueno, alguna sí.',
+    ],
+    opciones: [['comprar', 'Comprar'], ['vender', 'Vender'], ['adios', 'Adiós']],
+  },
+  tendera: {
+    nombre: 'Remedios, la del mercado', corto: 'Remedios', tono: 1.15, cabeza: 12,
+    saludos: [
+      '¡Pociones frescas! Bueno, frescas no, pero funcionan.',
+      'Lleva pociones, cariño. La Bruma no avisa.',
+      'Saben a algas, pero curan. Como la vida misma.',
+      'El pescado es de hoy. Las pociones, de la semana pasada.',
+    ],
+    opciones: [['adios', 'Adiós']],  // las pociones se añaden según cuántas llevas
+  },
+  tabernero: {
+    nombre: 'Anselmo, el tabernero', corto: 'Anselmo', tono: 0.85, cabeza: 12,
+    saludos: [
+      'Dicen que el Capitán Ahogado aún busca su ancla. Yo que él buscaría un barbero.',
+      'Los contrabandistas de la cala vieja ya no vienen a beber. Mala señal.',
+      'Tu abuelo me paga siempre la semana que viene. Desde hace cuarenta años.',
+      'Ayer un cangrejo de bruma se coló en la bodega. Se bebió el vinagre.',
+      'En las cuevas marinas se oye crujir un barco. Y eso que no hay viento.',
+    ],
+    opciones: [['rumor', 'Otro rumor'], ['adios', 'Adiós']],
+  },
+  pescador: {
+    nombre: 'El viejo Ramón', corto: 'Ramón', tono: 0.8, cabeza: 12,
+    saludos: [
+      'Cuarenta años pescando y nunca vi el mar tan negro. Bueno, una vez. Pero era de noche.',
+      'La Bruma volvió cangrejo a mi primo. Ahora anda de lado, como siempre.',
+      'Cuando el mar se calme te llevo a las otras calas. Si el mar quiere.',
+      '¿Ves la luz del faro? Mientras gire, aquí no entra la Bruma.',
+      'Hoy no pican. Ni los peces ni los cangrejos. Bueno, los cangrejos sí.',
+    ],
+    opciones: [['historia', 'Otra historia'], ['adios', 'Adiós']],
+  },
+};
+
+// Lo que cuentan los vecinos cuando la misión pasa por ellos.
+const CHARLAS_MISION = {
+  abuela: [
+    '¡Por fin te despiertas! Tu abuelo Miguel salió anoche hacia la tormenta y aún no ha vuelto.',
+    'Desde entonces la luz del faro solo llega hasta el pueblo. Ahí fuera, la Bruma lo vuelve todo del revés.',
+    'Hasta los cangrejos de la playa se han vuelto de bruma. Y no de la que se come.',
+    'Si vas a la Costa, llévate a Chispa y estos doblones. Y abrígate, que la Bruma no perdona y yo tampoco.',
+  ],
+  tabernero: [
+    '¿Tres élites de bruma? ¡Esto hay que celebrarlo! La primera ronda la pago yo... bueno, la apunto.',
+    'Escucha: los marineros dicen que en las cuevas marinas cruje un barco que no se hunde.',
+    'Es el Capitán Ahogado. Si alguien sabe adónde fue tu abuelo, es él. Pero no te lo dirá por las buenas.',
+  ],
+};
+
+// Mientras no hayas hablado con la abuela, los demás te mandan con ella.
+const PISTAS_ABUELA = {
+  herrero: '¡Clang! Tu abuela te anda buscando. Yo que tú iría, que tiene la zapatilla cerca.',
+  tendera: 'Cariño, tu abuela ha pasado tres veces preguntando por ti. Está en su taller.',
+  tabernero: 'Tu abuela te busca. Y cuando la abuela busca, encuentra. Ve a su taller, anda.',
+  pescador: 'La abuela te busca. Su taller es el del tejado azul, junto al muñeco de nieve.',
+};
+
+const Vecinos = {
+  _sprites: {},
+  // Dos fotogramas (normal y volteado) y el retrato para los diálogos.
+  sprites(id) {
+    let s = this._sprites[id];
+    if (s) return s;
+    const D = SPR_VECINOS[id], V = VECINOS[id], a = D.marcos[0];
+    const b = D.marcos[1] || moverFilas(a, 0, V.cabeza, 1);
+    const hacer = f => { const n = sprite(f, D.pal); return { n, v: voltear(n) }; };
+    s = { marcos: [hacer(a), hacer(b)] };
+    this._sprites[id] = s;
+    return s;
+  },
+  // El saludo siguiente, sin repetir el último.
+  saludo(id) {
+    const V = VECINOS[id];
+    V.ultimo = ((V.ultimo ?? Math.floor(Math.random() * V.saludos.length)) + 1 + Math.floor(Math.random() * (V.saludos.length - 1))) % V.saludos.length;
+    return V.saludos[V.ultimo];
+  },
+  // Lo que se puede pedir a cada vecino (las pociones de Remedios dependen de cuántas llevas).
+  opciones(id) {
+    if (id !== 'tendera') return VECINOS[id].opciones;
+    const J = Juego.J, falta = POCIONES_MAX - J.pociones, op = [];
+    if (falta > 0) op.push(['pocion', 'Una poción · ' + textoDoblones(PRECIO_POCION)]);
+    if (falta > 1) op.push(['llenar', `Llenar (${falta}) · ${textoDoblones(falta * PRECIO_POCION)}`]);
+    op.push(['adios', 'Adiós']);
+    return op;
+  },
+  // Lo que dice un vecino al hablarle: { paginas, opciones } o { paginas, alFinal } si es parte de una misión.
+  charla(id) {
+    const m = MISIONES[Juego.mision];
+    if (m && m.tipo === 'hablar' && m.dato === id) {
+      return { paginas: CHARLAS_MISION[id], opciones: null, alFinal: () => Juego.progresoMision('hablar', id) };
+    }
+    if (m && m.id === 'abuela' && PISTAS_ABUELA[id]) return { paginas: [PISTAS_ABUELA[id]], opciones: this.opciones(id) };
+    return { paginas: [this.saludo(id)], opciones: this.opciones(id) };
+  },
+  // Responde a una opción: devuelve una charla nueva, o lo que hay que abrir ({ panel }, { atributos }, { cerrar }).
+  elegir(id, op) {
+    const J = Juego.J, sigue = texto => ({ paginas: [texto], opciones: this.opciones(id) });
+    switch (op) {
+      case 'adios': return { cerrar: true };
+      case 'comprar': return { panel: 'tienda', pestana: 'comprar' };
+      case 'vender': return { panel: 'tienda', pestana: 'vender' };
+      case 'rumor': case 'historia': return sigue(this.saludo(id));
+      case 'pocion': case 'llenar': {
+        const n = Juego.comprarPociones(op === 'pocion' ? 1 : POCIONES_MAX);
+        if (n === 1) return sigue('¡Aquí tienes! Que no te pille la Bruma.');
+        if (n > 1) return sigue(`${n} pociones, bien tapaditas. Saben a algas, pero curan.`);
+        if (J.pociones >= POCIONES_MAX) return sigue('Ya llevas cinco. Más no te caben, que se rompen.');
+        return sigue('Sin doblones no hay pociones, cariño. Ni fiado, que conozco a tu abuelo.');
+      }
+      case 'recolocar': {
+        const gastados = Juego.puntosGastados(), coste = Juego.costeRecolocar();
+        // sin puntos puestos pero con puntos por repartir: no hay nada que descoser, se le abre la ficha
+        if (gastados <= 0 && J.puntos > 0) {
+          return { paginas: [`¡Si aún no has puesto ninguno de tus ${J.puntos} puntos, cielo! Toma, repártelos a tu gusto, que eso es gratis.`],
+            opciones: null, alFinal: () => UI.abrir('atributos') };
+        }
+        if (gastados <= 0) return sigue('No tienes ningún punto puesto, cielo. Ve a ganar algún nivel y vuelve.');
+        if (J.doblones < coste) return sigue(`Son ${textoDoblones(coste)}, cariño. La lana no crece en los árboles.`);
+        return {
+          paginas: [`Te descoso los ${gastados} puntos por ${textoDoblones(coste)} y luego los repartes como quieras. ¿Lo hago?`],
+          opciones: [['si', 'Sí, recolócalos'], ['no', 'Mejor no']],
+        };
+      }
+      case 'si': return Juego.recolocar() ? { atributos: true } : sigue('Uy, se me ha enredado el hilo. Vuelve a pedírmelo.');
+      case 'no': return sigue('Tú sabrás. Aunque esa forma de repartir... en fin.');
+    }
+    return { cerrar: true };
+  },
+};

@@ -118,9 +118,8 @@ const Principal = {
   },
 
   cargar() {
-    Mundo.generar();
     Juego.prepararSprites();
-    Juego.empezar(false);
+    Juego.empezar(false);  // genera Calanieve: la pantalla de título pasea por el pueblo
     this.guardado = Juego.leerGuardado();
     this.estado = 'titulo';
     requestAnimationFrame(m => { this.ultimo = m; this.bucle(m); });
@@ -198,9 +197,13 @@ const Principal = {
       this.tituloT += dt;
       Juego.tiempo += dt;
       Mundo.actualizar(dt);
-      const u = -620 + 1250 * (0.5 - 0.5 * Math.cos(this.tituloT * 0.05));
+      if (Mundo.humos.length) Juego.humear(dt);
+      for (const p of Juego.particulas) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz -= p.g * dt; }
+      Juego.particulas = Juego.particulas.filter(p => p.t < p.vida);
+      // del faro a la plaza, despacio, y vuelta
+      const k = 0.5 - 0.5 * Math.cos(this.tituloT * 0.06), u = -150 + 430 * k, v = 150 + 180 * k;
       this.camX = Math.max(0, Math.min(MW - W, u + OX - W / 2));
-      this.camY = Math.max(0, Math.min(MH - H, Mundo.orilla(u) + 40 - H / 2));
+      this.camY = Math.max(0, Math.min(MH - H, v - H / 2));
       Dibujo.mundo(ctx, W, H, this.camX, this.camY);
       Mundo.dibujarBruma(ctx, Dibujo.cx, Dibujo.cy, W, H, Juego.tiempo);
       ctx.drawImage(this.vineta, 0, 0);
@@ -212,8 +215,17 @@ const Principal = {
     if (this.estado !== 'juego') return;
     const ord = Entrada.ordenes();
     if (!UI.panel && !this.vertical) Juego.actualizar(dt, ord);
+    UI.actualizar(dt);
+    if (Juego.saltoCamara) { Juego.saltoCamara = false; this.encuadrar = true; }
     const J = Juego.J, [pu, pv] = proy(J.x, J.y);
     let tx = pu + OX - W / 2, ty = pv - H * 0.56;
+    // cerca del faro, la cámara sube un poco para que se vea el farol
+    const F = Mundo.faro;
+    if (F) {
+      const [fu, fv] = proy(F.x, F.y), lv = fv - F.z - 34;
+      const w = 1 - suave(150, 280, Math.abs(pu - fu) + Math.max(0, pv - fv - 60));
+      if (w > 0 && lv < ty) ty = Math.max(ty - (ty - lv) * w, pv - H * 0.8);
+    }
     tx = MW > W ? Math.max(0, Math.min(MW - W, tx)) : (MW - W) / 2;
     ty = MH > H ? Math.max(0, Math.min(MH - H, ty)) : (MH - H) / 2;
     if (this.encuadrar) { this.camX = tx; this.camY = ty; this.encuadrar = false; }
@@ -227,10 +239,22 @@ const Principal = {
     this.rellenarVineta(ctx, Math.round(jx - W / 2), Math.round(jy - 14 - H / 2));
     Dibujo.etiquetas(ctx);
     UI.dibujar(ctx);
+    if (Juego.viaje) this.dibujarFundido(ctx, Juego.viaje);
     if (UI.panel === 'bolsa') UI.dibujarBolsa(ctx);
     else if (UI.panel === 'pausa') UI.dibujarPausa(ctx);
     else if (UI.panel === 'atributos') UI.dibujarAtributos(ctx);
+    else UI.dibujarPaneles(ctx);
     if (this.vertical) this.dibujarGirar(ctx);
+  },
+  // Al cambiar de mapa: fundido a negro y vuelta (con un letrero si hay que generar el mapa nuevo).
+  dibujarFundido(ctx, v) {
+    const W = this.W, H = this.H, a = v.t < 0.35 ? v.t / 0.35 : Math.max(0, 1 - (v.t - 0.35) / 0.45);
+    ctx.fillStyle = `rgba(8,6,14,${Math.min(1, a)})`;
+    ctx.fillRect(0, 0, W, H);
+    if (v.preparando && !v.hecho) {
+      const nombre = { costa: 'la Costa', calanieve: 'Calanieve' }[v.destino] || 'el camino';
+      Fuente.dibujar(ctx, 'Preparando ' + nombre + '...', W / 2, Math.round(H / 2) - 4, '#9aa6b6', null, 1, 'c');
+    }
   },
   // Si la viñeta se desplaza, se oscurece también la franja que queda al descubierto.
   rellenarVineta(ctx, x, y) {
@@ -248,7 +272,7 @@ const Principal = {
     ctx.fillStyle = '#0c0a12';
     ctx.fillRect(0, 0, W, H);
     Fuente.dibujar(ctx, 'Calanieve', W / 2, Math.round(H * 0.4), '#e8c050', '#2a1606', 3, 'c');
-    Fuente.dibujar(ctx, 'Preparando la costa...', W / 2, Math.round(H * 0.4) + 34, '#9aa6b6', null, 1, 'c');
+    Fuente.dibujar(ctx, 'Preparando Calanieve...', W / 2, Math.round(H * 0.4) + 34, '#9aa6b6', null, 1, 'c');
   },
   dibujarTitulo(ctx, t) {
     const W = this.W, H = this.H;
@@ -257,7 +281,7 @@ const Principal = {
     const y0 = Math.round(H * 0.15);
     Fuente.dibujar(ctx, 'Calanieve', W / 2, y0, '#e8c050', '#2a1606', 4, 'c');
     Fuente.dibujar(ctx, 'El último faro', W / 2, y0 + 38, '#f2ece0', '#1a0e0a', 2, 'c');
-    Fuente.dibujar(ctx, 'Prototipo de combate · fase 1', W / 2, y0 + 60, '#9aa6b6', '#100c14', 1, 'c');
+    Fuente.dibujar(ctx, 'Prototipo · fase 2', W / 2, y0 + 60, '#9aa6b6', '#100c14', 1, 'c');
     this.zonasTitulo = [];
     const yb = Math.round(H * 0.56);
     if (this.guardado) {
@@ -273,8 +297,8 @@ const Principal = {
       Fuente.dibujar(ctx, UI.tactil ? 'Toca para empezar' : 'Haz clic para empezar', W / 2, yb + 6, '#ffd75e', '#1a0e0a', 2, 'c');
     }
     const ayuda = UI.tactil
-      ? ['Joystick a la izquierda: moverse', 'Botones a la derecha: atacar, habilidades y esquivar']
-      : ['WASD o flechas: moverse · J o espacio: atacar · 1 2 3 4: habilidades', 'K: esquivar · Q: poción · B: bolsa · C: atributos · P: pausa · M: sonido'];
+      ? ['Joystick a la izquierda: moverse', 'Botones a la derecha: hablar, atacar, habilidades y esquivar']
+      : ['WASD o flechas: moverse · J o espacio: atacar · 1 2 3 4: habilidades · E: hablar', 'K: esquivar · Q: poción · B: bolsa · C: atributos · P: pausa · M: sonido'];
     ayuda.forEach((l, i) => Fuente.dibujar(ctx, l, W / 2, H - 26 + i * 11, '#c8bca8', '#100c14', 1, 'c'));
   },
   // Mientras se escribe el nombre: el héroe y Chispa en grande, debajo de la ficha.
