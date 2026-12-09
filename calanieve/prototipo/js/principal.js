@@ -226,6 +226,13 @@ const Principal = {
       const w = 1 - suave(150, 280, Math.abs(pu - fu) + Math.max(0, pv - fv - 60));
       if (w > 0 && lv < ty) ty = Math.max(ty - (ty - lv) * w, pv - H * 0.8);
     }
+    // en la gruta del barco fantasma, la cámara sube para que se vea el barco (y el Capitán cuando salta a la arena)
+    const A = Mundo.mapa && Mundo.mapa.arena;
+    if (A) {
+      const [, bv] = proy(A.barco.x, A.barco.y), lv = bv - A.barco.alto - 6;
+      const w = 1 - suave(A.r * 0.9, A.r * 1.6, Math.hypot(J.x - A.x, J.y - A.y));
+      if (w > 0 && lv < ty) ty = Math.max(ty - (ty - lv) * w, pv - H * 0.72);
+    }
     tx = MW > W ? Math.max(0, Math.min(MW - W, tx)) : (MW - W) / 2;
     ty = MH > H ? Math.max(0, Math.min(MH - H, ty)) : (MH - H) / 2;
     if (this.encuadrar) { this.camX = tx; this.camY = ty; this.encuadrar = false; }
@@ -252,7 +259,7 @@ const Principal = {
     ctx.fillStyle = `rgba(8,6,14,${Math.min(1, a)})`;
     ctx.fillRect(0, 0, W, H);
     if (v.preparando && !v.hecho) {
-      const nombre = { costa: 'la Costa', calanieve: 'Calanieve' }[v.destino] || 'el camino';
+      const nombre = { costa: 'la Costa', calanieve: 'Calanieve', cuevas: 'las cuevas marinas' }[v.destino] || 'el camino';
       Fuente.dibujar(ctx, 'Preparando ' + nombre + '...', W / 2, Math.round(H / 2) - 4, '#9aa6b6', null, 1, 'c');
     }
   },

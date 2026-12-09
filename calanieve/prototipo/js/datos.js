@@ -51,7 +51,57 @@ const SPR = {
   chispaPasoB: ['.........cbc...', '........cbcbc..', '.c.....BBbbnbb.', 'cb.....BBbbbbbn', 'bc.....BBBbbbb.', '.bbcbcbbBrrr...', '.bcbcbcbbbRrw..', '.bbcbcbcbbbww..', '..bbbbbbbbbw...', '...bb..bb......', '...b...b.......'],
   chispaSentada: ['.........cbc...', '........cbcbc..', '.......BBbbnbb.', '.......BBbbbbbn', '.......BBBbbbb.', '......cbBrrr...', '......bcbbRrw..', '.....cbcbbbww..', '.....bcbcbbw...', '....bcbcb.bb...', '..bbbbcbb.bb...'],
   chispaLadra: ['.........cbc...', '........cbcbc..', '.c.....BBbbnbbn', 'cb.....BBbbbb..', 'bc.....BBBbbt..', '.bbcbcbbBrrrbb.', '.bcbcbcbbbRrw..', '.bbcbcbcbbbww..', '..bbbbbbbbbw...', '..bb....bb.....', '..bb....bb.....'],
+  // El ahogado del manual (capítulo 11): un marinero con la camisa a rayas, algas en el pelo y los ojos de la Bruma.
+  // Todos sus dibujos miden 16 de ancho para que el cuerpo no se mueva al cambiar de postura.
+  ahogado: [
+    '......hhhh......', '.....hhhhhh.....', '....hvssssh.....', '....vseSSes.....', '.....sssSss.....',
+    '.....sSkkSs.....', '......ssss......', '....bwbwbwbw....', '...sbwbwbwbws...', '..ssbwbwbwbwss..',
+    '..s.wbwbwbwb.s..', '..v.bwbwbwbw.v..', '..s.wbwbwbwb.s..', '....dddddddd....', '....dddd.ddd....',
+    '....ddd..ddd....', '....ddd..ddd....', '....ddd..ddd....', '....ssS..sSs....',
+  ],
+  // con los brazos en alto, antes de agarrar
+  ahogadoArriba: [
+    '..v...hhhh...v..', '..s..hhhhhh..s..', '..s.hvssssh..s..', '..ssvseSSes.ss..', '...s.sssSss.s...',
+    '...s.sSkkSs.s...', '....s.ssss.s....', '....bwbwbwbw....', '....bwbwbwbw....', '....wbwbwbwb....',
+    '....bwbwbwbw....', '....wbwbwbwb....', '....bwbwbwbw....', '....dddddddd....', '....dddd.ddd....',
+    '....ddd..ddd....', '....ddd..ddd....', '....ddd..ddd....', '....ssS..sSs....',
+  ],
+  // agarrando: el brazo derecho estirado hacia delante
+  ahogadoAgarra: [
+    '......hhhh......', '.....hhhhhh.....', '....hvssssh.....', '....vseSSes.....', '.....sssSss.....',
+    '.....sSkkSs.....', '......ssss......', '....bwbwbwbwssss', '...sbwbwbwbw.ssv', '..ssbwbwbwbw....',
+    '..s.wbwbwbwb....', '..v.bwbwbwbw....', '..s.wbwbwbwb....', '....dddddddd....', '....dddd.ddd....',
+    '....ddd...ddd...', '....ddd...ddd...', '...ddd....ddd...', '...ssS....sSs...',
+  ],
+  // El contrabandista poseído: pañuelo rojo, chaleco, faja y una botella en la mano. La Bruma le enciende los ojos.
+  contrabandista: [
+    '......RrrR......', '.....RrrrrrR....', '...Rrhhhhhhr....', '...R.hseSses....', '..R..ssssSssy...',
+    '......sbkkbS....', '.......bbbb.....', '....vvwwwwvv....', '...svvwwwwvvs...', '..ssvvwwwwvvss..',
+    '..s.vvwwwwvv.s..', '..s.vvwwwwvv.c..', '..s.mmmmmmmm.g..', '....pppppppp.G..', '....pppp.ppp.G..',
+    '....ppp..ppp....', '....PPP..PPP....', '....ooo..ooo....', '...oooo..oooo...',
+  ],
+  // con la botella en alto, apuntando
+  contrabandistaApunta: [
+    '......RrrR...G..', '.....RrrrrrR.G..', '...Rrhhhhhhr.g..', '...R.hseSses.s..', '..R..ssssSssys..',
+    '......sbkkbS.s..', '.......bbbb.s...', '....vvwwwwvvs...', '...svvwwwwvv....', '..ssvvwwwwvv....',
+    '..s.vvwwwwvv....', '..s.vvwwwwvv....', '..s.mmmmmmmm....', '....pppppppp....', '....pppp.ppp....',
+    '....ppp..ppp....', '....PPP..PPP....', '....ooo..ooo....', '...oooo..oooo...',
+  ],
+  // tras lanzar (o al acuchillar, con la hoja en la mano)
+  contrabandistaLanza: [
+    '......RrrR......', '.....RrrrrrR....', '...Rrhhhhhhr....', '...R.hseSses....', '..R..ssssSssy...',
+    '......sbkkbS....', '.......bbbb.....', '....vvwwwwvvssss', '...svvwwwwvv....', '..ssvvwwwwvv....',
+    '..s.vvwwwwvv....', '..s.vvwwwwvv....', '..s.mmmmmmmm....', '....pppppppp....', '....pppp.ppp....',
+    '....ppp...ppp...', '....PPP...PPP...', '....ooo...ooo...', '...oooo...oooo..',
+  ],
+  // agachado junto a su farol, esperando
+  contrabandistaAgachado: [
+    '......RrrR......', '.....RrrrrrR....', '...Rrhhhhhhr....', '...R.hseSses....', '..R..ssssSssy...',
+    '......sbkkbS....', '.......bbbb.....', '....vvwwwwvv....', '...svvwwwwvvs...', '..ssvvwwwwvvss..',
+    '..s.vvwwwwvv.c..', '..s.mmmmmmmm.g..', '...pppppppppp.G.', '..ppppp..ppppp..', '..ooo......ooo..',
+  ],
   // objetos tirados en el suelo
+  sueloAncla: ['...m...', '..mMm..', '...m...', 'M..m..M', '.M.m.M.', '..MMM..'],
   sueloEspada: ['..y..........', 'kkyymmmmmmmm.', '..y.MMMMMMMMm'],
   sueloDaga: ['.y......', 'kymmmmm.', '.yMMMMMm'],
   sueloHacha: ['.......mm.', 'kkkkkkkmMm', '.......mmm', '........m.'],
@@ -82,6 +132,12 @@ const PAL = {
   },
   cangrejo: { A: '#8a52a6', s: '#5e3c76', S: '#3a2448', l: '#2a1a36', e: '#ffb0f4' },
   cangrejoElite: { A: '#b04ad0', s: '#4a2a66', S: '#2a1440', l: '#1e1028', e: '#fff0ff' },
+  ahogado: { h: '#22302e', v: '#3f7a3a', s: '#8fb3a0', S: '#62857a', k: '#1a1a20', e: '#ffb0f4', b: '#2c3e5a', w: '#9aa6b6', d: '#2a2a36' },
+  ahogadoElite: { h: '#1a1426', v: '#7a3fb0', s: '#a4b8c8', S: '#6a7a9a', k: '#140c1c', e: '#fff0ff', b: '#3a1e5a', w: '#b8a0d8', d: '#221a30' },
+  contrabandista: { R: '#8e2a20', r: '#c23b2c', h: '#2a1a14', s: '#c9a08a', S: '#9a7062', e: '#ffb0f4', y: '#e8c050', b: '#5a4038',
+    k: '#2a1414', v: '#3a2a22', w: '#c8bca0', m: '#7a2a5a', p: '#5a4030', P: '#46321f', o: '#2a1a14', g: '#3a7a4a', G: '#4a9a5a', c: '#c8a070' },
+  contrabandistaElite: { R: '#3a1a4a', r: '#7a3fb0', h: '#1a1014', s: '#c4a8b0', S: '#8a6878', e: '#fff0ff', y: '#e8c050', b: '#4a3048',
+    k: '#1a0e1a', v: '#2a1a2a', w: '#b8a8c8', m: '#c03ae0', p: '#3a2a40', P: '#2a1e30', o: '#1a1018', g: '#7a3fb0', G: '#c060f0', c: '#c8a070' },
   balizaApagada: { y: '#6a5a3a', M: '#5a5f6b', m: '#33363e', G: '#2a2438', g: '#4a4058', k: '#5a3a22', K: '#3a2618', b: '#3e4250', s: '#9a96a0', r: '#7a7680', R: '#4e4a58' },
   balizaEncendida: { y: '#e8c050', M: '#8d939f', m: '#5a5f6b', G: '#ffe07a', g: '#ffffff', k: '#6a4428', K: '#3a2618', b: '#4a4e58', s: '#a8a4ac', r: '#8a8690', R: '#5a5664' },
   cartel: { k: '#5a3a22', K: '#8a5a32', y: '#e8c050' },
@@ -140,28 +196,59 @@ const AFIJOS = {
   luminoso: { m: 'luminoso', f: 'luminosa', texto: v => `+${v} de Luz máxima`, tirar: n => azarEntero(6, 10) + n },
 };
 
+// fondo: el color del hueco del objeto en la bolsa. precio: cuánto más vale que uno común.
 const RAREZAS = {
-  comun: { nombre: 'Común', color: '#c8c8c8' },
-  magico: { nombre: 'Mágico', color: '#5f9bff' },
+  comun: { nombre: 'Común', color: '#c8c8c8', fondo: 'rgba(30,24,40,0.9)', precio: 1 },
+  magico: { nombre: 'Mágico', color: '#5f9bff', fondo: 'rgba(30,40,80,0.9)', precio: 2.2 },
+  raro: { nombre: 'Raro', color: '#ecdf45', fondo: 'rgba(62,54,18,0.9)', precio: 4 },
+  legendario: { nombre: 'Legendario', color: '#ff8a1f', fondo: 'rgba(74,36,10,0.9)', precio: 8 },
+};
+// Los objetos raros llevan tres bonificaciones y un nombre inventado: «Colmillo de la Marea».
+const NOMBRES_RARO = [
+  ['Colmillo', 'Mordisco', 'Aguijón', 'Diente', 'Filo', 'Garra', 'Zarpa', 'Espina', 'Lamento', 'Canto', 'Susurro', 'Rugido'],
+  ['de la Marea', 'del Naufragio', 'de Sal', 'de la Tormenta', 'de Coral', 'del Abismo', 'de la Resaca', 'del Arrecife',
+    'de Espuma', 'del Acantilado', 'de la Galerna', 'del Fondo'],
+];
+// Los legendarios tienen nombre propio, números fijos y un poder único (capítulo 8).
+const LEGENDARIOS = {
+  ancla: { nombre: 'Ancla del Capitán Ahogado', fam: 'hacha', icono: 'ancla', suelo: 'sueloAncla', nivel: 10, mult: 1.6,
+    afijos: [['afilado', 20], ['robusto', 40]], unico: 'ola', texto: 'Cada tercer golpe lanza una ola que aparta a los enemigos' },
 };
 
-const NOMBRES_ELITE = ['Pinzas Negras', 'Caparazón de Niebla', 'Tenaza Vieja', 'Ojos de Bruma', 'el Rompecascos', 'Garra Sombría'];
+// Los enemigos de la Costa (capítulo 9): cuánto aguantan, pegan y dan comparados con un cangrejo de su nivel.
+const TIPOS_ENEMIGO = {
+  cangrejo: { nombre: 'Cangrejo de bruma', vida: 1, dano: 1, xp: 1, r: 0.32, rElite: 0.36 },
+  ahogado: { nombre: 'Ahogado', vida: 1.5, dano: 1.25, xp: 1.4, r: 0.34, rElite: 0.4 },
+  contrabandista: { nombre: 'Contrabandista poseído', vida: 0.9, dano: 1, xp: 1.3, r: 0.3, rElite: 0.34 },
+  capitan: { nombre: 'El Capitán Ahogado', vida: 20, dano: 2, xp: 20, r: 0.72, rElite: 0.72 },
+};
+const ELITES = {
+  cangrejo: ['Pinzas Negras', 'Caparazón de Niebla', 'Tenaza Vieja', 'Ojos de Bruma', 'el Rompecascos', 'Garra Sombría'],
+  ahogado: ['Barbas de Alga', 'el Sin Ancla', 'Manos de Sal', 'el Grumete Perdido', 'Ojos de Marea', 'el Marinero Gris'],
+  contrabandista: ['Botella Rota', 'el Tuerto', 'Mechas', 'Garfio de Plata', 'la Ratera del Puerto', 'Bolsillos Hondos'],
+};
 const MODS_ELITE = {
   rapido: { nombre: 'rápido' },
   escudo: { nombre: 'escudo de sombra' },
   explosivo: { nombre: 'explosivo' },
 };
 
-// La cadena de misiones de la fase 2: empieza en Calanieve, sigue en la Costa y vuelve a la taberna.
-// tipo: hablar (con un vecino), llegar (a un mapa), matar, baliza, elite. dato: con quién o adónde.
+// La cadena de misiones de la fase 2: empieza en Calanieve, sigue en la Costa, baja a las cuevas marinas a por el
+// Capitán Ahogado y vuelve con la abuela. tipo: hablar (con un vecino), llegar (a un mapa), matar, baliza, elite, jefe.
+// dato: con quién, adónde, qué enemigo o en qué mapa.
 const MISIONES = [
   { id: 'abuela', texto: 'Habla con la abuela en su taller', meta: 1, tipo: 'hablar', dato: 'abuela', xp: 20, doblones: 25 },
   { id: 'costa', texto: 'Sal a la Costa por el camino del este', meta: 1, tipo: 'llegar', dato: 'costa', xp: 20, doblones: 0 },
-  { id: 'cangrejos', texto: 'Caza cangrejos de bruma', meta: 15, tipo: 'matar', xp: 60, doblones: 40, arma: true },
-  { id: 'balizas', texto: 'Enciende las balizas apagadas', meta: 2, tipo: 'baliza', xp: 150, doblones: 80 },
-  { id: 'elites', texto: 'Derrota cangrejos élite', meta: 3, tipo: 'elite', xp: 300, doblones: 150, arma: true },
+  { id: 'cangrejos', texto: 'Caza cangrejos de bruma', meta: 15, tipo: 'matar', dato: 'cangrejo', xp: 60, doblones: 40, arma: true },
+  { id: 'balizas', texto: 'Enciende las balizas apagadas', meta: 2, tipo: 'baliza', dato: 'costa', xp: 150, doblones: 80 },
+  { id: 'elites', texto: 'Derrota enemigos élite', meta: 3, tipo: 'elite', xp: 300, doblones: 150, arma: true },
   { id: 'taberna', texto: 'Cuéntaselo a Anselmo en la taberna', meta: 1, tipo: 'hablar', dato: 'tabernero', xp: 100, doblones: 60 },
+  { id: 'cuevas', texto: 'Entra en las cuevas marinas, al este de la playa', meta: 1, tipo: 'llegar', dato: 'cuevas', xp: 150, doblones: 50 },
+  { id: 'capitan', texto: 'Derrota al Capitán Ahogado en su barco', meta: 1, tipo: 'jefe', dato: 'capitan', xp: 1000, doblones: 300 },
+  { id: 'brujula', texto: 'Lleva la brújula de Miguel a la abuela', meta: 1, tipo: 'hablar', dato: 'abuela', xp: 300, doblones: 150 },
 ];
+// El orden de los mapas, para saber por qué salida se va de uno a otro.
+const RUTA_MAPAS = ['calanieve', 'costa', 'cuevas'];
 
 // Las cuatro habilidades de la barra, una por botón alrededor del de ataque (rama = color del botón).
 const HABILIDADES = [

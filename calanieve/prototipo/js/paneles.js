@@ -10,6 +10,7 @@ const SPR_ACCION = {
   chispa: ['.rr.rr.', 'rrrrrrr', 'rrRrrrr', '.rrrrr.', '..rrr..', '...r...'],
 };
 const PAL_ACCION = { w: '#f2ece0', k: '#3a2618', K: '#8a5a32', y: '#ffe07a', Y: '#c8962a', M: '#8d939f', r: '#ff6a7a', R: '#ffd0d8' };
+SPR_ACCION.cofre = SPR_ACCION.baul;
 const IconosAccion = {
   _c: null,
   get(tipo) {
@@ -209,7 +210,8 @@ Object.assign(UI, {
     } else {
       this.fichaDatos(ctx, it, false, fx, fy, fw, fh);
       const p = compra ? Juego.precioCompra(it) : Juego.precioVenta(it), puede = !compra || p <= J.doblones;
-      const txt = (compra ? 'Comprar · ' : 'Vender · ') + textoDoblones(p), by = fy + fh - 24, bw = fw - 12;
+      const seguro = !compra && this.confirmar > Juego.tiempoReal();
+      const txt = seguro ? '¿Seguro? Toca otra vez' : (compra ? 'Comprar · ' : 'Vender · ') + textoDoblones(p), by = fy + fh - 24, bw = fw - 12;
       caja(ctx, fx + 6, by, bw, 18, puede ? '#3a2a14' : '#2a2a2a', puede ? '#ffd75e' : '#5a5a5a');
       Fuente.dibujar(ctx, txt, fx + 6 + bw / 2, by + 6, puede ? '#ffe9a0' : '#8a8a8a', null, 1, 'c');
       z.accionTienda = { x: fx + 6, y: by - 2, w: bw, h: 22 };
@@ -226,14 +228,22 @@ Object.assign(UI, {
         const no = Juego.comprar(it);
         if (no) { Sonido.sonar('vacio'); this.avisar(no, '#ff7a7a'); } else this.avisar('Comprado: ' + it.nombre, RAREZAS[it.rareza].color);
       } else {
+        // un legendario no vuelve a caer: se pide un segundo toque antes de venderlo
+        if (it.rareza === 'legendario' && !(this.confirmar > Juego.tiempoReal())) {
+          this.confirmar = Juego.tiempoReal() + 3;
+          Sonido.sonar('boton');
+          this.avisar('Es legendario: no volverás a encontrarlo', RAREZAS.legendario.color);
+          return;
+        }
         const precio = Juego.precioVenta(it);
         Juego.vender(it);
         this.avisar('Vendido por ' + textoDoblones(precio), '#f2d23c');
       }
-      this.sel = -1;
+      this.sel = -1; this.confirmar = 0;
       return;
     }
     const i = (z.huecos || []).findIndex(r => dentro(x, y, r));
+    this.confirmar = 0;
     if (i >= 0) { this.sel = lista[i] && this.sel !== i ? i : -1; Sonido.sonar('boton'); return; }
     this.sel = -1;
   },
@@ -345,9 +355,9 @@ Object.assign(UI, {
   },
   hueco(ctx, x, y, it, elegido) {
     const borde = elegido ? '#ffffff' : it ? RAREZAS[it.rareza].color : '#3a3048';
-    caja(ctx, x, y, 28, 28, it && it.rareza === 'magico' ? 'rgba(30,40,80,0.9)' : 'rgba(30,24,40,0.9)', borde);
+    caja(ctx, x, y, 28, 28, it ? RAREZAS[it.rareza].fondo : RAREZAS.comun.fondo, borde);
     if (!it) return;
-    ctx.drawImage(Juego.SP.armas[FAMILIAS[it.fam].icono], x + 2, y + 2);
+    ctx.drawImage(Juego.iconoArma(it), x + 2, y + 2);
     if (it.nivel > Juego.J.nivel) { ctx.fillStyle = 'rgba(120,0,0,0.35)'; ctx.fillRect(x + 1, y + 1, 26, 26); }
   },
   dibujarNota(ctx, x, y, w) {

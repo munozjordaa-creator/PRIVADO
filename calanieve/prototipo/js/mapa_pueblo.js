@@ -53,7 +53,7 @@ Mapas.registrar('calanieve', () => {
     nombre: 'Calanieve', lema: 'El pueblo del faro. Aquí no entra la Bruma', MW, MH, OX, RW: MW / REJ, RH: MH / REJ,
     seguro: true, bruma: false, nieve: true,
     orillaU: new Float32Array(MW), pieU: new Float32Array(MW), orU: new Float32Array(MW),
-    decor: [], balizas: [], nidos: [], chispas: [], jirones: [], npcs: [], luces: [], humos: [], salidas: [], entradas: {},
+    decor: [], balizas: [], nidos: [], chispas: [], jirones: [], npcs: [], luces: [], humos: [], salidas: [], entradas: {}, carteles: [],
     limiteBruma: 1e9, limiteBrumaObjetivo: 1e9, faro: null, baul: null, huellas: [],
   }, GenPueblo);
   m.generar();
@@ -435,7 +435,7 @@ const GenPueblo = {
     {
       const S = PUEBLO.salida, cv = sprite(SPR.cartel, PAL.cartel);
       const o = poner('cartel', 606, 412, [cv, Math.floor(cv.width / 2), cv.height - 2], 0.3);
-      this.cartel = { x: o.x, y: o.y, texto: 'La Costa' };
+      this.carteles.push({ x: o.x, y: o.y, texto: 'La Costa' });
       const [sx, sy] = desproy(S.u, S.v), [ex, ey] = desproy(S.u - 70, S.v + 18);
       this.salidas.push({ x: sx, y: sy, r: 1.5, destino: 'costa', entrada: 'pueblo', nombre: 'La Costa' });
       this.entradas.costa = { x: ex, y: ey, dir: [-1, 0.2] };

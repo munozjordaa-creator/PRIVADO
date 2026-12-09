@@ -1,5 +1,24 @@
 'use strict';
-/* Dibujo del mundo: suelo, agua, decorado, personajes, Chispa, efectos de las habilidades y textos flotantes. */
+/* Dibujo del mundo: suelo, agua, decorado, personajes, Chispa, efectos de las habilidades, textos flotantes y la
+   oscuridad de las cuevas. */
+
+// Agujero de luz para la oscuridad de las cuevas: una elipse que se apaga hacia el borde con un tramado de píxeles.
+const _mascaras = new Map();
+function mascaraLuz(r) {
+  let c = _mascaras.get(r);
+  if (c) return c;
+  const w = r * 2, h = Math.round(r * 1.3), P = new Px(w, h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const dx = (x + 0.5 - r) / r, dy = (y + 0.5 - h / 2) / (h / 2), a = 1 - suave(0.3, 1, Math.sqrt(dx * dx + dy * dy));
+      const q = Math.min(1, Math.floor(a * 5 + BAYER4[(y % 4) * 4 + (x % 4)] / 16) / 5);
+      if (q > 0) P.set(x, y, [0, 0, 0, Math.round(q * 255)]);
+    }
+  }
+  c = P.lienzo();
+  _mascaras.set(r, c);
+  return c;
+}
 
 const Dibujo = {
   cx: 0, cy: 0, W: 0, H: 0, lista: [], copos: null,
@@ -22,6 +41,7 @@ const Dibujo = {
     const x0 = Math.max(0, cx), y0 = Math.max(0, cy), x1 = Math.min(MW, cx + W), y1 = Math.min(MH, cy + H);
     if (x1 > x0 && y1 > y0) ctx.drawImage(Mundo.suelo, x0, y0, x1 - x0, y1 - y0, x0 - cx, y0 - cy, x1 - x0, y1 - y0);
     Mundo.dibujarAgua(ctx, cx, cy, W, H, t);
+    if (Mundo.mapa.arena) this.aguaArena(ctx, t);
 
     // luz en el suelo alrededor de las balizas encendidas
     ctx.globalCompositeOperation = 'lighter';
@@ -46,11 +66,21 @@ const Dibujo = {
     // efectos pegados al suelo
     for (const f of Juego.efectos) {
       if (f.tipo === 'explosion' && !f.hecho) {
-        const [sx, sy] = this.scr(f.x, f.y), p = f.t / f.dur;
+        const [sx, sy] = this.scr(f.x, f.y), p = f.t / f.dur, cv = SP.anilloRojo;
         ctx.globalAlpha = Math.floor(t * (6 + p * 14)) % 2 ? 0.9 : 0.45;
-        ctx.drawImage(SP.anilloRojo, sx - 52, sy - 26);
+        ctx.drawImage(cv, sx - cv.width / 2, sy - cv.height / 2);
         ctx.globalAlpha = 1;
       }
+    }
+    // dónde caerá cada botella de los contrabandistas (parpadea más deprisa cuanto más cerca está de caer), y su sombra
+    for (const p of Juego.proyectiles) {
+      if (p.tipo !== 'botella') continue;
+      const [sx, sy] = this.scr(p.tx, p.ty), k = p.t / p.dur, cv = SP.anilloBotella;
+      ctx.globalAlpha = Math.floor(t * (8 + k * 18)) % 2 ? 0.95 : 0.5;
+      ctx.drawImage(cv, sx - cv.width / 2, sy - cv.height / 2);
+      ctx.globalAlpha = 1;
+      const [bx, by] = this.scr(p.x, p.y);
+      ctx.drawImage(sombra(2), bx - 3, by - 2);
     }
     // progreso al encender una baliza
     for (const b of Mundo.balizas) {
@@ -63,17 +93,22 @@ const Dibujo = {
       }
     }
 
+    // en la gruta del Capitán: los huecos de las olas y los avisos rojos de sus ataques
+    if (Mundo.mapa.arena) this.avisosArena(ctx, t);
+
     // objetos en el suelo
     for (const o of Juego.suelo) {
       const p = Math.min(1, o.t / 0.4), x = o.x0 + (o.x - o.x0) * p, y = o.y0 + (o.y - o.y0) * p;
       const [sx, sy] = this.scr(x, y);
       if (!this.visible(sx, sy)) continue;
       const z = Math.round(Math.sin(Math.PI * p) * 14);
-      const cv = o.tipo === 'arma' ? SP.suelo[o.valor.fam] : SP.suelo[o.tipo];
-      if (o.tipo === 'arma' && o.valor.rareza === 'magico') {
+      const cv = o.tipo === 'arma' ? SP.suelo[o.valor.leg ? LEGENDARIOS[o.valor.leg].suelo : o.valor.fam] : SP.suelo[o.tipo];
+      const rar = o.tipo === 'arma' ? o.valor.rareza : 'comun';
+      if (rar !== 'comun') {
+        const r = { magico: 14, raro: 16, legendario: 18 }[rar];
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = 0.6 + 0.3 * Math.sin(t * 4 + o.x);
-        ctx.drawImage(brillo(14, '#5f9bff'), sx - 14, sy - 9 - z);
+        ctx.drawImage(brillo(r, RAREZAS[rar].color), sx - r, sy - Math.round(r * 0.65) - z);
         ctx.globalAlpha = 1;
         ctx.globalCompositeOperation = 'source-over';
       }
@@ -92,8 +127,14 @@ const Dibujo = {
     for (const e of Juego.enemigos) {
       const [sx, sy] = this.scr(e.x, e.y);
       if (!this.visible(sx, sy)) continue;
-      L.push({ k: (e.x + e.y) * 8 + (e.estado === 'enterrado' || e.estado === 'despertando' ? -6 : 0), tipo: 'enemigo', o: e, sx, sy });
+      // el Capitán en su cubierta se dibuja justo después del barco (y la borda le tapa las piernas)
+      const extra = e.estado === 'enterrado' || e.estado === 'despertando' ? -6 : e.estado === 'esperando' ? 1 : 0;
+      L.push({ k: (e.x + e.y) * 8 + extra, tipo: 'enemigo', o: e, sx, sy });
     }
+    // las olas del Capitán cruzan la gruta de lado a lado: tapan lo que queda detrás y las tapa lo de delante
+    const A = Mundo.mapa.arena;
+    if (A) for (const o of A.olas) L.push({ k: (A.x + A.y - o.f * Math.SQRT2) * 8, tipo: 'ola', o });
+    for (const p of Juego.proyectiles) if (p.tipo === 'olaAncla') L.push({ k: (p.x + p.y) * 8, tipo: 'olaAncla', o: p });
     for (const s of Juego.estelas) {
       const [sx, sy] = this.scr(s.x, s.y);
       L.push({ k: (s.x + s.y) * 8 - 0.1, tipo: 'estela', o: s, sx, sy });
@@ -109,8 +150,10 @@ const Dibujo = {
     L.sort((a, b) => a.k - b.k);
     for (const it of L) {
       if (it.tipo === 'decor') this.decor(ctx, it.o, it.sx, it.sy, t);
-      else if (it.tipo === 'enemigo') this.cangrejo(ctx, it.o, it.sx, it.sy, t);
+      else if (it.tipo === 'enemigo') this.enemigo(ctx, it.o, it.sx, it.sy, t);
       else if (it.tipo === 'chispa') this.chispa(ctx, it.o, it.sx, it.sy);
+      else if (it.tipo === 'ola') this.ola(ctx, it.o, t);
+      else if (it.tipo === 'olaAncla') this.olaAncla(ctx, it.o, t);
       else if (it.tipo === 'estela') {
         const s = it.o, cv = SP.estela[s.vista][s.volteado ? 'v' : 'n'];
         ctx.globalAlpha = s.t / 0.25 * 0.55;
@@ -119,6 +162,8 @@ const Dibujo = {
       } else this.jugador(ctx, it.o, it.sx, it.sy, t);
     }
 
+    if (Mundo.oscuro) this.oscuridad(ctx, t);
+    this.hacesBotin(ctx, t);
     this.proyectiles(ctx);
     this.efectos(ctx, t);
     if (Mundo.faro) this.haz(ctx, t);
@@ -132,7 +177,8 @@ const Dibujo = {
   haz(ctx, t) {
     const F = Mundo.faro, a = t * 0.5, [fx, fy0] = this.scr(F.x, F.y), fy = fy0 - F.z;
     if (!this.visible(fx, fy, 320)) return;
-    const c = Math.cos(a), s = Math.sin(a), largo = 28, ancho = 0.12;
+    // el haz llega más lejos cuando vences a un lugarteniente del Farero Negro
+    const c = Math.cos(a), s = Math.sin(a), largo = Juego.jefes.capitan ? 40 : 28, ancho = 0.12;
     const fin = q => { const [x, y] = this.scr(F.x + c * largo - s * q, F.y + s * largo + c * q); return [x, y - F.z]; };
     const [x1, y1] = fin(-largo * ancho), [x2, y2] = fin(largo * ancho), mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
     ctx.globalCompositeOperation = 'lighter';
@@ -194,6 +240,29 @@ const Dibujo = {
       return;
     }
     if (o.tipo === 'npc') { this.vecino(ctx, o.npc, sx, sy); return; }
+    if (o.tipo === 'cofre') {
+      const [cv, ax, ay] = PropsCueva.cofre(o.cofre.abierto);
+      ctx.drawImage(sombra(9), sx - 10, sy - 4);
+      ctx.drawImage(cv, sx - ax, sy - ay);
+      // un cofre cerrado destella de vez en cuando
+      if (!o.cofre.abierto && Math.sin(t * 2.2 + o.x * 3) > 0.93) {
+        ctx.fillStyle = '#fff6b0';
+        ctx.fillRect(sx + 3, sy - 15, 1, 3);
+        ctx.fillRect(sx + 2, sy - 14, 3, 1);
+      }
+      return;
+    }
+    if (o.cae !== undefined) {
+      // las rocas del derrumbe caen del techo, una tras otra
+      const falta = o.cae - Juego.tiempo;
+      if (falta > 0.45) return;
+      if (falta > 0) {
+        ctx.globalAlpha = 0.5;
+        ctx.drawImage(sombra(5), sx - 6, sy - 3);
+        ctx.globalAlpha = 1;
+        sy -= Math.round(falta * falta * 900);
+      }
+    }
     ctx.drawImage(o.cv, sx - o.ax, sy - o.ay);
     if (o.brillos) {
       // ventanas, farolillos y la forja: brillan encima del dibujo
@@ -206,6 +275,76 @@ const Dibujo = {
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
     }
+  },
+  // En las cuevas todo está a oscuras: se tapa con negro y se abren agujeros de luz alrededor del personaje, de las
+  // balizas encendidas, de los faroles y los cristales, de las botellas en vuelo y de los avisos de ataque en el suelo.
+  oscuridad(ctx, t) {
+    const W = this.W, H = this.H, J = Juego.J;
+    let c = this._oscuro;
+    if (!c || c.width !== W || c.height !== H) c = this._oscuro = crearLienzo(W, H);
+    const o = c.getContext('2d');
+    o.globalCompositeOperation = 'source-over';
+    o.globalAlpha = 1;
+    o.fillStyle = 'rgb(5,3,10)';
+    o.fillRect(0, 0, W, H);
+    o.globalCompositeOperation = 'destination-out';
+    const luz = (sx, sy, r, a) => {
+      if (a <= 0.02 || sx < -r || sy < -r || sx > W + r || sy > H + r) return;
+      const m = mascaraLuz(r);
+      o.globalAlpha = Math.min(1, a);
+      o.drawImage(m, Math.round(sx - m.width / 2), Math.round(sy - m.height / 2));
+    };
+    const [jx, jy] = this.scr(J.x, J.y), rJ = 2 * Math.round(64 + 1.5 * Math.sin(t * 7.3) * Math.sin(t * 2.1));
+    luz(jx, jy - 12, rJ, 1);
+    for (const b of Mundo.balizas) { const [sx, sy] = this.scr(b.x, b.y); luz(sx, sy - 20, 130, b.brillo); }
+    for (const l of Mundo.luces) { const [sx, sy] = this.scr(l.x, l.y); luz(sx, sy - (l.z || 0), 2 * Math.round(l.r * 0.8), this.parpadeo(l.k, t, l.fase)); }
+    for (const k of Mundo.cofres) if (!k.abierto) { const [sx, sy] = this.scr(k.x, k.y); luz(sx, sy - 6, 20, 0.5); }
+    for (const o of Juego.suelo) {
+      if (o.tipo !== 'arma' || o.valor.rareza === 'comun') continue;
+      const [sx, sy] = this.scr(o.x, o.y);
+      luz(sx, sy - 6, { magico: 24, raro: 32, legendario: 40 }[o.valor.rareza], 0.6);
+    }
+    for (const p of Juego.proyectiles) {
+      const [sx, sy] = this.scr(p.x, p.y);
+      luz(sx, sy - (p.z || 12), 24, 0.8);
+      if (p.tipo === 'olaAncla') for (const m of [p.muestras[2], p.muestras[14]]) {
+        if (m.viva) { const [mx, my] = this.scr(p.ox + Math.cos(m.a) * p.R, p.oy + Math.sin(m.a) * p.R); luz(mx, my - 4, 24, 0.6); }
+      }
+      if (p.tipo === 'botella') { const [tx, ty] = this.scr(p.tx, p.ty); luz(tx, ty, 40, 0.9); }
+    }
+    for (const f of Juego.efectos) {
+      const [sx, sy] = this.scr(f.x, f.y);
+      if (f.tipo === 'explosion' && !f.hecho) luz(sx, sy, 110, 0.9);
+      else if (f.luz) luz(sx, sy - (f.z || 0), f.luz, f.dur ? 1 - f.t / f.dur : 1);
+    }
+    if (Mundo.mapa.arena) this.lucesArena(luz);
+    o.globalCompositeOperation = 'source-over';
+    o.globalAlpha = 1;
+    ctx.globalAlpha = Mundo.mapa.alfaOscuro || 0.9;
+    ctx.drawImage(c, 0, 0);
+    ctx.globalAlpha = 1;
+    this.ojos(ctx, jx, jy - 12, rJ);
+  },
+  // Los ojos de las criaturas de la Bruma brillan en rosa y se ven incluso a oscuras (fuera de la luz del personaje).
+  ojos(ctx, lx, ly, r) {
+    ctx.fillStyle = '#ffb0f4';
+    for (const e of Juego.enemigos) {
+      if (e.estado === 'muriendo' || e.estado === 'emergiendo') continue;
+      const [sx, sy] = this.scr(e.x, e.y);
+      if (!this.visible(sx, sy, 10)) continue;
+      const k = suave(0.55, 0.95, Math.hypot((sx - lx) / r, (sy - 15 - ly) / (r * 0.65)));
+      if (k < 0.05) continue;
+      const tapado = e.estado === 'enterrado' || e.estado === 'despertando', abre = e.parpadeo > 0 || e.estado === 'despertando';
+      let pares = null;
+      if (e.tipo === 'cangrejo') { if (!tapado || abre) pares = tapado ? [[-2, -6], [2, -6]] : [[-2, -8], [2, -8]]; }
+      else if (e.tipo === 'ahogado') { if (!tapado || abre) pares = tapado ? [[-2, -2], [1, -2]] : [[-2, -15], [1, -15]]; }
+      else if (e.tipo === 'contrabandista') { if (!tapado) pares = e.ladoX < 0 ? [[-3, -15], [0, -15]] : [[-1, -15], [2, -15]]; }
+      else if (e.tipo === 'capitan') { const z = Math.round(e.z || 0); pares = [[-4, -46 - z], [4, -46 - z]]; }
+      if (!pares) continue;
+      ctx.globalAlpha = k;
+      for (const [dx, dy] of pares) ctx.fillRect(sx + dx, sy + dy, 1, 1);
+    }
+    ctx.globalAlpha = 1;
   },
   // Un vecino: respira (o martillea, si es el herrero) y mira hacia el personaje.
   vecino(ctx, n, sx, sy) {
@@ -292,16 +431,7 @@ const Dibujo = {
       return;
     }
     ctx.drawImage(sombra(e.elite ? 8 : 7), sx - (e.elite ? 9 : 8), sy - 4);
-    if (e.elite) {
-      ctx.globalAlpha = 0.55 + 0.35 * Math.sin(t * 5);
-      ctx.drawImage(SP.aura, sx - 15, sy - 7);
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = 0.35 + 0.15 * Math.sin(t * 5);
-      ctx.drawImage(brillo(18, '#b04ad0'), sx - 18, sy - 14);
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.globalAlpha = 1;
-      if (Math.random() < 0.15) Juego.particula(e.x + azarEntre(-0.4, 0.4), e.y + azarEntre(-0.4, 0.4), 4, 0, 0, 18, 0.6, '#c060f0', { aditivo: true });
-    }
+    if (e.elite) this.auraElite(ctx, e, sx, sy, t, 14);
     let cv = S.a, ox = 0, oy = 0;
     const w = cv.width, h = cv.height;
     if (e.estado === 'emergiendo') {
@@ -331,6 +461,96 @@ const Dibujo = {
     }
   },
 
+  enemigo(ctx, e, sx, sy, t) {
+    if (e.tipo === 'cangrejo') this.cangrejo(ctx, e, sx, sy, t);
+    else if (e.tipo === 'capitan') this.capitan(ctx, e, sx, sy, t);
+    else this.humano(ctx, e, sx, sy, t);
+  },
+  // El anillo morado de los élites, con su brillo a la altura del cuerpo (alto: dónde va el brillo, en píxeles).
+  auraElite(ctx, e, sx, sy, t, alto) {
+    ctx.globalAlpha = 0.55 + 0.35 * Math.sin(t * 5);
+    ctx.drawImage(Juego.SP.aura, sx - 15, sy - 7);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.35 + 0.15 * Math.sin(t * 5);
+    ctx.drawImage(brillo(18, '#b04ad0'), sx - 18, sy - alto);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    if (Math.random() < 0.15) Juego.particula(e.x + azarEntre(-0.4, 0.4), e.y + azarEntre(-0.4, 0.4), 4, 0, 0, 18, 0.6, '#c060f0', { aditivo: true });
+  },
+  // Ondas en el agua alrededor de los pies.
+  ondas(ctx, sx, sy, r, a) {
+    ctx.fillStyle = `rgba(200,232,242,${a})`;
+    for (let k = 0; k < 6.283; k += 0.35) ctx.fillRect(Math.round(sx + Math.cos(k) * r), Math.round(sy + Math.sin(k) * r * 0.4), 1, 1);
+  },
+  // Ahogados y contrabandistas: los dibujos miran a la derecha y se voltean para ir a la izquierda.
+  humano(ctx, e, sx, sy, t) {
+    const S = Juego.SP[e.tipo][e.elite ? 'elite' : 'normal'], izq = e.ladoX < 0, agua = Mundo.terreno(e.x, e.y) === 1;
+    if (e.estado === 'enterrado' || e.estado === 'despertando') {
+      const jx = e.estado === 'despertando' ? (Math.floor(t * 30) % 2 ? 1 : -1) : 0;
+      if (e.tipo === 'ahogado') {
+        // bajo el agua solo se ven las ondas y, de vez en cuando, dos ojos
+        this.ondas(ctx, sx, sy - 1, 3 + (t * 2.5 + e.angulo) % 4, 0.45);
+        if (e.parpadeo > 0 || e.estado === 'despertando') {
+          ctx.fillStyle = PAL[e.elite ? 'ahogadoElite' : 'ahogado'].e;
+          ctx.fillRect(sx - 2 + jx, sy - 2, 1, 1); ctx.fillRect(sx + 1 + jx, sy - 2, 1, 1);
+        }
+      } else {
+        // agachado junto a su farol, con los ojos cerrados: se le encienden al parpadear
+        const f = e.parpadeo > 0 || e.estado === 'despertando' ? S.agachado : S.dormido, cv = izq ? f.v : f.n;
+        ctx.drawImage(sombra(7), sx - 8, sy - 4);
+        ctx.drawImage(cv, Math.round(sx - cv.width / 2) + jx, sy - cv.height + 2);
+      }
+      return;
+    }
+    if (e.estado === 'muriendo') {
+      // sin sangre: se vuelve bruma, sube un poco y se deshace
+      const p = Math.min(1, e.t / 0.75), b = S.quieto[0], cv = e.t < 0.07 ? (izq ? b.bv : b.b) : S.bruma[Math.min(7, Math.floor(p * 8))];
+      ctx.globalAlpha = 1 - p;
+      ctx.drawImage(sombra(7), sx - 8, sy - 4);
+      ctx.globalAlpha = e.t < 0.07 ? 1 : 0.9;
+      ctx.drawImage(cv, sx - Math.floor(cv.width / 2), sy - cv.height + 2 - Math.round(p * 8));
+      ctx.globalAlpha = 1;
+      return;
+    }
+    if (e.estado === 'emergiendo' && e.tipo === 'ahogado') {
+      // sale del agua poco a poco, cabeza primero
+      const b = S.quieto[0], cv = izq ? b.v : b.n, w = cv.width, vis = Math.max(1, Math.ceil((cv.height - 5) * Math.min(1, e.t / 0.8)));
+      ctx.drawImage(cv, 0, 0, w, vis, sx - Math.floor(w / 2), sy - 3 - vis, w, vis);
+      this.ondas(ctx, sx, sy - 2, 6 + Math.sin(t * 8) * 1.5, 0.85);
+      return;
+    }
+    if (!agua) ctx.drawImage(sombra(7), sx - 8, sy - 4);
+    if (e.elite) this.auraElite(ctx, e, sx, sy, t, 24);
+    let f = S.quieto[Math.floor(t * 1.6 + e.angulo) % 2], ox = 0;
+    if (e.estado === 'emergiendo') f = e.t < 0.18 ? S.agachado : S.quieto[0];
+    else if (e.estado === 'preparando') { f = e.tipo === 'ahogado' ? S.arriba : S.quieto[0]; ox = Math.floor(t * 40) % 2; }
+    else if (e.estado === 'apuntando') f = S.apunta;
+    else if (e.estado === 'atacando') f = e.tipo === 'ahogado' ? S.ataque : e.cuchillo ? S.cuchillo : S.lanza;
+    else if (e.anda && e.estado !== 'aturdido' && e.estado !== 'enganchado') f = S.paso[Math.floor(e.paso * (e.tipo === 'ahogado' ? 3.4 : 2.8)) % 4];
+    const cv = izq ? f.v : f.n, w = cv.width, corte = agua ? 5 : 0, h = cv.height - corte;
+    const x = Math.round(sx - w / 2) + ox, y = sy - cv.height + 2;
+    ctx.drawImage(cv, 0, 0, w, h, x, y, w, h);
+    if (e.flash > 0) { ctx.globalAlpha = 0.85; ctx.drawImage(izq ? f.bv : f.b, 0, 0, w, h, x, y, w, h); ctx.globalAlpha = 1; }
+    if (agua) this.ondas(ctx, sx, sy - corte + 2, 7 + Math.round(Math.sin(t * 6 + e.angulo)), 0.85);
+    // la Bruma que los posee: jirones morados (contrabandistas) o agua que gotea (ahogados)
+    if (Math.random() < 0.08) {
+      if (e.tipo === 'contrabandista') Juego.particula(e.x + azarEntre(-0.25, 0.25), e.y + azarEntre(-0.25, 0.25), 18, 0, 0, 10, 0.7, '#a35cf0', { aditivo: true });
+      else Juego.particula(e.x + azarEntre(-0.3, 0.3), e.y + azarEntre(-0.3, 0.3), 12, 0, 0, -4, 0.4, '#7ec8e8', { g: 50 });
+    }
+    if ((e.estado === 'preparando' || e.estado === 'apuntando') && e.t > 0.12) {
+      ctx.fillStyle = '#ff5a4a';
+      ctx.fillRect(sx - 1, y - 7, 2, 3);
+      ctx.fillRect(sx - 1, y - 3, 2, 1);
+    }
+    if (e.escudo > 0) { ctx.globalAlpha = 0.85; ctx.drawImage(Juego.SP.burbuja, sx - 15, y - 4, 30, h + 8); ctx.globalAlpha = 1; }
+    if (e.estado === 'aturdido') {
+      ctx.fillStyle = '#ffe07a';
+      for (let i = 0; i < 3; i++) {
+        const a = t * 6 + i * 2.09;
+        ctx.fillRect(Math.round(sx + Math.cos(a) * 6), Math.round(y - 3 + Math.sin(a) * 2), 1, 1);
+      }
+    }
+  },
   // Chispa: de perfil, con cuatro pasos al trotar; se sienta si el personaje se para un rato.
   chispa(ctx, C, sx, sy) {
     const S = Juego.SP.chispa, fase = Math.floor(C.paso * 2.2) % 4;
@@ -364,7 +584,19 @@ const Dibujo = {
         this.linea(ctx, tx, ty - 12, sx, sy - 12, '#8a5a32', 1);
         ctx.fillStyle = '#eef1f5';
         ctx.fillRect(sx - 1, sy - 13, 2, 2);
-      } else {
+      } else if (p.tipo === 'botella') {
+        // una botella verde que gira en el aire, con un rastro de Bruma
+        const by = sy - Math.round(p.z), g = Math.floor(p.t * 16) % 4, n = [[0, -1], [1, -1], [1, 0], [1, 1]][g];
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.5;
+        ctx.drawImage(brillo(8, '#c060f0'), sx - 8, by - 4);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#1a1420'; ctx.fillRect(sx - 2, by - 2, 4, 4);
+        ctx.fillStyle = '#4a9a5a'; ctx.fillRect(sx - 1, by - 1, 2, 2);
+        ctx.fillStyle = '#9ad0a0'; ctx.fillRect(sx - 1, by - 1, 1, 1);
+        ctx.fillStyle = '#c8a070'; ctx.fillRect(sx + n[0] * 2, by + n[1] * 2, 1, 1);
+      } else if (p.tipo === 'gancho') {
         const [jx, jy] = this.scr(J.x, J.y), hx = jx + (J.volteado ? 7 : -7), hy = jy - 15;
         const dx = sx - hx, dy = sy - 12 - hy, n = Math.max(1, Math.floor(Math.hypot(dx, dy) / 3));
         for (let i = 0; i <= n; i++) {
@@ -376,6 +608,94 @@ const Dibujo = {
         ctx.fillRect(sx - 1, sy - 11, 3, 1);
         ctx.fillRect(sx + 2, sy - 13, 1, 2);
       }
+    }
+  },
+
+  // Los objetos raros y legendarios se anuncian desde lejos con un haz de luz de su color que sube del
+  // suelo (se pinta encima de la oscuridad de las cuevas) y unas chispas que trepan por él.
+  hacesBotin(ctx, t) {
+    for (const o of Juego.suelo) {
+      if (o.tipo !== 'arma' || (o.valor.rareza !== 'raro' && o.valor.rareza !== 'legendario') || o.t < 0.4) continue;
+      const [sx, sy] = this.scr(o.x, o.y);
+      if (!this.visible(sx, sy, 90)) continue;
+      const leg = o.valor.rareza === 'legendario', alto = leg ? 72 : 44, col = RAREZAS[o.valor.rareza].color;
+      const k = Math.min(1, (o.t - 0.4) / 0.4) * (0.75 + 0.25 * Math.sin(t * 3 + o.x * 2));
+      const [cv, hilo] = this.hazLuz(alto, col);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = k;
+      ctx.drawImage(cv, sx - 4, sy - 2 - alto);
+      ctx.globalCompositeOperation = 'source-over';
+      // el hilo del centro, en su color, para que se vea también sobre la arena clara
+      ctx.globalAlpha = k * (leg ? 0.85 : 0.7);
+      ctx.drawImage(hilo, sx, sy - 2 - alto);
+      ctx.fillStyle = leg ? '#ffd8a8' : '#fff6c0';
+      for (let i = 0; i < (leg ? 3 : 2); i++) {
+        const f = (t * 0.6 + i / (leg ? 3 : 2) + o.x) % 1;
+        ctx.globalAlpha = k * (1 - f);
+        ctx.fillRect(sx + Math.round(Math.sin(t * 3 + i * 2.1) * 2), Math.round(sy - 6 - f * alto * 0.85), 1, 1);
+      }
+      ctx.globalAlpha = 1;
+    }
+  },
+  hazLuz(alto, color) {
+    const clave = alto + color, M = this.haces || (this.haces = new Map());
+    let par = M.get(clave);
+    if (par) return par;
+    const c = crearLienzo(9, alto), hilo = crearLienzo(1, alto);
+    const x = c.getContext('2d'), [r, g, b] = hex(color);
+    const franja = (lienzo, col, a0) => {
+      const gr = x.createLinearGradient(0, alto, 0, 0);
+      gr.addColorStop(0, `rgba(${r},${g},${b},${a0})`);
+      gr.addColorStop(0.5, `rgba(${r},${g},${b},${0.37 * a0})`);
+      gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
+      const k = lienzo.getContext('2d');
+      k.fillStyle = gr;
+      k.fillRect(col, 0, 1, alto);
+    };
+    [0.12, 0.25, 0.45, 0.75, 1, 0.75, 0.45, 0.25, 0.12].forEach((a, i) => franja(c, i, 0.7 * a));
+    franja(hilo, 0, 1);
+    par = [c, hilo];
+    M.set(clave, par);
+    return par;
+  },
+
+  // La ola del Ancla: una media luna de agua, más alta en el centro. Cada columna tiene una cara de delante
+  // (clara, con espuma) y una de detrás (oscura); se pintan de lejos a cerca para que se tapen bien.
+  olaAncla(ctx, p, t) {
+    const vida = Math.min(1, (p.largo - p.R) / 1.2), crece = Math.min(1, 0.3 + (p.R - 0.6) / 0.5), n = p.muestras.length;
+    // la estela de espuma que deja detrás
+    ctx.fillStyle = '#a9d4e2';
+    ctx.globalAlpha = 0.45 * vida;
+    for (let i = 0; i < n; i++) {
+      const m = p.muestras[i];
+      if (!m.viva) continue;
+      for (let j = 1; j <= 3; j++) {
+        const r = p.R - 0.25 * j - ((i * 7 + j * 3) % 5) * 0.05;
+        if (r < 0.4) continue;
+        const [sx, sy] = this.scr(p.ox + Math.cos(m.a) * r, p.oy + Math.sin(m.a) * r);
+        ctx.fillRect(sx, sy, j === 1 ? 2 : 1, 1);
+      }
+    }
+    ctx.globalAlpha = 1;
+    const cols = this.colsOla || (this.colsOla = []), paso = 0.7 / (p.R * 16);
+    cols.length = 0;
+    for (let a = p.ang - p.abre; a <= p.ang + p.abre + 1e-6; a += paso) {
+      const k = (a - p.ang + p.abre) / (2 * p.abre);
+      if (!p.muestras[Math.round(k * (n - 1))].viva) continue;
+      const h = Math.max(1, Math.round((3 + 7 * Math.sin(Math.PI * k)) * vida * crece + Math.sin(t * 30 + a * 9)));
+      for (const [r, delante] of [[p.R - 0.2, false], [p.R, true]]) {
+        const [sx, sy] = this.scr(p.ox + Math.cos(a) * r, p.oy + Math.sin(a) * r);
+        cols.push({ sx, sy, h: delante ? h : Math.max(1, Math.round(h * 0.8)), delante });
+      }
+    }
+    cols.sort((a, b) => a.sy - b.sy);
+    for (const c of cols) {
+      const { sx, sy, h } = c;
+      ctx.fillStyle = '#163150'; ctx.fillRect(sx, sy, 2, 1);
+      ctx.fillStyle = c.delante ? '#4a98b0' : '#2f6d8c'; ctx.fillRect(sx, sy - h, 2, h);
+      ctx.fillStyle = c.delante ? '#2f6d8c' : '#163150'; ctx.fillRect(sx, sy - Math.floor(h / 3), 2, Math.floor(h / 3));
+      ctx.fillStyle = c.delante ? '#e8f6fa' : '#7ec8e8'; ctx.fillRect(sx, sy - h - 1, 2, 1);
+      if (c.delante && h > 3) { ctx.fillStyle = '#a9d4e2'; ctx.fillRect(sx, sy - h, 2, 1); }
     }
   },
 
@@ -491,7 +811,7 @@ const Dibujo = {
         }
         ctx.globalAlpha = 1;
         ctx.globalCompositeOperation = 'source-over';
-      }
+      } else this.efectoJefe(ctx, f, p, t);
     }
   },
 
@@ -513,8 +833,8 @@ const Dibujo = {
 
   barras(ctx) {
     for (const e of Juego.enemigos) {
-      if (!Juego.despierto(e) || (e.vida >= e.vidaMax && !e.elite)) continue;
-      const [sx, sy] = this.scr(e.x, e.y), w = e.elite ? 22 : 14, x = sx - w / 2, y = sy - 20;
+      if (!Juego.despierto(e) || (e.vida >= e.vidaMax && !e.elite) || e.tipo === 'capitan') continue;
+      const [sx, sy] = this.scr(e.x, e.y), w = e.elite ? 22 : 14, x = sx - w / 2, y = sy - (e.tipo === 'cangrejo' ? 20 : 29);
       ctx.fillStyle = '#120a12';
       ctx.fillRect(x - 1, y - 1, w + 2, 4);
       ctx.fillStyle = e.elite ? '#c03ae0' : '#e0343c';
@@ -557,9 +877,10 @@ const Dibujo = {
       const [sx, sy] = this.scr(b.x, b.y);
       poner(sx, sy - 50, 'Quédate junto a la baliza para encenderla', '#ffe07a');
     }
-    if (Mundo.cartel && Juego.dist(J, Mundo.cartel) < 3.5) {
-      const [sx, sy] = this.scr(Mundo.cartel.x, Mundo.cartel.y);
-      poner(sx, sy - 26, Mundo.cartel.texto, '#f2ece0');
+    for (const c of Mundo.carteles) {
+      if (Juego.dist(J, c) > 3.5) continue;
+      const [sx, sy] = this.scr(c.x, c.y);
+      poner(sx, sy - 26, c.texto, '#f2ece0');
     }
     // los nombres de los vecinos cercanos, y una exclamación sobre el que tiene algo que contarte
     const m = MISIONES[Juego.mision], t = Juego.tiempo;
@@ -587,5 +908,7 @@ const Dibujo = {
       Fuente.dibujar(ctx, C.texto, x + 4, y + 2, '#1a1420');
       ctx.globalAlpha = 1;
     }
+    // las últimas palabras del Capitán
+    if (Mundo.mapa.arena) this.bocadilloCapitan(ctx);
   },
 };

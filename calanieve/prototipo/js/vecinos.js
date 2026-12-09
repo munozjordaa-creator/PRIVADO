@@ -259,6 +259,13 @@ const CHARLAS_MISION = {
     'Escucha: los marineros dicen que en las cuevas marinas cruje un barco que no se hunde.',
     'Es el Capitán Ahogado. Si alguien sabe adónde fue tu abuelo, es él. Pero no te lo dirá por las buenas.',
   ],
+  // al volver de las cuevas con la brújula que el Capitán le quitó a Miguel
+  brujula: [
+    '¡La brújula de Miguel! Ese cabezota no se separa de ella ni para dormir. Gracias por traérmela: ahora sé que sigue vivo.',
+    'Mira la aguja: no señala al norte, señala al Bosque de Robledo. Así la dejaba Miguel cuando seguía un rastro, en sus tiempos de la Orden del Faro.',
+    '¿Que iba tras el Farero Negro? Ay, Miguel... Siempre igual: primero el faro y luego la cena.',
+    'Cuando la luz del faro llegue al camino del bosque, ve tras él. Y llévate a Chispa, que tiene mejor olfato que tu abuelo.',
+  ],
 };
 
 // Mientras no hayas hablado con la abuela, los demás te mandan con ella.
@@ -301,7 +308,7 @@ const Vecinos = {
   charla(id) {
     const m = MISIONES[Juego.mision];
     if (m && m.tipo === 'hablar' && m.dato === id) {
-      return { paginas: CHARLAS_MISION[id], opciones: null, alFinal: () => Juego.progresoMision('hablar', id) };
+      return { paginas: CHARLAS_MISION[m.id] || CHARLAS_MISION[id], opciones: null, alFinal: () => Juego.progresoMision('hablar', id) };
     }
     if (m && m.id === 'abuela' && PISTAS_ABUELA[id]) return { paginas: [PISTAS_ABUELA[id]], opciones: this.opciones(id) };
     return { paginas: [this.saludo(id)], opciones: this.opciones(id) };

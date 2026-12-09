@@ -1,6 +1,7 @@
 'use strict';
-/* El mundo: el mapa en el que está el personaje (Calanieve o la Costa), por dónde se puede andar, el agua animada y
-   la Bruma. Cada mapa lo genera su propio archivo (mapa_costa.js, mapa_pueblo.js); aquí se elige cuál se usa. */
+/* El mundo: el mapa en el que está el personaje (Calanieve, la Costa o las cuevas marinas), por dónde se puede andar,
+   el agua animada y la Bruma. Cada mapa lo genera su propio archivo (mapa_costa.js, mapa_pueblo.js, mapa_cuevas.js);
+   aquí se elige cuál se usa. */
 
 // Un punto del mundo (x, y) en baldosas se ve en u = (x − y) · 16, v = (x + y) · 8, y en el suelo del mapa en
 // (u + OX, v). MW × MH es el tamaño en píxeles del suelo del mapa que se usa ahora: cambian al cambiar de mapa.
@@ -49,16 +50,21 @@ const COL = {
 // ---------------------------------------------------------------- mapas
 // Cada mapa se genera la primera vez que hace falta y se guarda para las siguientes visitas.
 const Mapas = {
-  gen: {}, hechos: {},
-  registrar(id, fn) { this.gen[id] = fn; },
-  listo(id) { return !!this.hechos[id]; },
+  gen: {}, hechos: {}, semillas: {},
+  // semilla: para los mapas que se arman al azar (las cuevas), la función que da su semilla de ahora; si cambia, el
+  // mapa se vuelve a generar.
+  registrar(id, fn, semilla) { this.gen[id] = fn; if (semilla) this.semillas[id] = semilla; },
+  semilla(id) { return this.semillas[id] ? this.semillas[id]() : 0; },
+  listo(id) { const m = this.hechos[id]; return !!m && m.semilla === this.semilla(id); },
   preparar(id) {
+    const s = this.semilla(id);
     let m = this.hechos[id];
-    if (m) return m;
+    if (m && m.semilla === s) return m;
     const antes = [MW, MH, OX];
-    m = this.gen[id]();
+    m = this.gen[id](s);
     [MW, MH, OX] = antes;
     m.id = id;
+    m.semilla = s;
     this.hechos[id] = m;
     return m;
   },
@@ -68,12 +74,13 @@ const Mapas = {
 
 // Lo que cada mapa trae y Mundo copia al usarlo.
 const CAMPOS_MAPA = ['nombre', 'suelo', 'minimapa', 'rejilla', 'RW', 'RH', 'orillaU', 'decor', 'balizas', 'nidos', 'chispas',
-  'jirones', 'npcs', 'luces', 'humos', 'salidas', 'entradas', 'inicio', 'cartel', 'seguro', 'bruma', 'nieve', 'faro', 'baul', 'muelle'];
+  'jirones', 'npcs', 'luces', 'humos', 'salidas', 'entradas', 'inicio', 'carteles', 'seguro', 'bruma', 'nieve', 'faro', 'baul', 'muelle',
+  'oscuro', 'cofres'];
 
 const Mundo = {
   id: null, mapa: null, nombre: '', suelo: null, minimapa: null, rejilla: null, RW: 0, RH: 0, orillaU: null,
   decor: [], balizas: [], nidos: [], chispas: [], jirones: [], npcs: [], luces: [], humos: [], salidas: [], entradas: {},
-  inicio: null, cartel: null, seguro: false, bruma: false, nieve: false, faro: null, baul: null, muelle: null,
+  inicio: null, carteles: [], seguro: false, bruma: false, nieve: false, faro: null, baul: null, muelle: null, oscuro: false, cofres: [],
   // Hasta dónde llega la Bruma: lo guarda cada mapa (en Calanieve no hay).
   get limiteBruma() { return this.mapa && this.mapa.bruma ? this.mapa.limiteBruma : 1e9; },
   set limiteBruma(v) { if (this.mapa) this.mapa.limiteBruma = v; },
@@ -84,7 +91,8 @@ const Mundo = {
     const m = Mapas.preparar(id);
     this.id = id; this.mapa = m;
     MW = m.MW; MH = m.MH; OX = m.OX;
-    for (const k of CAMPOS_MAPA) this[k] = m[k];
+    // lo que un mapa no trae (los cofres, fuera de las cuevas) se queda vacío
+    for (const k of CAMPOS_MAPA) this[k] = m[k] !== undefined ? m[k] : Array.isArray(this[k]) ? [] : null;
     return m;
   },
 
@@ -208,7 +216,7 @@ const Mundo = {
       if (j.este && j.u < lb - 20) continue;
       const tx = tex[j.tex], x = X(j.u) - tx.width / 2, y = Y(j.v) - tx.height / 2;
       if (x > W || y > H || x + tx.width < 0 || y + tx.height < 0) continue;
-      ctx.globalAlpha = 0.55 + 0.25 * Math.sin(t * 0.5 + j.fase);
+      ctx.globalAlpha = (0.55 + 0.25 * Math.sin(t * 0.5 + j.fase)) * (this.oscuro ? 0.5 : 1) * (this.mapa && this.mapa.despejada ? 0.45 : 1);
       ctx.drawImage(tx, Math.round(x), Math.round(y));
     }
     ctx.globalAlpha = 1;
@@ -272,6 +280,18 @@ const Props = {
     P.linea(2, 7, 6, 9, c('#5e4026')); P.linea(8, 9, 12, 7, c('#4a3020'));
     P.contorno(c('#2a180c'));
     return [P.lienzo(), 7, 14];
+  },
+  // Un farol de contrabandista dejado en el suelo (el cristal brilla con los brillos del decorado).
+  farolillo() {
+    const P = new Px(9, 15), c = hex;
+    P.set(4, 0, c('#5a5f6b')); P.set(3, 1, c('#5a5f6b')); P.set(5, 1, c('#5a5f6b'));
+    P.rect(2, 2, 6, 3, c('#5a5f6b'));
+    P.rect(2, 4, 6, 11, c('#3a3e48'));
+    P.rect(3, 5, 5, 10, c('#ffd79a'));
+    P.set(3, 5, c('#fff6d2')); P.set(3, 6, c('#fff6d2'));
+    P.rect(1, 12, 7, 13, c('#2a2c34'));
+    P.contorno(c('#1a1420'));
+    return [P.lienzo(), 4, 13];
   },
   barril() {
     const P = new Px(12, 15), c = (h) => hex(h);

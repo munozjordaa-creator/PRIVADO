@@ -1,15 +1,17 @@
 'use strict';
 /* La Costa: la playa de los cangrejos de bruma, con el muelle, el barco varado, tres balizas y la Bruma al este.
-   Se genera píxel a píxel, como las imágenes del manual. El camino del suroeste lleva a Calanieve. */
+   En la orilla acechan los ahogados; junto al barco y en el este acampan contrabandistas poseídos. Al final de la
+   playa, un acantilado esconde la boca de las cuevas marinas. El camino del suroeste lleva a Calanieve.
+   Se genera píxel a píxel, como las imágenes del manual. */
 
 const LIM_U = 925, LIM_V = 925;
 
 Mapas.registrar('costa', () => {
   MW = 2000; MH = 1000; OX = 1000;
   const m = Object.assign({
-    nombre: 'La Costa', lema: 'Cangrejos de bruma · niveles 1 a 6', MW, MH, OX, RW: MW / REJ, RH: MH / REJ, seguro: false, bruma: true,
-    orillaU: new Float32Array(MW), praderaU: new Float32Array(MW),
-    decor: [], balizas: [], nidos: [], chispas: [], jirones: [], npcs: [], luces: [], humos: [], salidas: [], entradas: {},
+    nombre: 'La Costa', lema: 'Cangrejos, ahogados y contrabandistas · niveles 1 a 6', MW, MH, OX, RW: MW / REJ, RH: MH / REJ,
+    seguro: false, bruma: true, orillaU: new Float32Array(MW), praderaU: new Float32Array(MW),
+    decor: [], balizas: [], nidos: [], chispas: [], jirones: [], npcs: [], luces: [], humos: [], salidas: [], entradas: {}, carteles: [],
     limiteBruma: 330, limiteBrumaObjetivo: 330, faro: null,
   }, GenCosta);
   m.generar();
@@ -237,17 +239,32 @@ const GenCosta = {
     this.balizas.forEach(b => this.decor.push({ tipo: 'baliza', x: b.x, y: b.y, radio: 0.42, baliza: b }));
     this.inicio = { x: this.balizas[0].x + 1.4, y: this.balizas[0].y + 0.6 };
 
-    // nidos de cangrejos de bruma (niveles por zona, como en la Costa: 1 a 10)
+    // nidos (niveles por zona): cangrejos en la arena, ahogados en pozas de la orilla y dos campamentos de contrabandistas,
+    // uno detrás del barco varado y otro en el este. En la primera zona solo hay cangrejos.
     const nidos = [
-      [-500, 120], [-450, 225], [-355, 115], [-215, 190], [-70, 85], [110, 205], [205, 95], [300, 175],
-      [430, 95], [515, 200], [615, 75], [800, 190], [870, 95],
+      [-500, 120], [-450, 225], [-355, 115], [-70, 85], [110, 205], [205, 95], [300, 175],
+      [430, 95], [515, 200], [780, 205],
+      [-262, -11, 'ahogado'], [160, -11, 'ahogado'], [470, -12, 'ahogado'], [655, -11, 'ahogado'],
+      [-200, 172, 'contrabandista'], [600, 118, 'contrabandista'],
     ];
-    for (const [u, D] of nidos) {
+    for (const [u, D, tipo] of nidos) {
       const [x, y] = pt(u, D);
       const zona = u < -320 ? 0 : u < 330 ? 1 : 2;
-      this.nidos.push({ x, y, zona, u, vivos: 0, espera: 0, elite: this.nidos.length === 0 ? 0 : [0.1, 0.25, 0.4][zona] });
+      this.nidos.push({ x, y, zona, u, tipo: tipo || 'cangrejo', vivos: 0, espera: 0, elite: this.nidos.length === 0 ? 0 : [0.1, 0.25, 0.4][zona] });
       marcar(x, y, 2.4);
+      if (tipo === 'contrabandista') {
+        // su campamento: cajas, un barril y un farol en el suelo
+        for (const [dx, dy, t] of [[-1.3, -0.9, 'caja'], [-0.6, -1.5, 'caja'], [1.4, -1.1, 'barril'], [0.2, -0.2, 'farol']]) {
+          const [cv, ax, ay] = t === 'caja' ? Props.caja() : t === 'barril' ? Props.barril() : Props.farolillo();
+          const o = { tipo: t, x: x + dx, y: y + dy, cv, ax, ay, radio: t === 'farol' ? 0.2 : 0.4 };
+          if (t === 'farol') { o.brillos = [[0, -7, 8, '#ffd79a', 1]]; this.luces.push({ x: o.x, y: o.y, r: 38, color: '#ffc870', k: 1, fase: rng() * 6 }); }
+          this.decor.push(o);
+        }
+      }
     }
+
+    // el acantilado del este, con la boca de las cuevas marinas
+    this.acantilado(rng, marcar);
 
     // el barco varado
     {
@@ -275,7 +292,7 @@ const GenCosta = {
     {
       const v = 880, u = this.caminoU(v) + 26, [x, y] = desproy(u, v);
       const cv = sprite(SPR.cartel, PAL.cartel);
-      this.cartel = { x, y, texto: 'Calanieve' };
+      this.carteles.push({ x, y, texto: 'Calanieve' });
       this.decor.push({ tipo: 'cartel', x, y, cv, ax: Math.floor(cv.width / 2), ay: cv.height - 2, radio: 0.35 });
       const [sx, sy] = desproy(this.caminoU(918), 918), [ex, ey] = desproy(this.caminoU(858), 858);
       this.salidas.push({ x: sx, y: sy, r: 1.2, destino: 'calanieve', entrada: 'costa', nombre: 'Calanieve' });
@@ -310,6 +327,25 @@ const GenCosta = {
     }
     for (const o of this.decor) o.clave = (o.x + o.y) * 8;
   },
+  // Una mole de roca al final de la playa (planta cuadrada, para que se ordene bien con lo que tiene delante). En su cara
+  // de la playa se abre la boca de las cuevas marinas: al cruzarla se baja a las cuevas.
+  acantilado(rng, marcar) {
+    const L = 3, [cx, cy] = this.puntoCosta(872, 118), roca = PropsCosta.acantilado(L, 76, rng);
+    this.decor.push({ tipo: 'acantilado', x: cx, y: cy, cv: roca.cv, ax: roca.ax, ay: roca.ay, radio: 0 });
+    const q = (dx, dy) => proy(cx + dx, cy + dy);
+    Mundo.marcar(this.rejilla, this.RW, this.RH, [q(-L, -L), q(L, -L), q(L, L), q(-L, L)], 0);
+    marcar(cx, cy, L * 1.45);
+    const bx = cx, by = cy + L + 0.7;
+    this.boca = { x: bx, y: by };
+    this.salidas.push({ x: bx, y: by, r: 0.85, destino: 'cuevas', entrada: 'costa', nombre: 'Cuevas marinas' });
+    this.entradas.cueva = { x: bx - 0.5, y: by + 1.3, dir: [-0.4, 1] };
+    // un resplandor morado sale de dentro: allí la Bruma es más espesa
+    this.luces.push({ x: bx, y: by - 0.4, r: 30, color: '#a35cf0', k: 0.6, fase: 0 });
+    const [kx, ky] = [cx - L - 0.2, cy + L + 1.6], cv = sprite(SPR.cartel, PAL.cartel);
+    this.decor.push({ tipo: 'cartel', x: kx, y: ky, cv, ax: Math.floor(cv.width / 2), ay: cv.height - 2, radio: 0.35 });
+    this.carteles.push({ x: kx, y: ky, texto: 'Cuevas marinas' });
+    marcar(kx, ky, 0.8);
+  },
   // Mientras se genera, el mapa aún no es el que usa Mundo: su propia rejilla dice por dónde se anda.
   terreno(x, y) { return Mundo.terreno.call(this, x, y); },
 
@@ -336,5 +372,76 @@ const GenCosta = {
       else Object.assign(j, { k: 0.4, u0: 300, u1: 1060, este: true, sube: true });
       this.jirones.push(j);
     }
+  },
+};
+
+// ---------------------------------------------------------------- piezas propias de la Costa
+const PropsCosta = {
+  // Mole de roca isométrica: planta cuadrada de lado 2L baldosas y unos H píxeles de alto, con hierba arriba y la boca
+  // de una cueva en la cara de la izquierda (la que da a la playa). Devuelve el dibujo y su ancla (el centro de la planta).
+  acantilado(L, H, rng) {
+    const S = L * 32, w = 2 * S + 10, h = S + H + 36, P = new Px(w, h), c = hex;
+    const ax = S + 5, ay = H + 28 + S / 2;
+    const pt = (dx, dy) => [ax + (dx - dy) * 16, ay + (dx + dy) * 8];
+    const D = pt(-L, L), C = pt(L, L), B = pt(L, -L), A = pt(-L, -L);
+    // altura de cada cara a lo largo de su base (con bultos); la izquierda baja un poco hacia la playa
+    const alto = (s, cara) => H + 9 * (ruido1(s * 7 + cara * 13, 41) - 0.5) + 5 * Math.sin(s * 11 + cara * 2) - (cara === 0 ? 16 * Math.max(0, 0.2 - s) / 0.2 : 0);
+    const caras = [[D, C], [C, B]];
+    const borde = [];  // la línea de arriba de las dos caras
+    caras.forEach(([p0, p1], cara) => {
+      for (let X = p0[0]; X <= p1[0]; X++) {
+        const s = (X - p0[0]) / (p1[0] - p0[0]), yg = p0[1] + (p1[1] - p0[1]) * s;
+        borde.push([X, yg - alto(s, cara), yg, s, cara]);
+      }
+    });
+    // arriba: hierba y alguna roca, con el borde de atrás también irregular
+    const arriba = borde.filter((_, i) => i % 3 === 0).map(([X, yt]) => [X, yt]);
+    const atras = [];
+    for (let k = 0; k <= 12; k++) {
+      const s = k / 12, [x0, y0] = [B[0] + (A[0] - B[0]) * s, B[1] + (A[1] - B[1]) * s];
+      atras.push([x0, y0 - H - 6 * ruido1(k * 1.7, 43)]);
+    }
+    for (let k = 0; k <= 12; k++) {
+      const s = k / 12, [x0, y0] = [A[0] + (D[0] - A[0]) * s, A[1] + (D[1] - A[1]) * s];
+      atras.push([x0, y0 - H - 6 * ruido1(k * 1.3 + 9, 43) + (s > 0.8 ? 14 * (s - 0.8) / 0.2 : 0)]);
+    }
+    P.relleno(arriba.concat(atras), (x, y) => {
+      const n = ruido2(x / 7, y / 4, 45), r = hash2(x, y, 46);
+      if (n > 0.72) return r > 0.5 ? c('#8a8694') : c('#6c6874');
+      return n > 0.55 ? c('#668c42') : n < 0.32 ? c('#3d5c2c') : c('#527636');
+    });
+    // las dos caras, con vetas de roca; más oscuras y con algas abajo, donde las moja el mar
+    const boca = { X: Math.round((D[0] + C[0]) / 2), ancho: 15, alto: 34 };
+    for (const [X, yt, yg, s, cara] of borde) {
+      for (let Y = Math.floor(yt); Y <= Math.ceil(yg); Y++) {
+        const z = yg - Y, veta = Math.floor((z + 4 * ruido2(X / 9, z / 5, 47)) / 6), r = hash2(X, Y, 48);
+        let col = ['#7a7684', '#6c6874', '#625e6c', '#6c6874'][veta & 3];
+        if (hash2(X, veta, 49) < 0.05) col = '#4e4a58';
+        if (z < 11) col = r < 0.12 && z < 7 ? '#3f7a3a' : r > 0.94 ? '#c8c4d0' : z < 5 ? '#3e3a48' : '#4e4a58';
+        if (yt + 2 > Y) col = '#9a96a4';
+        let k = cara === 1 ? 0.78 : 1;
+        // la boca de la cueva, en la cara izquierda: un arco oscuro con agua al fondo y un brillo morado
+        if (cara === 0) {
+          const dX = (X - boca.X) / boca.ancho, arco = boca.alto * Math.sqrt(Math.max(0, 1 - dX * dX));
+          if (Math.abs(dX) < 1 && z < arco) {
+            const prof = 1 - Math.min(1, (arco - z) / 6);
+            col = z < 3 ? (r > 0.7 ? '#2f6d8c' : '#163150') : prof > 0.6 ? '#8a8694' : r < 0.06 ? '#3a1e5a' : z > arco - 9 ? '#1c1626' : '#0c0a12';
+            k = 1;
+          } else if (Math.abs(dX) < 1.15 && z < arco + 3 && z > 2) col = '#8a8694';
+        }
+        const v = c(col);
+        P.set(X, Y, k === 1 ? v : [v[0] * k, v[1] * k, v[2] * k, 255]);
+      }
+      // hierba que cuelga por el borde
+      if (hash2(X, 7, 50) < 0.35) for (let j = 1; j <= 1 + Math.floor(hash2(X, 8, 50) * 3); j++) P.set(X, Math.floor(yt) + j, c(j > 1 ? '#3d5c2c' : '#527636'));
+    }
+    // estalactitas en el arco de la boca
+    for (const dx of [-9, -4, 2, 7]) {
+      const X = boca.X + dx, s = (X - D[0]) / (C[0] - D[0]), yg = D[1] + (C[1] - D[1]) * s, dX = dx / boca.ancho;
+      const top = yg - boca.alto * Math.sqrt(1 - dX * dX);
+      for (let j = 0; j < 2 + (dx & 1) * 2; j++) P.set(X, Math.round(top + j), c('#6c6874'));
+    }
+    P.contorno(c('#2a2630'));
+    return { cv: P.lienzo(), ax, ay };
   },
 };

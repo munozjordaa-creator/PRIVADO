@@ -307,7 +307,7 @@ const UI = {
   mision(ctx) {
     const m = MISIONES[Juego.mision], x = 4, y = 52;
     const texto = m ? (m.meta > 1 ? `${m.texto} ${Juego.progreso}/${m.meta}` : m.texto)
-      : 'Hecho por ahora. Pronto: las cuevas marinas y el Capitán Ahogado';
+      : 'Hecho por ahora. Pronto: el Bosque de Robledo';
     const lineas = Fuente.envolver(texto, 132);
     const h = 14 + lineas.length * 10;
     ctx.fillStyle = 'rgba(10,8,14,0.55)';
@@ -360,6 +360,9 @@ const UI = {
 
   barraElite(ctx) {
     const J = Juego.J;
+    // en la pelea con el Capitán, arriba va su barra (más larga, con las marcas de sus fases)
+    const jefe = Juego.jefeActivo();
+    if (jefe) { this.hayElite = true; this.barraJefe(ctx, jefe); return; }
     let e = null, md = 12;
     for (const c of Juego.enemigos) {
       if (!c.elite || !Juego.despierto(c)) continue;
@@ -401,6 +404,13 @@ const UI = {
     ctx.globalAlpha = a;
     // por encima de la cabeza del personaje, que va en el centro de la pantalla
     const y = Math.round(this.H * 0.24);
+    // una franja oscura detrás, para que se lea aunque debajo haya nombres de botín o avisos
+    const w = Math.min(this.W, Fuente.ancho(c.texto) * 3 + 80), x0 = Math.round(this.W / 2 - w / 2);
+    const g = ctx.createLinearGradient(x0, 0, x0 + w, 0);
+    g.addColorStop(0, 'rgba(10,8,14,0)'); g.addColorStop(0.15, 'rgba(10,8,14,0.6)');
+    g.addColorStop(0.85, 'rgba(10,8,14,0.6)'); g.addColorStop(1, 'rgba(10,8,14,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x0, y - 5, w, 30);
     Fuente.dibujar(ctx, c.texto, this.W / 2, y, c.color, '#1a0e0a', 3, 'c');
     if (c.sub) {
       const w = Fuente.ancho(c.sub) + 10;
@@ -438,8 +448,12 @@ const UI = {
     // ataque
     const a = b.atacar, fondoA = a.pulsado ? '#4a3a5aee' : '#1e1628cc';
     ctx.drawImage(circulo(a.r, fondoA, '#c8a050', 2), a.x - a.r, a.y - a.r);
-    const ic = SP.armas[FAMILIAS[J.arma.fam].icono];
-    ctx.drawImage(ic, a.x - 12, a.y - 12);
+    ctx.drawImage(Juego.iconoArma(J.arma), a.x - 12, a.y - 12);
+    // con el Ancla del Capitán: tres marcas que se llenan hasta la ola del tercer golpe
+    if (J.arma.leg === 'ancla') for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = '#100c14'; ctx.fillRect(a.x - 8 + i * 6, a.y + 12, 5, 4);
+      ctx.fillStyle = i < J.golpesAncla ? '#7ec8e8' : '#2c3a48'; ctx.fillRect(a.x - 7 + i * 6, a.y + 13, 3, 2);
+    }
     // habilidades
     HABILIDADES.forEach((h, i) => {
       const s = b['hab' + i], rama = RAMA[h.rama];
@@ -492,7 +506,7 @@ const UI = {
     if (w > max) return;
     const x = Math.round(this.W / 2 - w / 2), y = this.H - h - 6, col = RAREZAS[o.item.rareza].color;
     caja(ctx, x, y, w, h, 'rgba(14,10,20,0.92)', col);
-    ctx.drawImage(Juego.SP.armas[FAMILIAS[o.item.fam].icono], x + 4, y + 5);
+    ctx.drawImage(Juego.iconoArma(o.item), x + 4, y + 5);
     Fuente.dibujar(ctx, cab, x + 32, y + 4, '#ffd75e');
     Fuente.dibujar(ctx, nombre, x + 32, y + 13, col);
     Fuente.dibujar(ctx, `+${decimal(o.mejora)} daño por segundo`, x + 32, y + 23, '#7aff8a');
@@ -517,9 +531,9 @@ const UI = {
     for (let i = 0; i < 12; i++) {
       const x = gx + (i % 4) * 30, y = gy + Math.floor(i / 4) * 30, it = J.bolsa[i];
       const borde = i === this.sel ? '#ffffff' : it ? RAREZAS[it.rareza].color : '#3a3048';
-      caja(ctx, x, y, 28, 28, it && it.rareza === 'magico' ? 'rgba(30,40,80,0.9)' : 'rgba(30,24,40,0.9)', borde);
+      caja(ctx, x, y, 28, 28, it ? RAREZAS[it.rareza].fondo : RAREZAS.comun.fondo, borde);
       if (it) {
-        ctx.drawImage(SP.armas[FAMILIAS[it.fam].icono], x + 2, y + 2);
+        ctx.drawImage(Juego.iconoArma(it), x + 2, y + 2);
         if (it.nivel > J.nivel) { ctx.fillStyle = 'rgba(120,0,0,0.35)'; ctx.fillRect(x + 1, y + 1, 26, 26); }
       }
       this.zonas.huecos.push({ x, y, w: 28, h: 28 });
@@ -556,8 +570,8 @@ const UI = {
     caja(ctx, x, y, w, h, 'rgba(26,20,36,0.95)', '#3a3048');
     let cy = y + 6;
     if (equipada) { Fuente.dibujar(ctx, 'Arma equipada', x + 6, cy, '#ffd75e'); cy += 12; }
-    caja(ctx, x + 6, cy, 28, 28, it.rareza === 'magico' ? 'rgba(30,40,80,0.9)' : 'rgba(40,32,52,0.9)', col);
-    ctx.drawImage(Juego.SP.armas[f.icono], x + 8, cy + 2);
+    caja(ctx, x + 6, cy, 28, 28, it.rareza === 'comun' ? 'rgba(40,32,52,0.9)' : RAREZAS[it.rareza].fondo, col);
+    ctx.drawImage(Juego.iconoArma(it), x + 8, cy + 2);
     const lineas = Fuente.envolver(it.nombre, w - 50);
     lineas.slice(0, 2).forEach((l, i) => Fuente.dibujar(ctx, l, x + 40, cy + 2 + i * 10, col));
     Fuente.dibujar(ctx, `${RAREZAS[it.rareza].nombre} · nivel ${it.nivel}`, x + 40, cy + 3 + Math.min(2, lineas.length) * 10, '#9a90a8');
@@ -571,6 +585,8 @@ const UI = {
       cy += 11;
     }
     for (const a of it.afijos) { Fuente.dibujar(ctx, AFIJOS[a.id].texto(a.v), x + 6, cy, '#7aa8ff'); cy += 11; }
+    // el poder único de los legendarios, en su color
+    if (it.leg) for (const l of Fuente.envolver(LEGENDARIOS[it.leg].texto, w - 12).slice(0, 2)) { Fuente.dibujar(ctx, l, x + 6, cy, RAREZAS.legendario.color); cy += 10; }
     if (equipada) return;
     const dif = s.dps - J.s.dps;
     cy += 2;
