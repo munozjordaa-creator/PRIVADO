@@ -250,6 +250,7 @@ const Principal = {
     if (UI.panel === 'bolsa') UI.dibujarBolsa(ctx);
     else if (UI.panel === 'pausa') UI.dibujarPausa(ctx);
     else if (UI.panel === 'atributos') UI.dibujarAtributos(ctx);
+    else if (UI.panel === 'habilidades') UI.dibujarHabilidades(ctx);
     else UI.dibujarPaneles(ctx);
     if (this.vertical) this.dibujarGirar(ctx);
   },

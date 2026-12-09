@@ -228,6 +228,25 @@ const Sonido = {
           [523, 659, 784, 1047].forEach((f, i) => this.tono(f, f, 0.6, 'triangle', 0.06, 3.7 + i * 0.12));
           break;
         case 'brujula': [784, 988, 1175, 1568].forEach((f, i) => this.tono(f, f, 0.35, 'sine', 0.07, i * 0.09)); break;
+        // las habilidades nuevas
+        case 'aprender':
+          [523, 659, 784, 1047].forEach((f, i) => this.tono(f, f * 1.01, 0.18, 'triangle', 0.08, i * 0.06));
+          this.soplo(0.35, 2500, 6000, 3, 0.03, 0.15); break;
+        case 'carga': this.soplo(0.3, 300 * r, 1400, 0.9, 0.16); this.tono(140 * r, 90, 0.25, 'sawtooth', 0.04); break;
+        case 'derribo': this.tono(110 * r, 45, 0.3, 'sine', 0.35); this.soplo(0.25, 1600, 300, 0.7, 0.2); break;
+        case 'sismo':
+          this.tono(70 * r, 35, 0.6, 'sine', 0.35); this.soplo(0.7, 500, 90, 0.6, 0.2, 0, 'lowpass');
+          for (let i = 0; i < 5; i++) this.soplo(0.06, 2400 * r, 1200, 2, 0.07, 0.08 + i * 0.09);
+          break;
+        case 'destello':
+          [880, 1320, 1760].forEach((f, i) => this.tono(f, f * 1.5, 0.3, 'sine', 0.07, i * 0.03));
+          this.soplo(0.4, 7000, 2500, 1.5, 0.08); break;
+        case 'fuego': this.soplo(0.5, 400 * r, 2200, 0.8, 0.14); this.soplo(0.6, 3000, 1200, 1.2, 0.05, 0.1); break;
+        case 'apagar': this.soplo(0.45, 6000, 3000, 2, 0.09); break;
+        case 'cepoPoner': this.tono(900 * r, 700, 0.04, 'square', 0.06); this.tono(1300 * r, 1100, 0.05, 'square', 0.05, 0.07); break;
+        case 'cepo': this.soplo(0.05, 4000 * r, 2500, 3, 0.2); this.tono(300 * r, 120, 0.12, 'square', 0.1); this.tono(1800, 1600, 0.15, 'triangle', 0.04, 0.03); break;
+        case 'mina': this.soplo(0.45, 1100, 110, 0.6, 0.26); this.tono(110, 40, 0.38, 'sine', 0.32); break;
+        case 'humo': this.tono(220 * r, 110, 0.06, 'square', 0.08); this.soplo(0.7, 3200, 900, 0.8, 0.12, 0.04); break;
       }
     } catch (e) { /* el sonido nunca debe parar el juego */ }
   },

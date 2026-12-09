@@ -72,11 +72,14 @@ Object.assign(UI, {
     lineas.forEach((l, i) => Fuente.dibujar(ctx, l, x + 38, cy + 2 + i * 10, col));
     Fuente.dibujar(ctx, `${RAREZAS[it.rareza].nombre} · nivel ${it.nivel}`, x + 38, cy + 3 + lineas.length * 10, it.nivel > J.nivel ? '#ff7a7a' : '#9a90a8');
     cy += 33;
+    // sin número a la derecha, lo que no cabe sigue en la línea de abajo
     const linea = (txt, color = '#f2ece0', der = null, colDer = '#f2ece0') => {
-      if (cy > fin - 9) return false;
-      Fuente.dibujar(ctx, txt, x + 6, cy, color);
-      if (der !== null) Fuente.dibujar(ctx, String(der), x + w - 6, cy, colDer, null, 1, 'd');
-      cy += 10;
+      for (const t of der === null ? Fuente.envolver(txt, w - 12) : [txt]) {
+        if (cy > fin - 9) return false;
+        Fuente.dibujar(ctx, t, x + 6, cy, color);
+        if (der !== null) Fuente.dibujar(ctx, String(der), x + w - 6, cy, colDer, null, 1, 'd');
+        cy += 10;
+      }
       return true;
     };
     // qué es (y, si tiene nombre propio, de qué está hecho)

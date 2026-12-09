@@ -1,6 +1,6 @@
 # Calanieve: El último faro
 
-Juego de rol y acción en pixel art para móvil, con vista isométrica. Esta carpeta guarda el prototipo jugable (la fase 1 y el primer paso de la fase 2) y el arte del manual de creación.
+Juego de rol y acción en pixel art para móvil, con vista isométrica. Esta carpeta guarda el prototipo jugable (la fase 1 y los pasos 2a, 2b y 2c de la fase 2) y el arte del manual de creación.
 
 ## Jugar al prototipo
 
@@ -13,11 +13,12 @@ Se juega con el móvil en horizontal. Al empezar una partida escribes el nombre 
 |---|---|---|
 | Caminar | Arrastrar el pulgar por la mitad izquierda | WASD o flechas |
 | Atacar | Mantener pulsada la espada | J o espacio |
-| Remolino, Rayo de Luz, Escudo de Luz, Gancho | Los cuatro botones de colores alrededor de la espada | 1, 2, 3, 4 |
+| Usar las habilidades de tu barra | Los cuatro botones redondos alrededor de la espada (uno vacío abre las habilidades) | 1, 2, 3, 4 (o U, I, O, L) |
+| Aprender habilidades y elegir las de la barra | La estrella, arriba a la derecha | H |
 | Esquivar | Botón azul | K o Mayús |
 | Poción | Botón rojo | Q |
 | Repartir atributos | Tocar el nivel, arriba a la izquierda | C |
-| Bolsa | Icono de arriba a la derecha | B |
+| Inventario | Icono de la bolsa, arriba a la derecha | B o Tab |
 | Pausa | Icono de pausa | P o Esc |
 | Hablar, abrir el baúl, viajar desde una baliza, acariciar a Chispa | Botón grande (en el pueblo) o el letrero de abajo | E (en el pueblo, también J o espacio) |
 | Pasar la charla y elegir respuesta | Tocar la pantalla y tocar la respuesta | Enter, espacio o E, y 1 a 4 |
@@ -46,6 +47,26 @@ En el pueblo no se lucha: el botón de la espada se convierte en el botón para 
 - **Si caes en la Costa** vuelves a la última baliza que tocaste, también si es la del pueblo.
 - **Las partidas de la fase 1 se conservan**: al continuar, apareces en la Costa con tus balizas y tu misión.
 
+## Qué añade la fase 2b: las cuevas y el Capitán Ahogado
+
+- **Enemigos nuevos en la Costa**: además de los cangrejos, ahogados y contrabandistas poseídos por la Bruma.
+- **Las cuevas marinas**, que se arman al azar en cada visita y están a oscuras: solo se ve lo que alumbran el personaje, las balizas, los faroles y los cristales.
+- **El Capitán Ahogado**, el jefe de la Costa, espera en su barco fantasma. Tiene tres fases: sable, embestidas y ahogados de refuerzo; olas que cruzan la gruta con un hueco para pasar; y la marea que sube.
+- **Botín raro y legendario**, con un haz de luz en el suelo. El Ancla del Capitán lanza una ola cada tres golpes.
+- **Al vencerlo**, la Bruma se retira de la Costa, el haz del faro llega más lejos y la abuela recibe la brújula de Miguel.
+
+## Qué añade la fase 2c: equipo, inventario y habilidades
+
+- **Trece huecos de equipo**: arma, mano izquierda, cabeza, hombros, pecho, capa, guantes, cinturón, pantalones, botas, amuleto y dos anillos. El personaje se ve con lo que lleva puesto.
+- **Cinco rarezas**: común, mágico, raro, épico y legendario. Las piezas traen bonificaciones (vida, Luz, defensa, robo de vida, vida por segundo, doblones...) y se pueden llevar dos armas a la vez. Las Botas del Fugitivo son el legendario nuevo: al esquivar te vuelves invisible un segundo.
+- **Un inventario grande**: el personaje con su equipo, una bolsa de 48 huecos y una ficha de cada objeto que dice cómo cambiarían tus números si te lo pones. El baúl del abuelo guarda 96 objetos en dos páginas.
+- **Tiendas**: Remedios vende ropa, joyas y faroles; la herrería, armas, escudos y armaduras. Se pueden vender de golpe todos los objetos comunes.
+- **Niveles del 1 al 10**: cada nivel da 5 puntos de atributo y 1 punto de habilidad.
+- **Diez habilidades en tres ramas**: Acero (Remolino, Embestida y Golpe Sísmico), Luz del Faro (Rayo de Luz, Escudo de Luz y Destello cegador) y Artilugios (Gancho, Bengalas incendiarias, Trampas y Bombas de humo). Cada una mejora hasta el rango 5, y cada rango pide dos niveles más. El Remolino se sabe desde el principio.
+- **La barra de cuatro botones**: eliges qué habilidades van en ella desde el panel de la estrella.
+- **La abuela recoloca las habilidades** por 10 doblones por nivel (el Remolino no se olvida).
+- **Las partidas anteriores se conservan**: reciben el Remolino, el Rayo de Luz, el Escudo de Luz y el Gancho, y los puntos de habilidad que les tocan por su nivel.
+
 ## Cómo está hecho
 
 Código JavaScript sin librerías, dibujado en un lienzo de unos 270 píxeles de alto que se amplía por números enteros.
@@ -53,17 +74,23 @@ Código JavaScript sin librerías, dibujado en un lienzo de unos 270 píxeles de
 | Archivo | Qué hace |
 |---|---|
 | `prototipo/js/arte.js` | Fuente de letras e iconos exportados del arte del manual (se genera, no se edita a mano) |
-| `prototipo/js/datos.js` | Dibujos de los personajes y de Chispa, colores, armas, rarezas, misiones, habilidades, atributos y las cuentas del juego |
+| `prototipo/js/datos.js` | Dibujos de los personajes y de Chispa, colores, armas, piezas de equipo, bonificaciones, rarezas, misiones, las diez habilidades, atributos y las cuentas del juego |
 | `prototipo/js/pixel.js` | Herramientas para pintar píxeles, contornos y textos |
 | `prototipo/js/sonido.js` | Sonidos sintetizados en el momento |
 | `prototipo/js/mundo.js` | Motor de mapas: suelo, decorado, nidos, balizas, la Bruma y el paso de un mapa a otro |
 | `prototipo/js/mapa_costa.js` | Genera la Costa: arena, mar, hierba, muelle, barco varado, nidos y balizas |
 | `prototipo/js/mapa_pueblo.js` | Genera Calanieve: casas, tiendas, faro, plaza, pantalán, farolas y humo |
+| `prototipo/js/mapa_cuevas.js` | Genera las cuevas marinas: salas hechas a mano unidas al azar por pasillos, a oscuras |
+| `prototipo/js/capitan.js` | El Capitán Ahogado: su dibujo, sus tres fases, las olas y la marea |
 | `prototipo/js/vecinos.js` | Los vecinos: dibujos, voces, frases, charlas de las misiones y lo que ofrece cada uno |
-| `prototipo/js/juego.js` | Las reglas: personaje, Chispa, cangrejos, combate, botín, niveles, atributos, tiendas, viajes, misiones y guardado |
+| `prototipo/js/juego.js` | Las reglas: personaje, Chispa, enemigos, combate, botín, niveles, atributos, viajes, misiones y guardado |
+| `prototipo/js/objetos.js` | Los objetos: cómo se crea cada uno con su rareza y sus bonificaciones, lo que da puesto, lo que cae y las tiendas |
+| `prototipo/js/equipo_arte.js` | Los dibujos del equipo: los iconos y las capas que se ven sobre el personaje |
+| `prototipo/js/habilidades.js` | Las habilidades: aprenderlas, la barra, lo que hace cada una, sus efectos y su panel |
 | `prototipo/js/dibujo.js` | Dibuja el mundo, los personajes y los efectos |
-| `prototipo/js/interfaz.js` | Controles táctiles y de teclado, pantalla de juego, bolsa, atributos y pausa |
-| `prototipo/js/paneles.js` | Charlas con los vecinos, herrería, baúl y viajes entre balizas |
+| `prototipo/js/interfaz.js` | Controles táctiles y de teclado, pantalla de juego, atributos y pausa |
+| `prototipo/js/inventario.js` | El inventario: el personaje con su equipo, la bolsa, la ficha de cada objeto y el baúl |
+| `prototipo/js/paneles.js` | Charlas con los vecinos, tiendas, baúl y viajes entre balizas |
 | `prototipo/js/principal.js` | Arranque, nombre del personaje, tamaño de pantalla, cámara y bucle del juego |
 
 ## Capturas
@@ -72,7 +99,8 @@ Código JavaScript sin librerías, dibujado en un lienzo de unos 270 píxeles de
 |---|---|
 | ![Calanieve al empezar, junto al faro](prototipo/capturas/pueblo.png) | ![Charla con la abuela](prototipo/capturas/dialogo.png) |
 | ![La herrería de Baldomero](prototipo/capturas/herreria.png) | ![Viajar entre balizas](prototipo/capturas/viaje.png) |
-| ![Combate en la Costa](prototipo/capturas/combate.png) | ![La bolsa](prototipo/capturas/bolsa.png) |
+| ![El inventario](prototipo/capturas/bolsa.png) | ![Las habilidades](prototipo/capturas/habilidades.png) |
+| ![Golpe Sísmico y bengalas en la Costa](prototipo/capturas/habilidades-costa.png) | ![El Capitán Ahogado llama a la marea](prototipo/capturas/capitan.png) |
 
 ## Arte del manual
 

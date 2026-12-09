@@ -93,6 +93,9 @@ const Dibujo = {
       }
     }
 
+    // el fuego de las bengalas, los cepos y los picos de la onda sísmica (habilidades.js)
+    this.sueloHab(ctx, t);
+
     // en la gruta del Capitán: los huecos de las olas y los avisos rojos de sus ataques
     if (Mundo.mapa.arena) this.avisosArena(ctx, t);
 
@@ -307,7 +310,7 @@ const Dibujo = {
     }
     for (const p of Juego.proyectiles) {
       const [sx, sy] = this.scr(p.x, p.y);
-      luz(sx, sy - (p.z || 12), 24, 0.8);
+      if (p.tipo !== 'sismo') luz(sx, sy - (p.z || 12), p.tipo === 'bengala' ? 56 : 24, 0.8);
       if (p.tipo === 'olaAncla') for (const m of [p.muestras[2], p.muestras[14]]) {
         if (m.viva) { const [mx, my] = this.scr(p.ox + Math.cos(m.a) * p.R, p.oy + Math.sin(m.a) * p.R); luz(mx, my - 4, 24, 0.6); }
       }
@@ -317,6 +320,10 @@ const Dibujo = {
       const [sx, sy] = this.scr(f.x, f.y);
       if (f.tipo === 'explosion' && !f.hecho) luz(sx, sy, 110, 0.9);
       else if (f.luz) luz(sx, sy - (f.z || 0), f.luz, f.dur ? 1 - f.t / f.dur : 1);
+    }
+    for (const f of Juego.fuegos) {
+      const [sx, sy] = this.scr(f.x, f.y);
+      luz(sx, sy - 4, 2 * Math.round(f.r * 30), Math.min(1, (f.dur - f.t) * 2) * (0.85 + 0.15 * Math.sin(t * 19 + f.x)));
     }
     if (Mundo.mapa.arena) this.lucesArena(luz);
     o.globalCompositeOperation = 'source-over';
@@ -436,7 +443,7 @@ const Dibujo = {
     if (e.estado === 'preparando') { oy = -1; ox = Math.floor(t * 40) % 2 ? 1 : 0; }
     else if (e.estado === 'atacando') { cv = S.c; ox = Math.round(e.ladoX * 2 * (1 - e.t / 0.35)); }
     else if (e.estado === 'enganchado') cv = S.c;
-    else if (e.estado !== 'aturdido') cv = Math.floor(t * 12 + e.angulo * 3) % 2 ? S.a : S.b;
+    else if (e.estado !== 'aturdido' || e.ciego) cv = Math.floor(t * 12 + e.angulo * 3) % 2 ? S.a : S.b;
     const x = sx - Math.floor(w / 2) + ox, y = sy - h + 2 + oy;
     ctx.drawImage(cv, x, y);
     if (e.flash > 0) { ctx.globalAlpha = 0.85; ctx.drawImage(S.blanco, x, y); ctx.globalAlpha = 1; }
@@ -447,7 +454,7 @@ const Dibujo = {
     }
     if (e.escudo > 0) { ctx.globalAlpha = 0.85; ctx.drawImage(SP.burbuja, sx - 13, sy - 20); ctx.globalAlpha = 1; }
     if (e.estado === 'aturdido') {
-      ctx.fillStyle = '#ffe07a';
+      ctx.fillStyle = e.ciego ? (Math.floor(t * 10) % 2 ? '#ffffff' : '#fff6d2') : '#ffe07a';
       for (let i = 0; i < 3; i++) {
         const a = t * 6 + i * 2.09;
         ctx.fillRect(Math.round(sx + Math.cos(a) * 6), Math.round(y - 3 + Math.sin(a) * 2), 1, 1);
@@ -520,7 +527,7 @@ const Dibujo = {
     else if (e.estado === 'preparando') { f = e.tipo === 'ahogado' ? S.arriba : S.quieto[0]; ox = Math.floor(t * 40) % 2; }
     else if (e.estado === 'apuntando') f = S.apunta;
     else if (e.estado === 'atacando') f = e.tipo === 'ahogado' ? S.ataque : e.cuchillo ? S.cuchillo : S.lanza;
-    else if (e.anda && e.estado !== 'aturdido' && e.estado !== 'enganchado') f = S.paso[Math.floor(e.paso * (e.tipo === 'ahogado' ? 3.4 : 2.8)) % 4];
+    else if (e.anda && (e.estado !== 'aturdido' || e.ciego) && e.estado !== 'enganchado') f = S.paso[Math.floor(e.paso * (e.tipo === 'ahogado' ? 3.4 : 2.8)) % 4];
     const cv = izq ? f.v : f.n, w = cv.width, corte = agua ? 5 : 0, h = cv.height - corte;
     const x = Math.round(sx - w / 2) + ox, y = sy - cv.height + 2;
     ctx.drawImage(cv, 0, 0, w, h, x, y, w, h);
@@ -538,7 +545,7 @@ const Dibujo = {
     }
     if (e.escudo > 0) { ctx.globalAlpha = 0.85; ctx.drawImage(Juego.SP.burbuja, sx - 15, y - 4, 30, h + 8); ctx.globalAlpha = 1; }
     if (e.estado === 'aturdido') {
-      ctx.fillStyle = '#ffe07a';
+      ctx.fillStyle = e.ciego ? (Math.floor(t * 10) % 2 ? '#ffffff' : '#fff6d2') : '#ffe07a';
       for (let i = 0; i < 3; i++) {
         const a = t * 6 + i * 2.09;
         ctx.fillRect(Math.round(sx + Math.cos(a) * 6), Math.round(y - 3 + Math.sin(a) * 2), 1, 1);
@@ -601,7 +608,7 @@ const Dibujo = {
         ctx.fillRect(sx - 2, sy - 15, 1, 4);
         ctx.fillRect(sx - 1, sy - 11, 3, 1);
         ctx.fillRect(sx + 2, sy - 13, 1, 2);
-      }
+      } else if (p.tipo === 'bengala') this.bengala(ctx, p, sx, sy);
     }
   },
 
@@ -805,7 +812,7 @@ const Dibujo = {
         }
         ctx.globalAlpha = 1;
         ctx.globalCompositeOperation = 'source-over';
-      } else this.efectoJefe(ctx, f, p, t);
+      } else if (!this.efectoHab(ctx, f, p, t)) this.efectoJefe(ctx, f, p, t);
     }
   },
 

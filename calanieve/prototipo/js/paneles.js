@@ -59,6 +59,7 @@ Object.assign(UI, {
   // En el inventario, E o Intro te ponen lo elegido.
   teclaPanel(k) {
     if (this.panel === 'bolsa') return this.teclaBolsa(k);
+    if (this.panel === 'habilidades') return this.teclaHabilidades(k);
     if (this.panel !== 'dialogo') return false;
     if (k === 'enter' || k === ' ' || k === 'e' || k === 'j') { this.seguirDialogo(); return true; }
     const n = '1234'.indexOf(k);
@@ -101,6 +102,12 @@ Object.assign(UI, {
       this.abrir('atributos');
       Sonido.sonar('monedas');
       Juego.aviso('La abuela te devuelve los puntos: repártelos otra vez', '#ffd75e', 3.5);
+      return;
+    }
+    if (r.habilidades) {
+      this.abrir('habilidades');
+      Sonido.sonar('monedas');
+      Juego.aviso('La abuela te devuelve los puntos de habilidad: apréndelas otra vez', '#ffd75e', 3.5);
       return;
     }
     Object.assign(d, r, { i: 0, escrito: 0 });

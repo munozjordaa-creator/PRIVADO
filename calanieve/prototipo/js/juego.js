@@ -106,6 +106,8 @@ const Juego = {
     this.SP.armas.farolBarco = spriteArte(ARTE.armas.farol, MAPA_LATON);
     for (const [k, e] of Object.entries(ARTE.habilidades)) this.SP.habilidades[k] = spriteArte(e);
     this.SP.habilidades.esquiva = sprite(SPR.iconoEsquiva, PAL.icono);
+    // los iconos de las habilidades nuevas y la estrella del botón de habilidades (habilidades.js)
+    for (const [k, ic] of Object.entries(ICONOS_HAB)) this.SP.habilidades[k] = sprite(ic.filas, ic.pal);
     this.SP.bolsa = sprite(SPR.iconoBolsa, PAL.icono);
     this.SP.pausa = sprite(SPR.iconoPausa, PAL.icono);
     this.vestir();
@@ -139,7 +141,10 @@ const Juego = {
       // lo que lleva puesto, hueco a hueco (J.arma es lo que lleva en la mano derecha)
       equipo: this.equipoInicial(), get arma() { return this.equipo.arma; },
       bolsa: [], baul: [], vida: 1, luz: 1, s: null, manoGolpe: 0, invisible: 0,
-      estado: 'normal', t: 0, cdAtaque: 0, cdHab: HABILIDADES.map(() => 0), cdEsquiva: 0, cdPocion: 0, escudo: 0, escudoMax: 0, tEscudo: 0,
+      // habilidades aprendidas (con su rango), puntos para aprender más y las cuatro de la barra (null: hueco libre).
+      // El Remolino se sabe desde el principio; el punto del nivel 1 es para elegir la segunda.
+      habilidades: { remolino: 1 }, puntosHab: 1, barra: ['remolino', null, null, null], habV: null, carga: null,
+      estado: 'normal', t: 0, cdAtaque: 0, cdHab: {}, cdEsquiva: 0, cdPocion: 0, escudo: 0, escudoMax: 0, tEscudo: 0,
       invul: 0, flash: 0, paso: 0, moviendo: false, lento: 0, golpesAncla: 0, objetivo: null, balizaActual: { mapa: 'calanieve', i: 0 }, sinCombate: 10,
       dentroSalida: false,
       golpeHecho: false, impactos: 0, empujeLunge: 0,
@@ -147,7 +152,7 @@ const Juego = {
   },
   empezar(cargar, nombre) {
     this.enemigos = []; this.suelo = []; this.particulas = []; this.numeros = []; this.proyectiles = [];
-    this.efectos = []; this.avisos = []; this.estelas = []; this.cartel = null; this.oferta = null;
+    this.efectos = []; this.avisos = []; this.estelas = []; this.cartel = null; this.oferta = null; this.trampas = []; this.fuegos = [];
     this.mision = 0; this.progreso = 0; this.contador = { cangrejos: 0, elites: 0 };
     this.viaje = null; this.accion = null; this.tiendas = { herrero: [], tendera: [] }; this.registroBalizas = {}; this.semillas = {}; this.jefes = {};
     Mapas.reiniciar();
@@ -164,8 +169,8 @@ const Juego = {
     if (g) this.cambiarMapa(this.J.balizaActual.mapa, this.junto(this.J.balizaActual), true);
     else this.cambiarMapa('calanieve', 'inicio', true);
     // Consejos pendientes: en una partida nueva, todos; en una guardada, los que aún no salieron.
-    const todos = { ataque: true, habilidades: true, bolsa: true, pocion: true, atributos: true, ladrido: true, hablar: true };
-    this.ayuda = g ? Object.assign({ atributos: true, ladrido: true, hablar: true }, g.ayuda || {}) : todos;
+    const todos = { ataque: true, habilidades: true, bolsa: true, pocion: true, atributos: true, ladrido: true, hablar: true, puntosHab: true };
+    this.ayuda = g ? Object.assign({ atributos: true, ladrido: true, hablar: true, puntosHab: true }, g.ayuda || {}) : todos;
     if (!g) {
       this.anunciar('Calanieve', 'El pueblo del faro. Aquí no entra la Bruma', '#ffd75e', 4.5);
       this.aviso(this.tactil() ? 'Arrastra el pulgar por la izquierda para caminar' : 'Camina con WASD o con las flechas', '#f2ece0', 5);
@@ -173,6 +178,8 @@ const Juego = {
     } else {
       this.aviso('Partida recuperada: ' + this.J.nombre + ', nivel ' + this.J.nivel, '#f2ece0', 3);
       if (this.J.puntos > 0) this.aviso('Tienes ' + this.J.puntos + ' puntos de atributo para repartir', '#ffd75e', 4);
+      if (this.J.puntosHab > 0) this.aviso(this.J.puntosHab === 1 ? 'Tienes un punto de habilidad para aprender'
+        : 'Tienes ' + this.J.puntosHab + ' puntos de habilidad para aprender', '#ffd75e', 4);
     }
   },
 
@@ -202,6 +209,7 @@ const Juego = {
     // el Capitán Ahogado espera en la cubierta de su barco, al fondo de la gruta (hasta que lo derrotas)
     if (primera && m.arena && !this.jefes.capitan) this.enemigos.push(this.crearCapitan(m.arena));
     this.particulas = []; this.numeros = []; this.proyectiles = []; this.efectos = []; this.estelas = [];
+    this.trampas = []; this.fuegos = []; J.carga = null;
     this.aplicarBalizas(m);
     const E = (typeof entrada === 'string' ? m.entradas[entrada] : entrada) || m.entradas.inicio || m.inicio;
     J.x = E.x; J.y = E.y;
@@ -607,6 +615,8 @@ const Juego = {
     const J = this.J;
     e.t += dt; e.flash -= dt; e.cdAtaque -= dt; e.cdCuchillo -= dt; e.parpadeo -= dt; e.inmune -= dt;
     if (e.parpadeo < -0.15) e.parpadeo = azarEntre(2, 5);
+    // atrapado en un cepo: no se mueve (ni lo mueven los golpes), aunque puede seguir atacando
+    if (e.raiz > 0) { e.raiz -= dt; e.vx = e.vy = 0; }
     if (e.vx || e.vy) {
       Mundo.mover(e, e.vx * dt, e.vy * dt, e.r);
       const k = Math.pow(0.004, dt);
@@ -626,6 +636,7 @@ const Juego = {
     const andar = (tx, ty, vel) => {
       const ax = tx - e.x, ay = ty - e.y, L = Math.hypot(ax, ay);
       if (L < 0.02) return true;
+      if (e.raiz > 0) { if (Math.abs(ax - ay) > 0.05) e.ladoX = ax - ay > 0 ? 1 : -1; return false; }
       const paso = Math.min(L, vel * dt), x0 = e.x, y0 = e.y;
       Mundo.mover(e, ax / L * paso, ay / L * paso, e.r);
       const hecho = Math.hypot(e.x - x0, e.y - y0);
@@ -724,7 +735,11 @@ const Juego = {
         if (e.t > 2.4) { e.estado = 'persiguiendo'; e.t = 0; }
         break;
       case 'aturdido':
-        if (e.t >= e.aturdidoDur) { e.estado = 'persiguiendo'; e.t = 0; }
+        // cegado por el Destello: da tumbos sin rumbo
+        if (e.ciego) {
+          if (!andar(e.x + Math.cos(e.vagar) * 2, e.y + Math.sin(e.vagar) * 2, 1.2) || Math.random() < dt * 1.5) e.vagar = Math.random() * 6.283;
+        }
+        if (e.t >= e.aturdidoDur) { e.estado = 'persiguiendo'; e.t = 0; e.ciego = false; }
         break;
       case 'volviendo':
         andar(e.hx, e.hy, e.tipo === 'ahogado' ? 2.4 : 3.4);
@@ -783,11 +798,14 @@ const Juego = {
     e.vida -= dano;
     if (J.s.robo > 0 && J.vida > 0) J.vida = Math.min(J.s.vidaMax, J.vida + dano * J.s.robo);
     e.flash = 0.1;
-    this.numero(e.x, e.y, dano, crit ? '#ff9a3a' : '#f2ece0', crit);
-    Sonido.sonar(crit ? 'critico' : 'golpe');
-    this.rafaga(e.x, e.y, crit ? 7 : 4, crit ? ['#ffe07a', '#ff9a3a', '#ffffff'] : ['#ffffff', '#ffe9a0'],
-      { aditivo: true, vmin: 2, vmax: 5, vzmin: 10, vzmax: 50, tmin: 0.1, tmax: 0.25, z: 10 });
-    if (crit) { this.pausaGolpe = 0.05; this.temblor = Math.max(this.temblor, 2); }
+    this.numero(e.x, e.y, dano, o.suave ? (crit ? '#ffb070' : '#ffc890') : crit ? '#ff9a3a' : '#f2ece0', crit && !o.suave);
+    // los golpes suaves (el fuego de las bengalas) no suenan ni paran el juego: serían demasiados
+    if (!o.suave) {
+      Sonido.sonar(crit ? 'critico' : 'golpe');
+      this.rafaga(e.x, e.y, crit ? 7 : 4, crit ? ['#ffe07a', '#ff9a3a', '#ffffff'] : ['#ffffff', '#ffe9a0'],
+        { aditivo: true, vmin: 2, vmax: 5, vzmin: 10, vzmax: 50, tmin: 0.1, tmax: 0.25, z: 10 });
+      if (crit) { this.pausaGolpe = 0.05; this.temblor = Math.max(this.temblor, 2); }
+    }
     if (o.empuje && e.estado !== 'enganchado') {
       const dx = e.x - (o.ox ?? J.x), dy = e.y - (o.oy ?? J.y), d = Math.hypot(dx, dy) || 1;
       e.vx += dx / d * o.empuje * e.peso; e.vy += dy / d * o.empuje * e.peso;
@@ -814,6 +832,7 @@ const Juego = {
     this.contador[clave] = (this.contador[clave] || 0) + 1;
     if (this.contador.cangrejos + (this.contador.ahogados || 0) + (this.contador.contrabandistas || 0) === 2) {
       this.consejo('habilidades', 'Los botones de colores son habilidades: gastan Luz', 'Las teclas 1, 2, 3 y 4 son habilidades: gastan Luz', 5);
+      this.consejoPuntosHab(5.5);
     }
     this.progresoMision('matar', e.tipo);
     if (e.elite) {
@@ -858,7 +877,8 @@ const Juego = {
   actualizarJugador(dt, ord) {
     const J = this.J, s = J.s;
     J.cdAtaque -= dt; J.cdEsquiva -= dt; J.cdPocion -= dt; J.invul -= dt; J.flash -= dt; J.lento -= dt;
-    for (let i = 0; i < J.cdHab.length; i++) J.cdHab[i] -= dt;
+    for (const k in J.cdHab) J.cdHab[k] -= dt;
+    for (const k in J.cdHab) if (J.cdHab[k] <= 0) delete J.cdHab[k];
     if (J.tEscudo > 0 && (J.tEscudo -= dt) <= 0) J.escudo = 0;
     if (J.invisible > 0 && (J.invisible -= dt) <= 0) J.invisible = 0;
     J.t += dt;
@@ -880,7 +900,7 @@ const Juego = {
     if (!seguro) {
       if (ord.pocion) this.beberPocion();
       if (ord.esquivar) this.esquivar(ord.mover);
-      for (let i = 0; i < HABILIDADES.length; i++) if (ord.habilidad[i]) this.lanzar(i);
+      for (let i = 0; i < HUECOS_BARRA; i++) if (ord.habilidad[i]) this.lanzar(i);
     }
 
     let mx = ord.mover[0], my = ord.mover[1], factor = 1;
@@ -895,6 +915,10 @@ const Juego = {
         mx = my = 0;
         break;
       }
+      case 'embistiendo':
+        this.seguirEmbestida(dt);
+        mx = my = 0;
+        break;
       case 'golpeando':
         if (!J.golpeHecho && J.t >= J.impacto) { J.golpeHecho = true; this.resolverGolpe(); }
         if (J.t >= J.durGolpe) { J.estado = 'normal'; J.t = 0; }
@@ -1008,67 +1032,12 @@ const Juego = {
       { vmin: 1, vmax: 3, vzmin: 30, vzmax: 70, g: 160, z: 4, tmin: 0.3, tmax: 0.6 });
   },
   golpeRemolino() {
-    const J = this.J;
+    const J = this.J, v = J.habV || HABILIDADES.remolino.valores(1);
     let tocados = 0;
     for (const e of this.enemigos) {
-      if (this.despierto(e) && this.dist(J, e) <= 2.1 + e.r && this.danar(e, 0.9, { empuje: 4.5, interrumpe: true, habilidad: true })) tocados++;
+      if (this.despierto(e) && this.dist(J, e) <= v.radio + e.r && this.danar(e, v.dano, { empuje: 4.5, interrumpe: true, habilidad: true })) tocados++;
     }
     if (tocados) this.temblor = Math.max(this.temblor, 2);
-  },
-  lanzar(i) {
-    const J = this.J, h = HABILIDADES[i];
-    if (J.estado === 'esquivando' || J.estado === 'muerto') return;
-    if (J.cdHab[i] > 0) { Sonido.sonar('vacio'); return; }
-    if (J.luz < h.coste) {
-      Sonido.sonar('vacio');
-      if (!this.avisos.some(a => a.texto === 'Falta Luz')) this.aviso('Falta Luz', '#ffd75e', 1.2);
-      return;
-    }
-    if (h.id === 'remolino') {
-      J.estado = 'remolino'; J.t = 0; J.impactos = 0;
-      this.efectos.push({ tipo: 'anillo', x: J.x, y: J.y, t: 0, dur: 0.45 });
-      Sonido.sonar('remolino');
-    } else if (h.id === 'rayo') {
-      const obj = this.objetivoCercano(8, J.objetivo);
-      if (obj) { const d = this.dist(J, obj) || 1; this.orientar((obj.x - J.x) / d, (obj.y - J.y) / d); }
-      const [dx, dy] = J.dir, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, largo = 7;
-      J.estado = 'lanzando'; J.t = 0;
-      for (const e of this.enemigos) {
-        if (!this.despierto(e)) continue;
-        const ex = e.x - J.x, ey = e.y - J.y, p = ex * ux + ey * uy;
-        if (p < 0 || p > largo + e.r) continue;
-        if (Math.abs(ex * uy - ey * ux) <= 0.55 + e.r) this.danar(e, 2.2, { empuje: 1.6, interrumpe: true, habilidad: true, luz: true });
-      }
-      this.efectos.push({ tipo: 'rayo', x: J.x, y: J.y, ux, uy, largo, t: 0, dur: 0.38 });
-      for (let k = 0; k < 14; k++) {
-        const p = Math.random() * largo;
-        this.particula(J.x + ux * p, J.y + uy * p, 12 + Math.random() * 6, azarEntre(-0.5, 0.5), azarEntre(-0.5, 0.5), azarEntre(5, 25),
-          azarEntre(0.3, 0.6), Math.random() > 0.5 ? '#fff6d2' : '#ffd75e', { aditivo: true });
-      }
-      Sonido.sonar('rayo');
-      this.temblor = Math.max(this.temblor, 1.5);
-    } else if (h.id === 'gancho') {
-      const obj = this.objetivoCercano(6.5, J.objetivo);
-      if (!obj) {
-        Sonido.sonar('vacio');
-        if (!this.avisos.some(a => a.texto === 'Ningún enemigo cerca')) this.aviso('Ningún enemigo cerca', '#c8c8c8', 1.2);
-        return;
-      }
-      const d = this.dist(J, obj) || 1;
-      this.orientar((obj.x - J.x) / d, (obj.y - J.y) / d);
-      this.proyectiles.push({ tipo: 'gancho', x: J.x, y: J.y, obj, fase: 'ida', t: 0 });
-      J.estado = 'lanzando'; J.t = 0;
-      Sonido.sonar('gancho');
-    } else if (h.id === 'escudo') {
-      // no detiene al personaje: se lanza mientras caminas o atacas
-      J.escudoMax = J.escudo = Math.round(J.s.vidaMax * ESCUDO_LUZ.parte);
-      J.tEscudo = ESCUDO_LUZ.dur;
-      this.efectos.push({ tipo: 'escudo', x: J.x, y: J.y, t: 0, dur: 0.5 });
-      this.rafaga(J.x, J.y, 14, ['#ffe07a', '#fff6d2', '#ffb84a'], { aditivo: true, vmin: 0.5, vmax: 1.6, vzmin: 20, vzmax: 60, z: 4, tmin: 0.4, tmax: 0.8 });
-      Sonido.sonar('escudoLuz');
-    }
-    J.luz -= h.coste;
-    J.cdHab[i] = h.cd;
   },
   esquivar(mov) {
     const J = this.J;
@@ -1190,13 +1159,19 @@ const Juego = {
     const J = this.J;
     J.xp += n;
     let subio = false;
-    while (J.xp >= BAL.xpNivel(J.nivel) && J.nivel < 60) { J.xp -= BAL.xpNivel(J.nivel); J.nivel++; J.puntos += PUNTOS_NIVEL; subio = true; }
+    while (J.xp >= BAL.xpNivel(J.nivel) && J.nivel < 60) {
+      J.xp -= BAL.xpNivel(J.nivel); J.nivel++; J.puntos += PUNTOS_NIVEL; J.puntosHab++; subio = true;
+    }
     if (subio) {
       this.recalcular();
       J.vida = J.s.vidaMax; J.luz = J.s.luzMax;
       Sonido.sonar('nivel');
-      this.anunciar('¡Nivel ' + J.nivel + '!', J.puntos + ' puntos de atributo para repartir', '#ffd75e', 2.6);
+      this.anunciar('¡Nivel ' + J.nivel + '!', `${J.puntos} puntos de atributo y ${J.puntosHab} de habilidad`, '#ffd75e', 2.6);
       this.consejo('atributos', 'Toca tu nivel, arriba a la izquierda, para repartir los puntos', 'Pulsa C o haz clic en tu nivel para repartir los puntos', 6);
+      this.consejoPuntosHab(3);
+      // una habilidad que se puede aprender desde este nivel
+      const nueva = Object.keys(HABILIDADES).find(id => HABILIDADES[id].nivel === J.nivel && !J.habilidades[id]);
+      if (nueva) this.aviso('Ya puedes aprender ' + HABILIDADES[nueva].nombre, RAMAS[HABILIDADES[nueva].rama].borde, 4, 1.5);
       this.efectos.push({ tipo: 'nivel', x: J.x, y: J.y, t: 0, dur: 1.4 });
       this.rafaga(J.x, J.y, 30, ['#ffe07a', '#fff6d2', '#ffb84a'], { aditivo: true, vmin: 0.2, vmax: 1.2, vzmin: 40, vzmax: 120, z: 2, tmin: 0.6, tmax: 1.3 });
       for (const it of J.bolsa) this.ofrecer(it);
@@ -1234,6 +1209,7 @@ const Juego = {
     try {
       localStorage.setItem(CLAVE_GUARDADO, JSON.stringify({
         v: 4, nombre: J.nombre, nivel: J.nivel, xp: J.xp, attr: J.attr, puntos: J.puntos,
+        habilidades: J.habilidades, puntosHab: J.puntosHab, barra: J.barra,
         doblones: J.doblones, pociones: J.pociones, equipo: J.equipo, bolsa: J.bolsa, baul: J.baul,
         mapa: Mundo.id, balizas: this.registroBalizas, balizaActual: J.balizaActual, semillas: this.semillas, jefes: this.jefes,
         mision: this.mision, progreso: this.progreso, contador: this.contador, ayuda: this.ayuda,
@@ -1263,6 +1239,7 @@ const Juego = {
     // Las partidas de la versión 1 subían todos los atributos a la vez: se convierten a puntos ya repartidos.
     for (const a of ATRIBUTOS) J.attr[a.id] = g.attr && g.attr[a.id] ? g.attr[a.id] : ATRIBUTO_INICIAL + g.nivel - 1;
     J.puntos = g.puntos || 0;
+    this.cargarHabilidades(g);
     J.bolsa = g.bolsa || []; J.baul = g.baul || [];
     // hasta la versión 3 solo se guardaba el arma: se conserva y el resto es la ropa de faena del principio
     if (g.equipo) for (const h of HUECOS) J.equipo[h] = g.equipo[h] || null;
@@ -1311,6 +1288,7 @@ const Juego = {
     this.separar();
     this.enemigos = this.enemigos.filter(e => !e.borrar);
     this.actualizarProyectiles(dt);
+    this.actualizarArtilugios(dt);
     for (const o of this.suelo) o.t += dt;
     for (const p of this.particulas) {
       p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz -= p.g * dt;
@@ -1520,13 +1498,15 @@ const Juego = {
           if (d <= v + 0.3) {
             p.x = o.x; p.y = o.y; p.fase = 'vuelta';
             Sonido.sonar('enganche');
-            if (this.danar(o, 0.8, { habilidad: true }) && o.vida > 0 && o.tipo !== 'capitan') { o.estado = 'enganchado'; o.t = 0; o.vx = o.vy = 0; } else p.obj = null;
+            if (this.danar(o, p.dano || 0.8, { habilidad: true }) && o.vida > 0 && o.tipo !== 'capitan') {
+              o.estado = 'enganchado'; o.t = 0; o.vx = o.vy = 0; o.raiz = 0; o.ciego = false;
+            } else p.obj = null;
           } else { p.x += dx / d * v; p.y += dy / d * v; }
         } else {
           const dx = J.x - p.x, dy = J.y - p.y, d = Math.hypot(dx, dy), v = 17 * dt;
           const parada = p.obj ? 1.05 : 0.2;
           if (d <= parada + v || p.t > 1.6) {
-            if (p.obj && p.obj.estado === 'enganchado') { p.obj.estado = 'aturdido'; p.obj.t = 0; p.obj.aturdidoDur = 1.5; }
+            if (p.obj && p.obj.estado === 'enganchado') { p.obj.estado = 'aturdido'; p.obj.t = 0; p.obj.aturdidoDur = p.aturde || 1.5; p.obj.ciego = false; }
             p.fin = true;
           } else {
             const nx = p.x + dx / d * v, ny = p.y + dy / d * v;
@@ -1537,7 +1517,7 @@ const Juego = {
             p.x = nx; p.y = ny;
           }
         }
-      }
+      } else this.moverProyectilHab(p, dt);
     }
     this.proyectiles = this.proyectiles.filter(p => !p.fin);
   },

@@ -164,7 +164,8 @@ function brillo(r, color) {
   let c = _brillos.get(k);
   if (!c) {
     c = crearLienzo(r * 2, r);
-    const x = c.getContext('2d'), g = x.createRadialGradient(r, r / 2, 0, r, r / 2, r);
+    // el degradado se mide con la escala vertical ya puesta: su centro (r, r) cae en (r, r / 2)
+    const x = c.getContext('2d'), g = x.createRadialGradient(r, r, 0, r, r, r);
     const col = hex(color);
     g.addColorStop(0, `rgba(${col[0]},${col[1]},${col[2]},0.55)`);
     g.addColorStop(0.45, `rgba(${col[0]},${col[1]},${col[2]},0.18)`);

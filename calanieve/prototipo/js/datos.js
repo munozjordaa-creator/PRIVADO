@@ -330,15 +330,73 @@ const MISIONES = [
 // El orden de los mapas, para saber por qué salida se va de uno a otro.
 const RUTA_MAPAS = ['calanieve', 'costa', 'cuevas'];
 
-// Las cuatro habilidades de la barra, una por botón alrededor del de ataque (rama = color del botón).
-const HABILIDADES = [
-  { id: 'remolino', nombre: 'Remolino', coste: 20, cd: 2.5, icono: 'remolino', rama: 'acero' },
-  { id: 'rayo', nombre: 'Rayo de Luz', coste: 25, cd: 1.2, icono: 'rayo', rama: 'luz' },
-  { id: 'escudo', nombre: 'Escudo de Luz', coste: 30, cd: 10, icono: 'escudoLuz', rama: 'luz' },
-  { id: 'gancho', nombre: 'Gancho', coste: 10, cd: 4, icono: 'gancho', rama: 'art' },
-];
-// El Escudo de Luz absorbe daño (una parte de la vida máxima) durante unos segundos.
-const ESCUDO_LUZ = { parte: 0.35, dur: 6 };
+// ---------------------------------------------------------------- habilidades (capítulo 5)
+// Diez habilidades en tres ramas. Se aprenden con los puntos de habilidad (uno por nivel) y cada una sube hasta el
+// rango 5. nivel: desde qué nivel se aprende; cada rango más pide dos niveles más. En la barra caben cuatro a la vez.
+// valores(r): lo que hace en el rango r (coste y espera, si cambian con el rango). datos(v, s): cómo se lee en su
+// ficha, con el daño ya calculado con tu arma (s: los números del personaje). El daño es una parte del de tu arma.
+const RANGO_MAX = 5, HUECOS_BARRA = 4;
+const RAMAS = {
+  acero: { nombre: 'Acero', sub: 'Cuerpo a cuerpo', fondo: '#3c2226', borde: '#d8d8e0', texto: '#e8e8f0' },
+  luz: { nombre: 'Luz del Faro', sub: 'Magia de luz', fondo: '#3c3420', borde: '#ffd75e', texto: '#ffe9a0' },
+  art: { nombre: 'Artilugios', sub: 'Trucos y aparatos', fondo: '#1f3532', borde: '#7ad0c0', texto: '#b8f0e4' },
+};
+const ORDEN_RAMAS = ['acero', 'luz', 'art'];
+function numeroCorto(v) { return decimal(v, 1).replace(/,0$/, ''); }
+function segundos(v) { return numeroCorto(v) + ' s'; }
+function casillas(v) { return numeroCorto(v) + ' casillas'; }
+function porcentaje(v) { return Math.round(v * 100) + ' %'; }
+// el daño de una habilidad con el arma que llevas (las de Luz suben con el daño de Luz)
+function danoHab(s, mult, luz = false) { return Math.max(1, Math.round(s.danoBase * mult * (luz ? s.luzDano : 1))); }
+const HABILIDADES = {
+  remolino: { nombre: 'Remolino', corto: 'Remolino', rama: 'acero', nivel: 1, coste: 20, cd: 2.5, icono: 'remolino',
+    texto: 'Giras con el arma y golpeas dos veces todo lo que te rodea.',
+    valores: r => ({ dano: 0.9 + 0.15 * (r - 1), radio: 2.1 + 0.1 * (r - 1) }),
+    datos: (v, s) => [['Daño', '2 × ' + danoHab(s, v.dano)], ['Alcance', casillas(v.radio)]] },
+  embestida: { nombre: 'Embestida', corto: 'Embestida', rama: 'acero', nivel: 4, coste: 20, cd: 5, icono: 'embestida',
+    texto: 'Cargas hacia delante y derribas al primero que se cruce: él y los de al lado quedan aturdidos.',
+    valores: r => ({ dano: 1.2 + 0.2 * (r - 1), aturde: 0.8 + 0.15 * (r - 1), largo: 4.5 }),
+    datos: (v, s) => [['Daño', danoHab(s, v.dano)], ['Aturde', segundos(v.aturde)], ['Carrera', casillas(v.largo)]] },
+  sismico: { nombre: 'Golpe Sísmico', corto: 'Sísmico', rama: 'acero', nivel: 6, coste: 30, cd: 5, icono: 'sismico',
+    texto: 'Golpeas el suelo y una onda de choque avanza en línea recta. La roca la frena.',
+    valores: r => ({ dano: 1.7 + 0.25 * (r - 1), largo: 6 + 0.5 * (r - 1) }),
+    datos: (v, s) => [['Daño', danoHab(s, v.dano)], ['Largo', casillas(v.largo)]] },
+  rayo: { nombre: 'Rayo de Luz', corto: 'Rayo', rama: 'luz', nivel: 1, coste: 25, cd: 1.2, icono: 'rayo',
+    texto: 'Un haz de luz que atraviesa a todos los enemigos que pilla en línea.',
+    valores: r => ({ dano: 2.2 + 0.3 * (r - 1), largo: 7 }),
+    datos: (v, s) => [['Daño de Luz', danoHab(s, v.dano, true)], ['Largo', casillas(v.largo)]] },
+  escudo: { nombre: 'Escudo de Luz', corto: 'Escudo', rama: 'luz', nivel: 2, coste: 30, cd: 10, icono: 'escudoLuz',
+    texto: 'Una capa de luz que se traga el daño unos segundos. Mientras, puedes andar y atacar.',
+    valores: r => ({ parte: 0.35 + 0.05 * (r - 1), dur: 6 }),
+    datos: (v, s) => [['Absorbe', Math.round(s.vidaMax * v.parte) + ' de daño'], ['Dura', segundos(v.dur)]] },
+  destello: { nombre: 'Destello cegador', corto: 'Destello', rama: 'luz', nivel: 4, coste: 25, cd: 9, icono: 'destello',
+    texto: 'Un fogonazo que ciega a quien esté cerca: dan tumbos y no te atacan.',
+    valores: r => ({ dano: 0.5 + 0.1 * (r - 1), ciega: 1.6 + 0.3 * (r - 1), radio: 3.5 }),
+    datos: (v, s) => [['Daño de Luz', danoHab(s, v.dano, true)], ['Ciega', segundos(v.ciega)], ['Alcance', casillas(v.radio)]] },
+  gancho: { nombre: 'Gancho', corto: 'Gancho', rama: 'art', nivel: 1, coste: 10, cd: 4, icono: 'gancho',
+    texto: 'Lanzas un gancho que atrae a un enemigo hacia ti y lo deja aturdido.',
+    valores: r => ({ dano: 0.8 + 0.2 * (r - 1), cd: 4 - 0.3 * (r - 1), aturde: 1.5, alcance: 6.5 }),
+    datos: (v, s) => [['Daño', danoHab(s, v.dano)], ['Aturde', segundos(v.aturde)], ['Alcance', casillas(v.alcance)]] },
+  bengalas: { nombre: 'Bengalas incendiarias', corto: 'Bengalas', rama: 'art', nivel: 2, coste: 25, cd: 6, icono: 'bengala',
+    texto: 'Lanzas una bengala que deja fuego en el suelo y quema a quien lo pise. En el agua se apaga.',
+    valores: r => ({ dps: 0.55 + 0.12 * (r - 1), dur: 4, radio: 1.6 }),
+    datos: (v, s) => [['Fuego', danoHab(s, v.dps) + ' por segundo'], ['Dura', segundos(v.dur)], ['Alcance', casillas(v.radio)]] },
+  trampas: { nombre: 'Trampas', corto: 'Trampas', rama: 'art', nivel: 4, coste: 15, cd: 3, icono: 'cepo',
+    texto: 'Dejas un cepo que atrapa al primero que lo pisa. Desde el rango 3 también explota, como una mina.',
+    valores: r => ({ dano: 1.2 + 0.2 * (r - 1), raiz: 2 + 0.25 * (r - 1), mina: r >= 3 ? 0.8 + 0.15 * (r - 3) : 0, max: 3 }),
+    datos: (v, s) => [['Daño', danoHab(s, v.dano)], ['Atrapa', segundos(v.raiz)],
+      ['Mina', v.mina ? danoHab(s, v.mina) + ' alrededor' : 'desde el rango 3'], ['A la vez', v.max + ' cepos']] },
+  humo: { nombre: 'Bombas de humo', corto: 'Humo', rama: 'art', nivel: 6, coste: 20, cd: 12, icono: 'humo',
+    texto: 'Una nube de humo: desapareces un momento y los enemigos te pierden. Si atacas, te ven.',
+    valores: r => ({ dur: 2 + 0.25 * (r - 1), cd: 12 - (r - 1) }),
+    datos: v => [['Invisible', segundos(v.dur)]] },
+};
+// El orden en que salen en su rama (de arriba abajo): por el nivel en que se aprenden.
+const ARBOL = {
+  acero: ['remolino', 'embestida', 'sismico'],
+  luz: ['rayo', 'escudo', 'destello'],
+  art: ['gancho', 'bengalas', 'trampas', 'humo'],
+};
 
 // Atributos (capítulo 6): empiezas con 10 en cada uno y cada nivel da 5 puntos para repartir.
 const ATRIBUTO_INICIAL = 10, PUNTOS_NIVEL = 5;

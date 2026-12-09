@@ -198,8 +198,9 @@ const VECINOS = {
       'Tu abuelo también volvía siempre con la ropa hecha jirones.',
       'Ese muñeco de nieve lo hice yo. Se parece a tu abuelo, ¿a que sí?',
       'Cuando encuentres ropa buena, tráemela y le coso unas runas.',
+      'Si te arrepientes de alguna habilidad, aquí te la descoso.',
     ],
-    opciones: [['recolocar', 'Recolocar atributos'], ['adios', 'Adiós']],
+    opciones: [['recolocar', 'Recolocar atributos'], ['olvidar', 'Recolocar habilidades'], ['adios', 'Adiós']],
   },
   herrero: {
     nombre: 'Baldomero, el herrero', corto: 'Baldomero', tono: 0.7, cabeza: 0,
@@ -346,6 +347,20 @@ const Vecinos = {
         };
       }
       case 'si': return Juego.recolocar() ? { atributos: true } : sigue('Uy, se me ha enredado el hilo. Vuelve a pedírmelo.');
+      case 'olvidar': {
+        const gastados = Juego.rangosGastados(), coste = Juego.costeOlvidar();
+        if (gastados <= 0 && J.puntosHab > 0) {
+          return { paginas: ['¡Si aún no has gastado ningún punto de habilidad! Toma, elige tú, que eso es gratis.'],
+            opciones: null, alFinal: () => UI.abrir('habilidades') };
+        }
+        if (gastados <= 0) return sigue('Solo sabes el Remolino, y ese no se olvida. Ve a ganar algún nivel y vuelve.');
+        if (J.doblones < coste) return sigue(`Son ${textoDoblones(coste)}, cariño. Desenredar una cabeza cuesta lo suyo.`);
+        return {
+          paginas: [`Te descoso lo aprendido y te devuelvo ${gastados === 1 ? 'el punto' : 'los ' + gastados + ' puntos'} de habilidad por ${textoDoblones(coste)}. El Remolino te lo dejo, que ese lo sabes de siempre. ¿Lo hago?`],
+          opciones: [['siHab', 'Sí, recolócalas'], ['no', 'Mejor no']],
+        };
+      }
+      case 'siHab': return Juego.olvidarHabilidades() ? { habilidades: true } : sigue('Uy, se me ha enredado el hilo. Vuelve a pedírmelo.');
       case 'no': return sigue('Tú sabrás. Aunque esa forma de repartir... en fin.');
     }
     return { cerrar: true };

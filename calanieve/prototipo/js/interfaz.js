@@ -3,11 +3,6 @@
    El inventario está en inventario.js y las pantallas del pueblo, en paneles.js. */
 
 const HIERRO = '#5a5f6b', HIERRO_C = '#8d939f', HIERRO_O = '#2e3038';
-const RAMA = {
-  acero: { fondo: '#3c2226', borde: '#d8d8e0' },
-  luz: { fondo: '#3c3420', borde: '#ffd75e' },
-  art: { fondo: '#1f3532', borde: '#7ad0c0' },
-};
 
 // Círculo de píxeles con relleno y borde (se guarda para no repetirlo cada frame).
 const _circulos = new Map();
@@ -43,6 +38,7 @@ const Entrada = {
     if (UI.tocar(x, y)) { this.punteros.set(id, { tipo: 'ui' }); return; }
     if (Principal.estado !== 'juego' || UI.panel) return;
     const b = UI.botonEn(x, y);
+    if (b && b.hab !== undefined && !Juego.J.barra[b.hab]) { this.punteros.set(id, { tipo: 'ui' }); UI.abrir('habilidades'); return; }
     if (b) {
       this.punteros.set(id, { tipo: 'boton', b });
       b.pulsado = true;
@@ -91,6 +87,7 @@ const Entrada = {
     if (UI.panel && UI.teclaPanel(k)) return;
     if (k === 'b' || k === 'tab') { UI.alternar('bolsa'); return; }
     if (k === 'c') { UI.alternar('atributos'); return; }
+    if (k === 'h') { UI.alternar('habilidades'); return; }
     if (k === 'escape' && UI.panel && UI.panel !== 'pausa') { UI.cerrar(); return; }
     if (k === 'escape' || k === 'p') { UI.alternar('pausa'); return; }
     if (k === 'm') { Sonido.alternar(); return; }
@@ -120,7 +117,7 @@ const Entrada = {
     const P = this.pulsado;
     const o = {
       mover: [wx, wy], atacar: !UI.panel && (this.atacar || T.has('j') || T.has(' ')),
-      habilidad: HABILIDADES.map((h, i) => P.has('hab' + i)), esquivar: P.has('esquivar'), pocion: P.has('pocion'),
+      habilidad: [0, 1, 2, 3].map(i => P.has('hab' + i)), esquivar: P.has('esquivar'), pocion: P.has('pocion'),
       accion: P.has('accion'),
     };
     P.clear();
@@ -144,9 +141,10 @@ const UI = {
       esquivar: { id: 'esquivar', ...pol(295), r: 14 },
       pocion: { id: 'pocion', x: 24, y: H - 120, r: 14 },
     };
-    HABILIDADES.forEach((h, i) => { this.b['hab' + i] = { id: 'hab' + i, ...pol(170 + i * 31), r: 16 }; });
+    for (let i = 0; i < HUECOS_BARRA; i++) this.b['hab' + i] = { id: 'hab' + i, hab: i, ...pol(170 + i * 31), r: 16 };
     for (const k in this.b) if (viejo[k]) this.b[k].pulsado = viejo[k].pulsado;
     this.zonas.nivel = { x: 64, y: 0, w: 86, h: 40 };
+    this.zonas.habilidades = { x: W - 86, y: 0, w: 28, h: 30 };
     this.zonas.bolsa = { x: W - 58, y: 0, w: 30, h: 30 };
     this.zonas.pausa = { x: W - 28, y: 0, w: 28, h: 30 };
   },
@@ -160,7 +158,7 @@ const UI = {
     return mejor;
   },
   abrir(p) {
-    this.panel = p; this.sel = -1; this.selInv = null; this.pagina = 0; this.confirmar = 0; this.prov = {}; this.nota = null;
+    this.panel = p; this.sel = -1; this.selInv = null; this.selHab = null; this.pagina = 0; this.confirmar = 0; this.prov = {}; this.nota = null;
     if (p === 'viaje') this.prepararViajes();
     Entrada.soltarTodo();
     Sonido.sonar('boton');
@@ -180,11 +178,13 @@ const UI = {
     if (this.panel === 'bolsa') { this.tocarBolsa(x, y); return true; }
     if (this.panel === 'pausa') { this.tocarPausa(x, y); return true; }
     if (this.panel === 'atributos') { this.tocarAtributos(x, y); return true; }
+    if (this.panel === 'habilidades') { this.tocarHabilidades(x, y); return true; }
     if (this.tocarPaneles(x, y)) return true;
     if (Juego.viaje) return true;
     if (Juego.accion && dentro(x, y, this.zonas.accion)) { Juego.interactuar(); return true; }
     if (dentro(x, y, this.zonas.nivel)) { this.abrir('atributos'); return true; }
     if (dentro(x, y, this.zonas.bolsa)) { this.abrir('bolsa'); return true; }
+    if (dentro(x, y, this.zonas.habilidades)) { this.abrir('habilidades'); return true; }
     if (dentro(x, y, this.zonas.pausa)) { this.abrir('pausa'); return true; }
     if (Juego.oferta && dentro(x, y, this.zonas.oferta)) { Juego.equipar(Juego.oferta.item, Juego.oferta.hueco); return true; }
     return false;
@@ -228,6 +228,7 @@ const UI = {
     if (J.bolsa.length) Mini.dibujar(ctx, J.bolsa.length, W - 36, 18, J.bolsa.length >= BOLSA_MAX ? '#ff6a6a' : '#ffffff');
     caja(ctx, W - 28, 3, 24, 22, 'rgba(14,10,20,0.8)', '#8a6a32');
     ctx.drawImage(Juego.SP.pausa, W - 23, 7);
+    this.botonHabilidades(ctx, t);
     this.barraElite(ctx);
     this.flechaMision(ctx, t);
     this.avisos(ctx);
@@ -455,19 +456,27 @@ const UI = {
       ctx.fillStyle = '#100c14'; ctx.fillRect(a.x - 8 + i * 6, a.y + 12, 5, 4);
       ctx.fillStyle = i < J.golpesAncla ? '#7ec8e8' : '#2c3a48'; ctx.fillRect(a.x - 7 + i * 6, a.y + 13, 3, 2);
     }
-    // habilidades
-    HABILIDADES.forEach((h, i) => {
-      const s = b['hab' + i], rama = RAMA[h.rama];
+    // habilidades: las cuatro de la barra (un hueco libre se toca para aprender o poner una)
+    for (let i = 0; i < HUECOS_BARRA; i++) {
+      const s = b['hab' + i], id = J.barra[i];
+      if (!id) {
+        ctx.globalAlpha = 0.6;
+        ctx.drawImage(circulo(s.r, '#14101ccc', '#4a4058', 1), s.x - s.r, s.y - s.r);
+        ctx.globalAlpha = 1;
+        Fuente.dibujar(ctx, '+', s.x, s.y - 3, J.puntosHab > 0 && Math.floor(t * 2.5) % 2 ? '#ffd75e' : '#6a6078', null, 1, 'c');
+        continue;
+      }
+      const h = HABILIDADES[id], rama = RAMAS[h.rama], v = Juego.valoresHab(id);
       ctx.drawImage(circulo(s.r, rama.fondo + (s.pulsado ? 'ff' : 'dd'), rama.borde, 2), s.x - s.r, s.y - s.r);
       ctx.drawImage(SP.habilidades[h.icono], s.x - 8, s.y - 8);
-      const cd = Math.max(0, J.cdHab[i]);
-      if (cd > 0) this.sombraCd(ctx, s, cd / h.cd, Math.ceil(cd));
-      else if (J.luz < h.coste) {
+      const cd = Math.max(0, J.cdHab[id] || 0);
+      if (cd > 0) this.sombraCd(ctx, s, Math.min(1, cd / v.cd), Math.ceil(cd));
+      else if (J.luz < v.coste) {
         this.sombraCd(ctx, s, 1, null, 'rgba(20,30,70,0.6)');
-        Mini.dibujar(ctx, h.coste, s.x, s.y + s.r - 6, '#9ac8ff', '#100c14', 'c');
+        Mini.dibujar(ctx, v.coste, s.x, s.y + s.r - 6, '#9ac8ff', '#100c14', 'c');
       }
       if (!this.tactil) Fuente.dibujar(ctx, String(i + 1), s.x + s.r - 4, s.y - s.r - 2, '#f2ece0', '#100c14');
-    });
+    }
     // esquiva y poción
     const e = b.esquivar;
     ctx.drawImage(circulo(e.r, e.pulsado ? '#2a4a6aff' : '#1c2a3add', '#7ad0ff', 2), e.x - e.r, e.y - e.r);
