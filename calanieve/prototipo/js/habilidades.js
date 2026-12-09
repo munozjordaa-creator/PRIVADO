@@ -1,5 +1,5 @@
 'use strict';
-/* Las habilidades (capítulo 5): aprenderlas con los puntos de habilidad (uno por nivel), ponerlas en la barra de cuatro
+/* Las habilidades (capítulo 6): aprenderlas con los puntos de habilidad (uno por nivel), ponerlas en la barra de cuatro
    y lo que hace cada una al usarla. Los datos de las diez están en datos.js. Aquí también se dibujan sus efectos y su
    panel. Se suma al juego (Juego), al dibujo (Dibujo) y a la interfaz (UI). */
 
