@@ -1,5 +1,6 @@
 'use strict';
-/* Controles táctiles (y teclado para probar en el ordenador), la interfaz de juego, la bolsa, los atributos y los menús. */
+/* Controles táctiles (y teclado para probar en el ordenador), la interfaz de juego, los atributos y los menús.
+   El inventario está en inventario.js y las pantallas del pueblo, en paneles.js. */
 
 const HIERRO = '#5a5f6b', HIERRO_C = '#8d939f', HIERRO_O = '#2e3038';
 const RAMA = {
@@ -97,7 +98,7 @@ const Entrada = {
     // E (y, en el pueblo, también J y espacio): hablar, abrir el baúl, viajar... o equipar la mejor arma
     if (k === 'e' || (Mundo.seguro && (k === 'j' || k === ' '))) {
       if (Juego.accion) { this.pulsado.add('accion'); return; }
-      if (k === 'e' && Juego.oferta) { Juego.equipar(Juego.oferta.item); return; }
+      if (k === 'e' && Juego.oferta) { Juego.equipar(Juego.oferta.item, Juego.oferta.hueco); return; }
     }
     if (mapa[k] && !Mundo.seguro) this.pulsado.add(mapa[k]);
   },
@@ -159,7 +160,7 @@ const UI = {
     return mejor;
   },
   abrir(p) {
-    this.panel = p; this.sel = -1; this.confirmar = 0; this.prov = {}; this.nota = null;
+    this.panel = p; this.sel = -1; this.selInv = null; this.pagina = 0; this.confirmar = 0; this.prov = {}; this.nota = null;
     if (p === 'viaje') this.prepararViajes();
     Entrada.soltarTodo();
     Sonido.sonar('boton');
@@ -185,7 +186,7 @@ const UI = {
     if (dentro(x, y, this.zonas.nivel)) { this.abrir('atributos'); return true; }
     if (dentro(x, y, this.zonas.bolsa)) { this.abrir('bolsa'); return true; }
     if (dentro(x, y, this.zonas.pausa)) { this.abrir('pausa'); return true; }
-    if (Juego.oferta && dentro(x, y, this.zonas.oferta)) { Juego.equipar(Juego.oferta.item); return true; }
+    if (Juego.oferta && dentro(x, y, this.zonas.oferta)) { Juego.equipar(Juego.oferta.item, Juego.oferta.hueco); return true; }
     return false;
   },
 
@@ -224,7 +225,7 @@ const UI = {
     // bolsa y pausa
     caja(ctx, W - 56, 3, 24, 22, 'rgba(14,10,20,0.8)', '#8a6a32');
     ctx.drawImage(Juego.SP.bolsa, W - 51, 6);
-    if (J.bolsa.length) Mini.dibujar(ctx, J.bolsa.length, W - 36, 18, '#ffffff');
+    if (J.bolsa.length) Mini.dibujar(ctx, J.bolsa.length, W - 36, 18, J.bolsa.length >= BOLSA_MAX ? '#ff6a6a' : '#ffffff');
     caja(ctx, W - 28, 3, 24, 22, 'rgba(14,10,20,0.8)', '#8a6a32');
     ctx.drawImage(Juego.SP.pausa, W - 23, 7);
     this.barraElite(ctx);
@@ -348,7 +349,7 @@ const UI = {
       ctx.fillRect(Math.round(mx(u)), Math.round(my(v)), e.elite ? 2 : 1, e.elite ? 2 : 1);
     }
     for (const o of Juego.suelo) {
-      if (o.tipo !== 'arma') continue;
+      if (o.tipo !== 'objeto') continue;
       const [u, v] = proy(o.x, o.y);
       ctx.fillStyle = RAREZAS[o.valor.rareza].color;
       ctx.fillRect(Math.round(mx(u)), Math.round(my(v)), 1, 1);
@@ -448,7 +449,7 @@ const UI = {
     // ataque
     const a = b.atacar, fondoA = a.pulsado ? '#4a3a5aee' : '#1e1628cc';
     ctx.drawImage(circulo(a.r, fondoA, '#c8a050', 2), a.x - a.r, a.y - a.r);
-    ctx.drawImage(Juego.iconoArma(J.arma), a.x - 12, a.y - 12);
+    ctx.drawImage(Juego.iconoObjeto(J.arma), a.x - 12, a.y - 12);
     // con el Ancla del Capitán: tres marcas que se llenan hasta la ola del tercer golpe
     if (J.arma.leg === 'ancla') for (let i = 0; i < 3; i++) {
       ctx.fillStyle = '#100c14'; ctx.fillRect(a.x - 8 + i * 6, a.y + 12, 5, 4);
@@ -499,111 +500,21 @@ const UI = {
     this.zonas.oferta = null;
     if (!o || this.panel) return;
     // la caja mide lo que su texto más largo; si no cabe entre el joystick y los botones, se acorta o no sale
-    const nombre = o.item.nombre, max = this.W - 250, mide = c => Math.max(Fuente.ancho(c), Fuente.ancho(nombre), 130) + 40;
-    let cab = this.tactil ? 'Mejor arma: toca para equipar' : 'Mejor arma: pulsa E para equipar';
-    if (mide(cab) > max) cab = this.tactil ? 'Toca para equipar' : 'E: equipar';
+    const nombre = o.item.nombre, max = this.W - 250, mide = c => Math.max(Fuente.ancho(c), Fuente.ancho(nombre), Fuente.ancho(o.mejora), 120) + 40;
+    let cab = this.tactil ? 'Te va mejor: toca para ponértelo' : 'Te va mejor: pulsa E para ponértelo';
+    if (mide(cab) > max) cab = this.tactil ? 'Toca para ponértelo' : 'E: ponértelo';
     const w = mide(cab), h = 34;
     if (w > max) return;
     const x = Math.round(this.W / 2 - w / 2), y = this.H - h - 6, col = RAREZAS[o.item.rareza].color;
     caja(ctx, x, y, w, h, 'rgba(14,10,20,0.92)', col);
-    ctx.drawImage(Juego.iconoArma(o.item), x + 4, y + 5);
+    ctx.drawImage(Juego.iconoObjeto(o.item), x + 4, y + 5);
     Fuente.dibujar(ctx, cab, x + 32, y + 4, '#ffd75e');
     Fuente.dibujar(ctx, nombre, x + 32, y + 13, col);
-    Fuente.dibujar(ctx, `+${decimal(o.mejora)} daño por segundo`, x + 32, y + 23, '#7aff8a');
+    Fuente.dibujar(ctx, o.mejora, x + 32, y + 23, '#7aff8a');
     this.zonas.oferta = { x, y, w, h };
   },
 
-  // ---------------------------------------------------------------- bolsa
-  dibujarBolsa(ctx) {
-    const J = Juego.J, W = this.W, H = this.H, SP = Juego.SP;
-    ctx.fillStyle = 'rgba(6,4,10,0.6)';
-    ctx.fillRect(0, 0, W, H);
-    const pw = Math.min(W - 12, 470), ph = Math.min(H - 12, 258), px = Math.round((W - pw) / 2), py = Math.round((H - ph) / 2);
-    caja(ctx, px, py, pw, ph, 'rgba(18,13,26,0.97)', '#8a6a32');
-    Fuente.dibujar(ctx, 'Bolsa', px + 8, py + 7, '#ffd75e', '#100c14');
-    Fuente.dibujar(ctx, `${J.bolsa.length}/12`, px + 46, py + 7, '#9a8a70');
-    this.zonas.cerrar = { x: px + pw - 30, y: py, w: 30, h: 24 };
-    caja(ctx, px + pw - 22, py + 4, 16, 14, '#3a1418', '#c05050');
-    Fuente.dibujar(ctx, 'X', px + pw - 16, py + 8, '#ffd0d0');
-    // rejilla de la bolsa
-    const gw = 4 * 28 + 3 * 2, gx = px + pw - gw - 8, gy = py + 22;
-    this.zonas.huecos = [];
-    for (let i = 0; i < 12; i++) {
-      const x = gx + (i % 4) * 30, y = gy + Math.floor(i / 4) * 30, it = J.bolsa[i];
-      const borde = i === this.sel ? '#ffffff' : it ? RAREZAS[it.rareza].color : '#3a3048';
-      caja(ctx, x, y, 28, 28, it ? RAREZAS[it.rareza].fondo : RAREZAS.comun.fondo, borde);
-      if (it) {
-        ctx.drawImage(Juego.iconoArma(it), x + 2, y + 2);
-        if (it.nivel > J.nivel) { ctx.fillStyle = 'rgba(120,0,0,0.35)'; ctx.fillRect(x + 1, y + 1, 26, 26); }
-      }
-      this.zonas.huecos.push({ x, y, w: 28, h: 28 });
-    }
-    // atributos
-    const s = J.s, ay = gy + 96;
-    const filas = [['Vida', Math.round(s.vidaMax)], ['Luz', Math.round(s.luzMax)], ['Ataque', s.ataque], ['Defensa', s.defensa],
-      ['Velocidad', s.velocidad], ['Crítico', decimal(s.crit * 100, 0) + ' %'], ['Daño por seg.', decimal(s.dps)], ['Doblones', J.doblones]];
-    filas.forEach(([k, v], i) => {
-      if (ay + i * 11 > py + ph - 10) return;
-      Fuente.dibujar(ctx, k, gx, ay + i * 11, '#b8a8c8');
-      Fuente.dibujar(ctx, String(v), gx + gw, ay + i * 11, '#f2ece0', null, 1, 'd');
-    });
-    // ficha del objeto elegido (o del arma equipada)
-    const it = this.sel >= 0 ? J.bolsa[this.sel] : null;
-    this.ficha(ctx, it || J.arma, !it, px + 8, py + 22, gx - px - 18, ph - 30);
-  },
-  ficha(ctx, it, equipada, x, y, w, h) {
-    this.fichaDatos(ctx, it, equipada, x, y, w, h);
-    const J = Juego.J;
-    this.zonas.equipar = this.zonas.tirar = null;
-    if (equipada) return;
-    const by = y + h - 24, bw = Math.floor((w - 18) / 2);
-    const puede = it.nivel <= J.nivel;
-    caja(ctx, x + 6, by, bw, 18, puede ? '#2a4a2a' : '#2a2a2a', puede ? '#7aff8a' : '#5a5a5a');
-    Fuente.dibujar(ctx, 'Equipar', x + 6 + bw / 2, by + 6, puede ? '#d0ffd0' : '#8a8a8a', null, 1, 'c');
-    caja(ctx, x + 12 + bw, by, bw, 18, '#3a1a1a', '#c05050');
-    Fuente.dibujar(ctx, 'Tirar', x + 12 + bw + bw / 2, by + 6, '#ffd0d0', null, 1, 'c');
-    this.zonas.equipar = puede ? { x: x + 6, y: by, w: bw, h: 18 } : null;
-    this.zonas.tirar = { x: x + 12 + bw, y: by, w: bw, h: 18 };
-  },
-  fichaDatos(ctx, it, equipada, x, y, w, h) {
-    const J = Juego.J, f = FAMILIAS[it.fam], col = RAREZAS[it.rareza].color;
-    caja(ctx, x, y, w, h, 'rgba(26,20,36,0.95)', '#3a3048');
-    let cy = y + 6;
-    if (equipada) { Fuente.dibujar(ctx, 'Arma equipada', x + 6, cy, '#ffd75e'); cy += 12; }
-    caja(ctx, x + 6, cy, 28, 28, it.rareza === 'comun' ? 'rgba(40,32,52,0.9)' : RAREZAS[it.rareza].fondo, col);
-    ctx.drawImage(Juego.iconoArma(it), x + 8, cy + 2);
-    const lineas = Fuente.envolver(it.nombre, w - 50);
-    lineas.slice(0, 2).forEach((l, i) => Fuente.dibujar(ctx, l, x + 40, cy + 2 + i * 10, col));
-    Fuente.dibujar(ctx, `${RAREZAS[it.rareza].nombre} · nivel ${it.nivel}`, x + 40, cy + 3 + Math.min(2, lineas.length) * 10, '#9a90a8');
-    cy += 34;
-    Fuente.dibujar(ctx, f.tipo, x + 6, cy, '#b8a8c8'); cy += 11;
-    const s = Juego.calcular(it);
-    const datos = [['Daño del arma', it.dano], ['Golpes por segundo', decimal(s.velAtq, 2)], ['Daño por segundo', decimal(s.dps)]];
-    for (const [k, v] of datos) {
-      Fuente.dibujar(ctx, k, x + 6, cy, '#f2ece0');
-      Fuente.dibujar(ctx, String(v), x + w - 6, cy, '#f2ece0', null, 1, 'd');
-      cy += 11;
-    }
-    for (const a of it.afijos) { Fuente.dibujar(ctx, AFIJOS[a.id].texto(a.v), x + 6, cy, '#7aa8ff'); cy += 11; }
-    // el poder único de los legendarios, en su color
-    if (it.leg) for (const l of Fuente.envolver(LEGENDARIOS[it.leg].texto, w - 12).slice(0, 2)) { Fuente.dibujar(ctx, l, x + 6, cy, RAREZAS.legendario.color); cy += 10; }
-    if (equipada) return;
-    const dif = s.dps - J.s.dps;
-    cy += 2;
-    Fuente.dibujar(ctx, `${dif >= 0 ? '+' : '-'}${decimal(Math.abs(dif))} daño por segundo`, x + 6, cy, dif >= 0 ? '#7aff8a' : '#ff7a7a');
-    cy += 11;
-    if (it.nivel > J.nivel) Fuente.dibujar(ctx, `Necesitas nivel ${it.nivel}`, x + 6, cy, '#ff7a7a');
-  },
-  tocarBolsa(x, y) {
-    const J = Juego.J, z = this.zonas;
-    if (dentro(x, y, z.cerrar)) { this.cerrar(); return; }
-    const it = this.sel >= 0 ? J.bolsa[this.sel] : null;
-    if (it && dentro(x, y, z.equipar)) { Juego.equipar(it); this.sel = -1; return; }
-    if (it && dentro(x, y, z.tirar)) { Juego.tirar(it); this.sel = -1; Sonido.sonar('boton'); return; }
-    const i = (z.huecos || []).findIndex(r => dentro(x, y, r));
-    if (i >= 0) { this.sel = J.bolsa[i] && this.sel !== i ? i : -1; Sonido.sonar('boton'); return; }
-    this.sel = -1;
-  },
+  // ---------------------------------------------------------------- bolsa: el inventario está en inventario.js
 
   // ---------------------------------------------------------------- atributos
   dibujarAtributos(ctx) {

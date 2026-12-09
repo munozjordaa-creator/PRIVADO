@@ -168,51 +168,131 @@ const BAL = {
   critBase: 0.05,
   critMult: 1.5,
   probObjeto: 0.20,
-  probMagico: 0.25,
+  defensa: n => 4 + 3 * n,
   elite: { vida: 3, xp: 3, dano: 2 },
 };
 
 // ---------------------------------------------------------------- armas (capítulo 8, materiales de la Costa)
+// manos: una o dos. capa: cómo se ve en la mano del personaje (equipo_arte.js).
 const FAMILIAS = {
-  espada: { nombre: 'Machete de hierro viejo', g: 'm', tipo: 'Espada a una mano', icono: 'espada', suelo: 'sueloEspada',
-    vel: 1.35, mult: 1.0, alcance: 1.55, arco: 115, crit: 0 },
-  daga: { nombre: 'Cuchillo de pescador', g: 'm', tipo: 'Daga a una mano', icono: 'daga', suelo: 'sueloDaga',
-    vel: 1.8, mult: 0.78, alcance: 1.35, arco: 85, crit: 0.05 },
-  hacha: { nombre: 'Hacha de leñador', g: 'f', tipo: 'Hacha a dos manos', icono: 'hacha', suelo: 'sueloHacha',
-    vel: 0.95, mult: 1.45, alcance: 1.7, arco: 160, crit: 0 },
-  arpon: { nombre: 'Arpón corto', g: 'm', tipo: 'Arpón a dos manos', icono: 'arpon', suelo: 'sueloArpon',
-    vel: 1.15, mult: 1.15, alcance: 2.4, arco: 50, crit: 0 },
-  ballesta: { nombre: 'Ballesta ligera', g: 'f', tipo: 'Ballesta a distancia', icono: 'ballesta', suelo: 'sueloBallesta',
-    vel: 1.05, mult: 1.05, alcance: 7.5, arco: 0, crit: 0, distancia: true },
+  espada: { nombre: 'Machete de hierro viejo', g: 'm', tipo: 'Espada a una mano', icono: 'espada', suelo: 'sueloEspada', capa: 'espada',
+    manos: 1, vel: 1.35, mult: 1.0, alcance: 1.55, arco: 115, crit: 0 },
+  daga: { nombre: 'Cuchillo de pescador', g: 'm', tipo: 'Daga a una mano', icono: 'daga', suelo: 'sueloDaga', capa: 'daga',
+    manos: 1, vel: 1.8, mult: 0.78, alcance: 1.35, arco: 85, crit: 0.05 },
+  hacha: { nombre: 'Hacha de leñador', g: 'f', tipo: 'Hacha a dos manos', icono: 'hacha', suelo: 'sueloHacha', capa: 'hacha',
+    manos: 2, vel: 0.95, mult: 1.45, alcance: 1.7, arco: 160, crit: 0 },
+  arpon: { nombre: 'Arpón corto', g: 'm', tipo: 'Arpón a dos manos', icono: 'arpon', suelo: 'sueloArpon', capa: 'arpon',
+    manos: 2, vel: 1.15, mult: 1.15, alcance: 2.4, arco: 50, crit: 0 },
+  ballesta: { nombre: 'Ballesta ligera', g: 'f', tipo: 'Ballesta a distancia', icono: 'ballesta', suelo: 'sueloBallesta', capa: 'ballesta',
+    manos: 2, vel: 1.05, mult: 1.05, alcance: 7.5, arco: 0, crit: 0, distancia: true },
 };
 const PESO_FAMILIA = [['espada', 30], ['daga', 20], ['hacha', 18], ['arpon', 17], ['ballesta', 15]];
 
-// Bonificaciones de los objetos mágicos; el adjetivo concuerda con el género del arma.
+// ---------------------------------------------------------------- equipo (capítulo 7)
+// Los trece huecos del personaje. «mano» es la mano izquierda: escudo, farol o una segunda arma de una mano.
+const HUECOS = ['arma', 'mano', 'cabeza', 'hombros', 'pecho', 'capa', 'guantes', 'cinturon', 'pantalones', 'botas', 'amuleto', 'anillo1', 'anillo2'];
+const NOMBRE_HUECO = {
+  arma: 'Arma', mano: 'Mano izquierda', cabeza: 'Cabeza', hombros: 'Hombros', pecho: 'Pecho', capa: 'Capa', guantes: 'Guantes',
+  cinturon: 'Cinturón', pantalones: 'Pantalones', botas: 'Botas', amuleto: 'Amuleto', anillo1: 'Anillo', anillo2: 'Anillo',
+};
+// Las piezas de la Costa, de la ropa de faena al hierro viejo. g: género y número del nombre (para los adjetivos).
+// nivel: desde qué nivel salen. def: cuánta defensa dan (1 = la de un buen pecho). capa y mat: cómo se ven puestas.
+// clase: escudo o farol (los dos van en la mano izquierda). luz: lo que alumbra y potencia la Luz un farol.
+const PIEZAS = {
+  gorro: { hueco: 'cabeza', nombre: 'Gorro de lana', g: 'm', nivel: 1, def: 0.4, capa: 'gorro', mat: 'lana', icono: 'gorro' },
+  capucha: { hueco: 'cabeza', nombre: 'Capucha de cuero', g: 'f', nivel: 3, def: 0.6, capa: 'capucha', mat: 'cueroLiso', icono: 'capucha' },
+  casco: { hueco: 'cabeza', nombre: 'Casco de hierro viejo', g: 'm', nivel: 6, def: 0.8, capa: 'casco', mat: 'hierro', icono: 'casco' },
+  hombrerasCuero: { hueco: 'hombros', nombre: 'Hombreras de cuero', g: 'fp', nivel: 2, def: 0.45, capa: 'hombreras', mat: 'cueroLiso', icono: 'hombreras' },
+  hombrerasHierro: { hueco: 'hombros', nombre: 'Hombreras de hierro viejo', g: 'fp', nivel: 6, def: 0.6, capa: 'hombreras', mat: 'hierro', icono: 'hombreras' },
+  camisa: { hueco: 'pecho', nombre: 'Camisa de lona', g: 'f', nivel: 1, def: 0.6, capa: 'camisa', mat: 'lona', icono: 'camisa' },
+  chaleco: { hueco: 'pecho', nombre: 'Chaleco de cuero', g: 'm', nivel: 3, def: 1.0, capa: 'chaleco', mat: 'cueroLiso', icono: 'chaleco' },
+  cota: { hueco: 'pecho', nombre: 'Cota de hierro viejo', g: 'f', nivel: 6, def: 1.3, capa: 'cota', mat: 'hierro', icono: 'cota' },
+  capote: { hueco: 'capa', nombre: 'Capote de hule', g: 'm', nivel: 2, def: 0.3, capa: 'capa', mat: 'hule', icono: 'capa' },
+  capaCuero: { hueco: 'capa', nombre: 'Capa de cuero', g: 'f', nivel: 5, def: 0.45, capa: 'capa', mat: 'cueroLiso', icono: 'capa' },
+  mitones: { hueco: 'guantes', nombre: 'Mitones de lana', g: 'mp', nivel: 1, def: 0.25, capa: 'mitones', mat: 'lanaAzul', icono: 'mitones' },
+  guantesCuero: { hueco: 'guantes', nombre: 'Guantes de cuero', g: 'mp', nivel: 3, def: 0.4, capa: 'guantes', mat: 'cuero', icono: 'guantes' },
+  manoplas: { hueco: 'guantes', nombre: 'Manoplas de hierro viejo', g: 'fp', nivel: 7, def: 0.55, capa: 'manoplas', mat: 'hierro', icono: 'manoplas' },
+  cinto: { hueco: 'cinturon', nombre: 'Cinto de cuerda', g: 'm', nivel: 1, def: 0.15, capa: 'cinto', mat: 'cuerda', icono: 'cinto' },
+  cinturon: { hueco: 'cinturon', nombre: 'Cinturón de cuero', g: 'm', nivel: 3, def: 0.3, capa: 'cinturon', mat: 'cuero', icono: 'cinturon' },
+  claveteado: { hueco: 'cinturon', nombre: 'Cinturón claveteado', g: 'm', nivel: 7, def: 0.4, capa: 'claveteado', mat: 'cueroOscuro', icono: 'claveteado' },
+  pantalon: { hueco: 'pantalones', nombre: 'Pantalón de faena', g: 'm', nivel: 1, def: 0.5, capa: 'pantalon', mat: 'faena', icono: 'pantalon' },
+  pantalonCuero: { hueco: 'pantalones', nombre: 'Pantalón de cuero', g: 'm', nivel: 4, def: 0.75, capa: 'pantalon', mat: 'cueroLiso', icono: 'pantalon' },
+  grebas: { hueco: 'pantalones', nombre: 'Grebas de hierro viejo', g: 'fp', nivel: 7, def: 0.95, capa: 'grebas', mat: 'hierro', icono: 'grebas' },
+  botasGastadas: { hueco: 'botas', nombre: 'Botas gastadas', g: 'fp', nivel: 1, def: 0.3, capa: 'botas', mat: 'gastado', icono: 'botas' },
+  madrenas: { hueco: 'botas', nombre: 'Madreñas', g: 'fp', nivel: 2, def: 0.4, capa: 'madrenas', mat: 'madera', icono: 'madrenas' },
+  botasCuero: { hueco: 'botas', nombre: 'Botas de cuero', g: 'fp', nivel: 4, def: 0.5, capa: 'botasAltas', mat: 'cuero', icono: 'botas' },
+  botasClavos: { hueco: 'botas', nombre: 'Botas claveteadas', g: 'fp', nivel: 7, def: 0.65, capa: 'claveteadas', mat: 'cueroOscuro', icono: 'botas' },
+  colgante: { hueco: 'amuleto', nombre: 'Colgante de concha', g: 'm', nivel: 1, mat: 'concha', icono: 'colgante' },
+  diente: { hueco: 'amuleto', nombre: 'Diente de ballena', g: 'm', nivel: 4, mat: 'hueso', icono: 'diente' },
+  medalla: { hueco: 'amuleto', nombre: 'Medalla de latón', g: 'f', nivel: 7, mat: 'laton', icono: 'medalla' },
+  anilloCobre: { hueco: 'anillo', nombre: 'Anillo de cobre', g: 'm', nivel: 1, mat: 'cobre', icono: 'anillo' },
+  anilloHueso: { hueco: 'anillo', nombre: 'Anillo de hueso', g: 'm', nivel: 4, mat: 'hueso', icono: 'anillo' },
+  sello: { hueco: 'anillo', nombre: 'Sello de hierro viejo', g: 'm', nivel: 7, mat: 'hierro', icono: 'sello' },
+  escudoTablas: { hueco: 'mano', clase: 'escudo', nombre: 'Escudo de tablas', g: 'm', nivel: 1, def: 1.1, capa: 'escudoTablas', mat: 'madera', icono: 'escudoTablas' },
+  rodela: { hueco: 'mano', clase: 'escudo', nombre: 'Rodela de cuero', g: 'f', nivel: 4, def: 1.3, capa: 'rodela', mat: 'cuero', icono: 'rodela' },
+  escudoHierro: { hueco: 'mano', clase: 'escudo', nombre: 'Escudo de hierro viejo', g: 'm', nivel: 7, def: 1.6, capa: 'escudoHierro', mat: 'hierro', icono: 'escudo', arte: true },
+  farolAceite: { hueco: 'mano', clase: 'farol', nombre: 'Farol de aceite', g: 'm', nivel: 1, luz: 1, capa: 'farol', icono: 'farol', arte: true },
+  farolBarco: { hueco: 'mano', clase: 'farol', nombre: 'Farol de barco', g: 'm', nivel: 6, luz: 1.4, capa: 'farol', icono: 'farolBarco', arte: true },
+};
+// Qué sale cuando cae algo: un arma de cada tres; el resto, armaduras y joyas.
+const PESO_CLASE = [['arma', 30], ['escudo', 6], ['farol', 4], ['cabeza', 7], ['hombros', 5], ['pecho', 8], ['capa', 5], ['guantes', 6],
+  ['cinturon', 5], ['pantalones', 6], ['botas', 7], ['amuleto', 4], ['anillo', 6]];
+// Las joyas siempre traen alguna bonificación: no las hay comunes.
+const SIN_COMUN = new Set(['amuleto', 'anillo']);
+
+// Bonificaciones (capítulo 7): en qué clase de objeto salen y cuánto dan según el nivel.
+// adj: el adjetivo de los objetos mágicos (masculino, femenino, masculino plural, femenino plural).
+const TODAS = ['arma', 'escudo', 'farol', 'cabeza', 'hombros', 'pecho', 'capa', 'guantes', 'cinturon', 'pantalones', 'botas', 'amuleto', 'anillo'];
+const ARMADURA = ['escudo', 'cabeza', 'hombros', 'pecho', 'capa', 'guantes', 'cinturon', 'pantalones', 'botas'];
 const AFIJOS = {
-  afilado: { m: 'afilado', f: 'afilada', texto: v => `+${v} % de daño`, tirar: n => azarEntero(10, 20) },
-  veloz: { m: 'veloz', f: 'veloz', texto: v => `+${v} % de velocidad de ataque`, tirar: n => azarEntero(8, 15) },
-  certero: { m: 'certero', f: 'certera', texto: v => `+${v} % de crítico`, tirar: n => azarEntero(3, 6) },
-  robusto: { m: 'robusto', f: 'robusta', texto: v => `+${v} de vida`, tirar: n => azarEntero(8, 14) + 2 * n },
-  luminoso: { m: 'luminoso', f: 'luminosa', texto: v => `+${v} de Luz máxima`, tirar: n => azarEntero(6, 10) + n },
+  afilado: { adj: ['afilado', 'afilada', 'afilados', 'afiladas'], texto: v => `+${v} % de daño del arma`, en: ['arma'], tirar: () => azarEntero(10, 20) },
+  veloz: { adj: ['veloz', 'veloz', 'veloces', 'veloces'], texto: v => `+${v} % de velocidad de ataque`, en: ['arma', 'guantes', 'anillo'],
+    tirar: (n, c) => c === 'arma' ? azarEntero(8, 15) : azarEntero(4, 8) },
+  certero: { adj: ['certero', 'certera', 'certeros', 'certeras'], texto: v => `+${v} % de crítico`, en: ['arma', 'guantes', 'anillo', 'amuleto', 'cabeza', 'farol'],
+    tirar: () => azarEntero(2, 5) },
+  robusto: { adj: ['robusto', 'robusta', 'robustos', 'robustas'], texto: v => `+${v} de vida`, en: TODAS, tirar: n => azarEntero(8, 14) + 2 * n },
+  luminoso: { adj: ['luminoso', 'luminosa', 'luminosos', 'luminosas'], texto: v => `+${v} de Luz máxima`, en: TODAS, tirar: n => azarEntero(6, 10) + n },
+  reforzado: { adj: ['reforzado', 'reforzada', 'reforzados', 'reforzadas'], texto: v => `+${v} de defensa`, en: ARMADURA, tirar: n => azarEntero(3, 6) + 2 * n },
+  fuerte: { adj: ['fuerte', 'fuerte', 'fuertes', 'fuertes'], texto: v => `+${v} de Ataque`, en: ['arma', 'guantes', 'anillo', 'amuleto', 'hombros', 'escudo', 'pecho'],
+    tirar: n => azarEntero(2, 4) + Math.floor(n / 2) },
+  ligero: { adj: ['ligero', 'ligera', 'ligeros', 'ligeras'], texto: v => `+${v} % de velocidad al andar`, en: ['botas', 'capa', 'pantalones'], tirar: () => azarEntero(4, 8) },
+  voraz: { adj: ['voraz', 'voraz', 'voraces', 'voraces'], texto: v => `+${v} % de robo de vida`, en: ['arma', 'anillo', 'amuleto'], tirar: () => azarEntero(2, 4) },
+  vigoroso: { adj: ['vigoroso', 'vigorosa', 'vigorosos', 'vigorosas'], texto: v => `+${v} de vida por segundo`,
+    en: ['pecho', 'cinturon', 'amuleto', 'anillo', 'escudo', 'cabeza', 'pantalones', 'hombros', 'farol'], tirar: n => azarEntero(1, 2) + Math.floor(n / 4) },
+  afortunado: { adj: ['afortunado', 'afortunada', 'afortunados', 'afortunadas'], texto: v => `+${v} % de doblones`,
+    en: ['anillo', 'amuleto', 'cinturon', 'guantes', 'capa', 'botas'], tirar: () => azarEntero(10, 25) },
+  brillante: { adj: ['brillante', 'brillante', 'brillantes', 'brillantes'], texto: v => `+${v} % de daño de Luz`, en: ['farol', 'amuleto', 'cabeza', 'anillo'],
+    tirar: () => azarEntero(8, 15) },
+  brutal: { adj: ['brutal', 'brutal', 'brutales', 'brutales'], texto: v => `+${v} % de daño crítico`, en: ['arma', 'guantes', 'amuleto'], tirar: () => azarEntero(10, 25) },
 };
 
-// fondo: el color del hueco del objeto en la bolsa. precio: cuánto más vale que uno común.
+// fondo: el color del hueco del objeto en la bolsa. precio: cuánto más vale que uno común. orden: para ordenar.
 const RAREZAS = {
-  comun: { nombre: 'Común', color: '#c8c8c8', fondo: 'rgba(30,24,40,0.9)', precio: 1 },
-  magico: { nombre: 'Mágico', color: '#5f9bff', fondo: 'rgba(30,40,80,0.9)', precio: 2.2 },
-  raro: { nombre: 'Raro', color: '#ecdf45', fondo: 'rgba(62,54,18,0.9)', precio: 4 },
-  legendario: { nombre: 'Legendario', color: '#ff8a1f', fondo: 'rgba(74,36,10,0.9)', precio: 8 },
+  comun: { nombre: 'Común', color: '#c8c8c8', fondo: 'rgba(30,24,40,0.9)', precio: 1, orden: 0 },
+  magico: { nombre: 'Mágico', color: '#5f9bff', fondo: 'rgba(30,40,80,0.9)', precio: 2.2, orden: 1 },
+  raro: { nombre: 'Raro', color: '#ecdf45', fondo: 'rgba(62,54,18,0.9)', precio: 4, orden: 2 },
+  epico: { nombre: 'Épico', color: '#b070f8', fondo: 'rgba(54,26,82,0.9)', precio: 6, orden: 3 },
+  legendario: { nombre: 'Legendario', color: '#ff8a1f', fondo: 'rgba(74,36,10,0.9)', precio: 8, orden: 4 },
 };
-// Los objetos raros llevan tres bonificaciones y un nombre inventado: «Colmillo de la Marea».
-const NOMBRES_RARO = [
-  ['Colmillo', 'Mordisco', 'Aguijón', 'Diente', 'Filo', 'Garra', 'Zarpa', 'Espina', 'Lamento', 'Canto', 'Susurro', 'Rugido'],
-  ['de la Marea', 'del Naufragio', 'de Sal', 'de la Tormenta', 'de Coral', 'del Abismo', 'de la Resaca', 'del Arrecife',
+// Con qué frecuencia sale cada rareza en dificultad Normal (capítulo 7): 1 de cada 4, 15, 60 y 300.
+const FRECUENCIA = { magico: 1 / 4, raro: 1 / 15, epico: 1 / 60, legendario: 1 / 300 };
+// Los raros llevan tres o cuatro bonificaciones y un nombre inventado: «Colmillo de la Marea», «Abrazo de Sal»...
+const NOMBRES_RARO = {
+  arma: ['Colmillo', 'Mordisco', 'Aguijón', 'Diente', 'Filo', 'Garra', 'Zarpa', 'Espina', 'Lamento', 'Canto', 'Susurro', 'Rugido'],
+  armadura: ['Abrazo', 'Amparo', 'Refugio', 'Concha', 'Escama', 'Manto', 'Guarda', 'Muralla', 'Abrigo', 'Caparazón', 'Coraje', 'Vigía'],
+  joya: ['Lágrima', 'Ojo', 'Perla', 'Estrella', 'Destello', 'Eco', 'Latido', 'Suspiro', 'Promesa', 'Recuerdo', 'Nudo', 'Corazón'],
+  final: ['de la Marea', 'del Naufragio', 'de Sal', 'de la Tormenta', 'de Coral', 'del Abismo', 'de la Resaca', 'del Arrecife',
     'de Espuma', 'del Acantilado', 'de la Galerna', 'del Fondo'],
-];
-// Los legendarios tienen nombre propio, números fijos y un poder único (capítulo 8).
+};
+// Los épicos traen cinco bonificaciones (una, el doble de fuerte) y un nombre de una sola palabra: «Rompeolas».
+const NOMBRES_EPICO = ['Rompeolas', 'Galerna', 'Marejada', 'Pleamar', 'Vendaval', 'Temporal', 'Rompiente', 'Mascarón', 'Cormorán',
+  'Leviatán', 'Fanal', 'Bajamar', 'Aguavientos', 'Escollera', 'Centinela', 'Albatros'];
+// Los legendarios tienen nombre propio, números fijos y un poder único (capítulo 9).
 const LEGENDARIOS = {
-  ancla: { nombre: 'Ancla del Capitán Ahogado', fam: 'hacha', icono: 'ancla', suelo: 'sueloAncla', nivel: 10, mult: 1.6,
+  ancla: { nombre: 'Ancla del Capitán Ahogado', fam: 'hacha', icono: 'ancla', suelo: 'sueloAncla', capa: 'ancla', nivel: 10, mult: 1.6,
     afijos: [['afilado', 20], ['robusto', 40]], unico: 'ola', texto: 'Cada tercer golpe lanza una ola que aparta a los enemigos' },
+  fugitivo: { nombre: 'Botas del Fugitivo', fam: 'botasCuero', icono: 'fugitivo', capa: 'fugitivo', mat: 'fugitivo', nivel: 8, def: 1.3,
+    afijos: [['ligero', 12], ['robusto', 30]], unico: 'fugitivo', texto: 'Al esquivar te vuelves invisible un segundo' },
 };
 
 // Los enemigos de la Costa (capítulo 9): cuánto aguantan, pegan y dan comparados con un cangrejo de su nivel.

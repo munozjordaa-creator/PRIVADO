@@ -181,6 +181,10 @@ const Sonido = {
         case 'baul': this.tono(190, 140, 0.28, 'sawtooth', 0.025); this.soplo(0.22, 400, 900, 3, 0.05); this.tono(98, 70, 0.12, 'sine', 0.12, 0.26); break;
         // el botín raro y legendario
         case 'raro': this.tono(659, 988, 0.18, 'triangle', 0.12); this.tono(988, 1319, 0.3, 'sine', 0.08, 0.12); this.tono(1319, 1760, 0.35, 'sine', 0.05, 0.24); break;
+        case 'epico':
+          this.tono(587, 880, 0.2, 'triangle', 0.12); this.tono(880, 1175, 0.32, 'sine', 0.09, 0.12);
+          this.tono(1175, 1480, 0.42, 'sine', 0.07, 0.26); this.soplo(0.5, 2000, 5000, 3, 0.03, 0.1); break;
+        case 'equipar': this.soplo(0.12, 900, 2400, 1.5, 0.08); this.tono(440, 660, 0.06, 'square', 0.04, 0.08); break;
         case 'legendario':
           [523, 659, 784, 1047, 1319].forEach((f, i) => this.tono(f, f * 1.01, 0.5, 'triangle', 0.07, i * 0.07));
           this.soplo(0.9, 2000, 6000, 3, 0.04, 0.25);

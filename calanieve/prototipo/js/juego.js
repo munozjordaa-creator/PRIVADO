@@ -1,5 +1,5 @@
 'use strict';
-/* Reglas del juego: el personaje, Chispa, los cangrejos de bruma, las cuatro habilidades, el botín y la progresión.
+/* Reglas del juego: el personaje, Chispa, los enemigos, las habilidades y la progresión (el equipo está en objetos.js).
    Cada frame, la interfaz entrega unas "órdenes" (moverse, atacar, habilidad...) y el juego las aplica.
    Así, más adelante, las órdenes de un segundo jugador podrán llegar por internet (cooperativo). */
 
@@ -7,7 +7,8 @@ const CLAVE_GUARDADO = 'calanieve-prototipo-v1';
 const DESPIERTOS = new Set(['persiguiendo', 'preparando', 'apuntando', 'atacando', 'huyendo', 'aturdido', 'volviendo', 'enganchado',
   'cargando', 'rugiendo', 'recuperando']);
 const ORDEN_QUIETO = { mover: [0, 0], atacar: false, habilidad: [false, false, false, false], esquivar: false, pocion: false, accion: false };
-const BAUL_MAX = 24, BOLSA_MAX = 12, POCIONES_MAX = 5, PRECIO_POCION = 12;
+// la bolsa: 8 × 6 huecos; el baúl del abuelo: dos páginas de 8 × 6
+const BAUL_MAX = 96, BOLSA_MAX = 48, POCIONES_MAX = 5, PRECIO_POCION = 12;
 let idObjeto = 1;
 
 const Juego = {
@@ -16,7 +17,7 @@ const Juego = {
   avisos: [], cartel: null, oferta: null,
   mision: 0, progreso: 0, contador: { cangrejos: 0, elites: 0 },
   // viaje: el fundido al cambiar de mapa. accion: lo que hay cerca para usar (un vecino, el baúl, una baliza...).
-  viaje: null, accion: null, tienda: [], registroBalizas: {}, saltoCamara: false,
+  viaje: null, accion: null, registroBalizas: {}, saltoCamara: false,
   // semillas: con qué semilla se armaron las cuevas de esta visita. jefes: los jefes ya derrotados.
   semillas: {}, jefes: {},
   SP: null,
@@ -24,20 +25,7 @@ const Juego = {
 
   // ---------------------------------------------------------------- sprites
   prepararSprites() {
-    const P = PAL.jugador, pad = f => ['.'.repeat(f[0].length)].concat(f);
-    const cuerpoArriba = f => f.slice(1, 27).concat([f[26]], f.slice(27));
-    const marcos = (base) => {
-      const b = pad(base);
-      const quieto = [b, moverFilas(b, 1, 10, 1)];
-      const paso = [moverFilas(b, 27, 30, -1, 0, 9), cuerpoArriba(b), moverFilas(b, 27, 30, -1, 10, 19), cuerpoArriba(b)];
-      const hacer = f => { const n = sprite(f, P); return { n, v: voltear(n) }; };
-      return { quieto: quieto.map(hacer), paso: paso.map(hacer) };
-    };
     const blanco = () => [255, 255, 255, 255];
-    const rojo = c => [255, Math.min(255, c[1] * 0.4 + 40), Math.min(255, c[2] * 0.4 + 40), 255];
-    const azul = () => [140, 200, 255, 255];
-    const par = cv => ({ n: cv, v: voltear(cv) });
-    const frente = pad(SPR.jugador), espalda = pad(SPR.jugadorEspalda);
     const cangrejo = (pal) => {
       const a = unirFilas(SPR.pinzasAbiertas, SPR.cangrejoCuerpo, SPR.patasA);
       const b = unirFilas(SPR.pinzasAbiertas, SPR.cangrejoCuerpo, SPR.patasB);
@@ -100,9 +88,8 @@ const Juego = {
     };
     const anilloRojo = anillo(50);
     this.SP = {
-      frente: marcos(SPR.jugador), espalda: marcos(SPR.jugadorEspalda),
-      herido: { frente: par(sprite(frente, P, rojo)), espalda: par(sprite(espalda, P, rojo)) },
-      estela: { frente: par(sprite(frente, P, azul, null)), espalda: par(sprite(espalda, P, azul, null)) },
+      // el personaje se viste con lo que lleva puesto (vestir, en objetos.js)
+      frente: null, espalda: null, herido: {}, estela: {},
       cangrejo: cangrejo(PAL.cangrejo), elite: cangrejo(PAL.cangrejoElite),
       ahogado: { normal: ahogado(PAL.ahogado), elite: ahogado(PAL.ahogadoElite) },
       contrabandista: { normal: contrabandista(PAL.contrabandista), elite: contrabandista(PAL.contrabandistaElite) },
@@ -111,14 +98,17 @@ const Juego = {
       chispa: { quieto: perro(SPR.chispa), pasoA: perro(SPR.chispaPasoA), pasoB: perro(SPR.chispaPasoB), sentada: perro(SPR.chispaSentada), ladra: perro(SPR.chispaLadra) },
     };
     for (const [k, f] of Object.entries(FAMILIAS)) this.SP.suelo[k] = sprite(SPR[f.suelo], PAL.suelo);
-    for (const L of Object.values(LEGENDARIOS)) this.SP.suelo[L.suelo] = sprite(SPR[L.suelo], PAL.suelo);
+    for (const L of Object.values(LEGENDARIOS)) if (L.suelo) this.SP.suelo[L.suelo] = sprite(SPR[L.suelo], PAL.suelo);
     this.SP.suelo.pocion = sprite(SPR.sueloPocion, PAL.suelo);
     this.SP.suelo.doblones = sprite(SPR.sueloMonedas, PAL.suelo);
     for (const [k, e] of Object.entries(ARTE.armas)) this.SP.armas[k] = spriteArte(e);
+    // el farol de barco es el farol de aceite, pero de latón
+    this.SP.armas.farolBarco = spriteArte(ARTE.armas.farol, MAPA_LATON);
     for (const [k, e] of Object.entries(ARTE.habilidades)) this.SP.habilidades[k] = spriteArte(e);
     this.SP.habilidades.esquiva = sprite(SPR.iconoEsquiva, PAL.icono);
     this.SP.bolsa = sprite(SPR.iconoBolsa, PAL.icono);
     this.SP.pausa = sprite(SPR.iconoPausa, PAL.icono);
+    this.vestir();
   },
   // Sin sangre: al caer, el cangrejo se vuelve una silueta de bruma que se deshace con un tramado.
   disolver(base) {
@@ -146,8 +136,9 @@ const Juego = {
       x: 0, y: 0, r: 0.3, dir: [1, -0.2], vista: 'frente', volteado: true,
       nombre: '', nivel: 1, xp: 0, doblones: 12, pociones: 3, puntos: 0,
       attr: Object.fromEntries(ATRIBUTOS.map(a => [a.id, ATRIBUTO_INICIAL])),
-      arma: { fam: 'espada', nombre: 'Machete oxidado', rareza: 'comun', nivel: 1, dano: 9, afijos: [], id: 0 },
-      bolsa: [], baul: [], vida: 1, luz: 1, s: null,
+      // lo que lleva puesto, hueco a hueco (J.arma es lo que lleva en la mano derecha)
+      equipo: this.equipoInicial(), get arma() { return this.equipo.arma; },
+      bolsa: [], baul: [], vida: 1, luz: 1, s: null, manoGolpe: 0, invisible: 0,
       estado: 'normal', t: 0, cdAtaque: 0, cdHab: HABILIDADES.map(() => 0), cdEsquiva: 0, cdPocion: 0, escudo: 0, escudoMax: 0, tEscudo: 0,
       invul: 0, flash: 0, paso: 0, moviendo: false, lento: 0, golpesAncla: 0, objetivo: null, balizaActual: { mapa: 'calanieve', i: 0 }, sinCombate: 10,
       dentroSalida: false,
@@ -158,13 +149,14 @@ const Juego = {
     this.enemigos = []; this.suelo = []; this.particulas = []; this.numeros = []; this.proyectiles = [];
     this.efectos = []; this.avisos = []; this.estelas = []; this.cartel = null; this.oferta = null;
     this.mision = 0; this.progreso = 0; this.contador = { cangrejos: 0, elites: 0 };
-    this.viaje = null; this.accion = null; this.tienda = []; this.registroBalizas = {}; this.semillas = {}; this.jefes = {};
+    this.viaje = null; this.accion = null; this.tiendas = { herrero: [], tendera: [] }; this.registroBalizas = {}; this.semillas = {}; this.jefes = {};
     Mapas.reiniciar();
     this.J = this.nuevoJugador();
     const g = cargar ? this.leerGuardado() : null;
     if (g) this.aplicarGuardado(g);
     this.J.nombre = this.J.nombre || nombre || NOMBRES_NIETO[0];
     this.recalcular();
+    this.vestir();
     this.J.vida = this.J.s.vidaMax;
     this.J.luz = this.J.s.luzMax;
     this.chispa = this.nuevaChispa();
@@ -326,17 +318,6 @@ const Juego = {
     else if (a.tipo === 'cofre') this.abrirCofre(a.cofre);
     return true;
   },
-  // Los cofres de las cuevas: doblones, alguna poción y armas (más y mejores en el de la sala del tesoro).
-  abrirCofre(c) {
-    if (c.abierto) return;
-    c.abierto = true;
-    this.accion = null;
-    Sonido.sonar('cofre');
-    this.rafaga(c.x, c.y, 16, ['#ffe07a', '#fff6d2', '#c8962a'], { aditivo: true, vmin: 0.4, vmax: 1.8, vzmin: 30, vzmax: 80, z: 8, tmin: 0.4, tmax: 0.9 });
-    this.soltar('doblones', Math.round((c.rico ? 40 : 18) + c.nivel * azarEntero(3, 6)), c.x, c.y);
-    if (c.rico || Math.random() < 0.5) this.soltar('pocion', 1, c.x, c.y);
-    for (let k = 0, n = c.rico ? 3 : 2; k < n; k++) this.soltar('arma', this.generarArma(c.nivel, c.rico ? 0.8 : 0.55), c.x, c.y);
-  },
   acariciar() {
     const C = this.chispa;
     if (C.ladra > 0) return;
@@ -354,23 +335,14 @@ const Juego = {
     if (C.enCasa) { [C.x, C.y] = Mundo.mapa.casaChispa; C.quieta = 5; C.derecha = false; }
     else this.acercarChispa();
   },
-  // Lo que vende el herrero: seis armas de tu nivel (una de cada diez, mágica... bueno, tres de cada diez).
-  surtir() {
-    const J = this.J;
-    this.tienda = [];
-    for (let i = 0; i < 6; i++) this.tienda.push(this.generarArma(Math.max(1, J.nivel + azarEntero(-1, 1)), 0.3));
-    this.tienda.sort((a, b) => a.nivel - b.nivel || (a.rareza === b.rareza ? 0 : a.rareza === 'comun' ? -1 : 1));
-  },
-  precioCompra(it) { return Math.round((12 + 6 * it.nivel) * RAREZAS[it.rareza].precio); },
-  precioVenta(it) { return Math.max(1, Math.floor(this.precioCompra(it) / 4)); },
-  // Devuelve un texto si no se puede (para que lo diga el herrero), o null si se ha hecho.
-  comprar(it) {
-    const J = this.J, p = this.precioCompra(it), i = this.tienda.indexOf(it);
+  // Devuelve un texto si no se puede (para que lo diga el vendedor), o null si se ha hecho.
+  comprar(it, tienda = 'herrero') {
+    const J = this.J, lista = this.tiendas[tienda], p = this.precioCompra(it), i = lista.indexOf(it);
     if (i < 0) return 'Eso ya no está';
     if (J.doblones < p) return 'Te faltan ' + textoDoblones(p - J.doblones);
     if (J.bolsa.length >= BOLSA_MAX) return 'Tu bolsa está llena';
     J.doblones -= p;
-    this.tienda.splice(i, 1);
+    lista.splice(i, 1);
     J.bolsa.push(it);
     Sonido.sonar('monedas');
     this.ofrecer(it);
@@ -386,7 +358,7 @@ const Juego = {
     Sonido.sonar('monedas');
     this.guardar();
   },
-  // Mueve un arma de la bolsa al baúl o al revés. Devuelve false si no cabe.
+  // Mueve un objeto de la bolsa al baúl o al revés. Devuelve false si no cabe.
   moverBaul(it) {
     const J = this.J;
     let de = J.bolsa, a = J.baul, max = BAUL_MAX;
@@ -474,31 +446,6 @@ const Juego = {
     // si ya está en el punto más cercano, apunta al siguiente
     if (k < ruta.length - 1 && (md < 3 || this.dist(J, ruta[k + 1]) < this.dist(ruta[k], ruta[k + 1]))) k++;
     return ruta[k];
-  },
-
-  // ---------------------------------------------------------------- estadísticas (capítulo 15)
-  calcular(arma) {
-    const J = this.J, f = FAMILIAS[arma.fam], A = J.attr;
-    const af = id => arma.afijos.filter(x => x.id === id).reduce((s, x) => s + x.v, 0);
-    const vel = BAL.velBonus(A.velocidad);
-    const danoArma = arma.dano * (1 + af('afilado') / 100);
-    const s = {
-      ataque: A.ataque, defensa: A.defensa, velocidad: A.velocidad, vidaAttr: A.vida, luzAttr: A.luz,
-      vidaMax: BAL.vidaMax(J.nivel, A.vida) + af('robusto'),
-      luzMax: BAL.luzMax(A.luz) + af('luminoso'),
-      velMov: 5.2 * (1 + vel), velBonus: vel,
-      velAtq: f.vel * (1 + vel) * (1 + af('veloz') / 100),
-      crit: BAL.critBase + f.crit + af('certero') / 100,
-      danoArma, danoBase: danoArma * (1 + A.ataque / 100), bruma: 1 + 0.005 * A.luz,
-    };
-    s.dps = s.danoBase * s.velAtq * (1 + s.crit * (BAL.critMult - 1));
-    return s;
-  },
-  recalcular() {
-    const J = this.J;
-    J.s = this.calcular(J.arma);
-    J.vida = Math.min(J.vida, J.s.vidaMax);
-    J.luz = Math.min(J.luz, J.s.luzMax);
   },
 
   // ---------------------------------------------------------------- atributos
@@ -667,7 +614,7 @@ const Juego = {
       if (Math.abs(e.vx) + Math.abs(e.vy) < 0.05) e.vx = e.vy = 0;
     }
     const dx = J.x - e.x, dy = J.y - e.y, d = Math.hypot(dx, dy) || 0.001;
-    const vivo = J.estado !== 'muerto';
+    const vivo = J.estado !== 'muerto' && !(J.invisible > 0);
     const rapido = e.mods.includes('rapido') ? 1.35 : 1;
     if (e.mods.includes('escudo') && this.despierto(e)) {
       e.tEscudo -= dt;
@@ -827,11 +774,14 @@ const Juego = {
       this.rafaga(e.x, e.y, 3, '#c080ff', { aditivo: true, tmin: 0.15, tmax: 0.3, z: 10 });
       return false;
     }
-    const crit = Math.random() < J.s.crit;
-    let dano = J.s.danoBase * mult * azarEntre(0.9, 1.1) * J.s.bruma;
-    if (crit) dano *= BAL.critMult;
+    // el golpe normal es de la mano que ataca; las habilidades usan la media de las dos armas
+    const g = o.habilidad ? J.s : J.s.golpes[J.manoGolpe] || J.s.golpes[0];
+    const crit = Math.random() < g.crit;
+    let dano = g.danoBase * mult * azarEntre(0.9, 1.1) * J.s.bruma * (o.luz ? J.s.luzDano : 1);
+    if (crit) dano *= J.s.critMult;
     dano = Math.max(1, Math.round(dano));
     e.vida -= dano;
+    if (J.s.robo > 0 && J.vida > 0) J.vida = Math.min(J.s.vidaMax, J.vida + dano * J.s.robo);
     e.flash = 0.1;
     this.numero(e.x, e.y, dano, crit ? '#ff9a3a' : '#f2ece0', crit);
     Sonido.sonar(crit ? 'critico' : 'golpe');
@@ -910,6 +860,7 @@ const Juego = {
     J.cdAtaque -= dt; J.cdEsquiva -= dt; J.cdPocion -= dt; J.invul -= dt; J.flash -= dt; J.lento -= dt;
     for (let i = 0; i < J.cdHab.length; i++) J.cdHab[i] -= dt;
     if (J.tEscudo > 0 && (J.tEscudo -= dt) <= 0) J.escudo = 0;
+    if (J.invisible > 0 && (J.invisible -= dt) <= 0) J.invisible = 0;
     J.t += dt;
     if (J.estado === 'muerto') {
       if (J.t > 2.8) this.reaparecer();
@@ -921,6 +872,7 @@ const Juego = {
     // en el pueblo te recuperas enseguida; fuera, poco a poco si no luchas
     if (seguro) J.vida = Math.min(s.vidaMax, J.vida + s.vidaMax * 0.25 * dt);
     else if (J.sinCombate > 4) J.vida = Math.min(s.vidaMax, J.vida + s.vidaMax * 0.04 * dt);
+    if (s.regen) J.vida = Math.min(s.vidaMax, J.vida + s.regen * dt);
 
     this.accion = this.buscarAccion();
     if (this.accion && this.accion.tipo === 'hablar') this.consejo('hablar', 'Toca el botón grande para hablar', 'Pulsa E (o J) para hablar', 4);
@@ -1005,18 +957,21 @@ const Juego = {
     const J = this.J, s = J.s;
     if (obj) { const d = this.dist(J, obj) || 1; this.orientar((obj.x - J.x) / d, (obj.y - J.y) / d); }
     else if (Math.hypot(mov[0], mov[1]) > 0.1) { const L = Math.hypot(mov[0], mov[1]); this.orientar(mov[0] / L, mov[1] / L); }
-    J.estado = 'golpeando'; J.t = 0;
-    J.durGolpe = Math.min(0.32, 0.62 / s.velAtq);
+    // con un arma en cada mano, los golpes se alternan
+    J.manoGolpe = s.dual ? (J.manoGolpe + 1) % 2 : 0;
+    const g = s.golpes[J.manoGolpe];
+    J.estado = 'golpeando'; J.t = 0; J.invisible = 0;
+    J.durGolpe = Math.min(0.32, 0.62 / g.velAtq);
     J.impacto = J.durGolpe * 0.42;
     J.golpeHecho = false;
-    J.cdAtaque = 1 / s.velAtq;
-    const fam = FAMILIAS[J.arma.fam];
+    J.cdAtaque = 1 / g.velAtq;
+    const fam = FAMILIAS[g.fam];
     if (fam.distancia) return;
     Sonido.sonar('tajo');
-    this.efectos.push({ tipo: 'tajo', x: J.x, y: J.y, ang: Math.atan2(J.dir[1], J.dir[0]), arco: fam.arco, radio: fam.alcance * 0.85, t: 0, dur: J.durGolpe * 0.9 });
+    this.efectos.push({ tipo: 'tajo', x: J.x, y: J.y, ang: Math.atan2(J.dir[1], J.dir[0]), arco: fam.arco, radio: fam.alcance * 0.85, t: 0, dur: J.durGolpe * 0.9, izquierda: J.manoGolpe === 1 });
   },
   resolverGolpe() {
-    const J = this.J, fam = FAMILIAS[J.arma.fam];
+    const J = this.J, fam = FAMILIAS[J.s.golpes[J.manoGolpe].fam];
     if (fam.distancia) {
       const obj = this.objetivoCercano(8.5, J.objetivo);
       let dx = J.dir[0], dy = J.dir[1];
@@ -1056,7 +1011,7 @@ const Juego = {
     const J = this.J;
     let tocados = 0;
     for (const e of this.enemigos) {
-      if (this.despierto(e) && this.dist(J, e) <= 2.1 + e.r && this.danar(e, 0.9, { empuje: 4.5, interrumpe: true })) tocados++;
+      if (this.despierto(e) && this.dist(J, e) <= 2.1 + e.r && this.danar(e, 0.9, { empuje: 4.5, interrumpe: true, habilidad: true })) tocados++;
     }
     if (tocados) this.temblor = Math.max(this.temblor, 2);
   },
@@ -1082,7 +1037,7 @@ const Juego = {
         if (!this.despierto(e)) continue;
         const ex = e.x - J.x, ey = e.y - J.y, p = ex * ux + ey * uy;
         if (p < 0 || p > largo + e.r) continue;
-        if (Math.abs(ex * uy - ey * ux) <= 0.55 + e.r) this.danar(e, 2.2, { empuje: 1.6, interrumpe: true });
+        if (Math.abs(ex * uy - ey * ux) <= 0.55 + e.r) this.danar(e, 2.2, { empuje: 1.6, interrumpe: true, habilidad: true, luz: true });
       }
       this.efectos.push({ tipo: 'rayo', x: J.x, y: J.y, ux, uy, largo, t: 0, dur: 0.38 });
       for (let k = 0; k < 14; k++) {
@@ -1123,6 +1078,18 @@ const Juego = {
     if (L > 0.1) this.orientar(dir[0], dir[1]);
     J.estado = 'esquivando'; J.t = 0; J.esqDir = dir; J.invul = Math.max(J.invul, 0.3); J.cdEsquiva = 0.9;
     Sonido.sonar('esquiva');
+    // Botas del Fugitivo: al esquivar te vuelves invisible un segundo y los enemigos te pierden
+    if (J.equipo.botas && J.equipo.botas.leg === 'fugitivo') this.ocultar(1);
+  },
+  // Invisible: los enemigos te pierden la pista y vuelven a su sitio (atacar te descubre).
+  ocultar(seg) {
+    const J = this.J;
+    J.invisible = Math.max(J.invisible, seg);
+    this.rafaga(J.x, J.y, 10, ['#b8b0c8', '#8a8296', '#e4e0ec'], { vmin: 0.3, vmax: 1.2, vzmin: 6, vzmax: 20, g: -10, z: 10, tmin: 0.4, tmax: 0.8, tam: 2 });
+    for (const e of this.enemigos) {
+      if (e.tipo === 'capitan' || !this.despierto(e) || e.estado === 'muriendo' || e.estado === 'enganchado') continue;
+      e.estado = 'volviendo'; e.t = 0; e.cuchillo = false;
+    }
   },
   beberPocion() {
     const J = this.J;
@@ -1212,118 +1179,12 @@ const Juego = {
     this.guardar();
   },
 
-  // ---------------------------------------------------------------- botín
-  // rareza: si se pide una en concreto ('raro'); si no, mágico con probabilidad probMagico y si no, común.
-  generarArma(nivel, probMagico, rareza = null) {
-    const fam = elegirPeso(PESO_FAMILIA), F = FAMILIAS[fam];
-    let base = F.nombre;
-    if (fam === 'espada' && nivel >= 4 && Math.random() < 0.5) base = 'Sable de contrabandista';
-    if (!rareza) rareza = Math.random() < probMagico ? 'magico' : 'comun';
-    let dano = BAL.danoArma(nivel) * F.mult * azarEntre(0.9, 1.1);
-    const ids = Object.keys(AFIJOS).sort(() => Math.random() - 0.5), afijos = [];
-    const n = rareza === 'raro' ? 3 : rareza === 'magico' ? (Math.random() < 0.35 ? 2 : 1) : 0;
-    for (let k = 0; k < n; k++) afijos.push({ id: ids[k], v: AFIJOS[ids[k]].tirar(nivel) });
-    let nombre = base;
-    if (rareza === 'magico') nombre = base + ' ' + AFIJOS[afijos[0].id][F.g];
-    if (rareza === 'raro') {
-      // los raros pegan algo más y tienen nombre propio: «Colmillo de la Marea»
-      dano *= azarEntre(1.05, 1.15);
-      nombre = NOMBRES_RARO[0][azarEntero(0, NOMBRES_RARO[0].length - 1)] + ' ' + NOMBRES_RARO[1][azarEntero(0, NOMBRES_RARO[1].length - 1)];
-    }
-    return { fam, nombre, rareza, nivel, dano: Math.max(1, Math.round(dano)), afijos, id: idObjeto++ };
-  },
-  // Un objeto legendario: siempre el mismo nombre, los mismos números y su poder único.
   // Tras vencer al Capitán, la Bruma se retira de la Costa: sin zona morada ni enemigos reforzados por ella.
   despejarCosta(m) {
     m.despejada = !!this.jefes.capitan;
     m.bruma = !m.despejada;
     Mundo.bruma = m.bruma;
   },
-  // El dibujo de un arma: los legendarios tienen el suyo (el Ancla), el resto el de su familia.
-  iconoArma(it) { return this.SP.armas[it.leg ? LEGENDARIOS[it.leg].icono : FAMILIAS[it.fam].icono]; },
-  crearLegendario(id) {
-    const L = LEGENDARIOS[id];
-    return { fam: L.fam, nombre: L.nombre, rareza: 'legendario', leg: id, nivel: L.nivel, dano: Math.round(BAL.danoArma(L.nivel) * L.mult),
-      afijos: L.afijos.map(([a, v]) => ({ id: a, v })), id: idObjeto++ };
-  },
-  soltar(tipo, valor, x, y) {
-    let tx = x, ty = y;
-    for (let k = 0; k < 10; k++) {
-      const a = Math.random() * 6.283, r = 0.4 + Math.random() * 1.1, cx = x + Math.cos(a) * r, cy = y + Math.sin(a) * r;
-      if (Mundo.libre(cx, cy, 0.2) && Mundo.terreno(cx, cy) >= 2) { tx = cx; ty = cy; break; }
-    }
-    this.suelo.push({ tipo, valor, x: tx, y: ty, x0: x, y0: y, t: 0, noRecoger: false });
-    if (this.suelo.length > 70) {
-      const i = this.suelo.findIndex(o => o.tipo !== 'arma' || o.valor.rareza === 'comun');
-      if (i >= 0) this.suelo.splice(i, 1);
-    }
-    if (tipo === 'arma') Sonido.sonar({ magico: 'magico', raro: 'raro', legendario: 'legendario' }[valor.rareza] || 'objeto');
-  },
-  soltarBotin(e) {
-    const bruma = this.enBruma(e.x, e.y);
-    if (e.elite || Math.random() < 0.5) this.soltar('doblones', Math.round((azarEntero(2, 5) + e.nivel * azarEntero(1, 3)) * (e.elite ? 3 : 1)), e.x, e.y);
-    if (Math.random() < (e.elite ? 0.4 : 0.07)) this.soltar('pocion', 1, e.x, e.y);
-    const n = e.elite ? azarEntero(1, 3) : (Math.random() < BAL.probObjeto * (bruma ? 1.5 : 1) ? 1 : 0);
-    for (let k = 0; k < n; k++) this.soltar('arma', this.generarArma(e.nivel, bruma ? 0.4 : BAL.probMagico), e.x, e.y);
-  },
-  recoger() {
-    const J = this.J;
-    for (const o of this.suelo) {
-      if (o.t < 0.45 || o.recogido) continue;
-      const d = this.dist(J, o);
-      if (o.noRecoger) { if (d > 1.6) o.noRecoger = false; continue; }
-      if (o.tipo !== 'arma' && d < 1.8 && d > 0.5) { o.x += (J.x - o.x) * 0.25; o.y += (J.y - o.y) * 0.25; }
-      if (d > (o.tipo === 'arma' ? 1 : 0.8) || J.estado === 'muerto') continue;
-      if (o.tipo === 'doblones') {
-        J.doblones += o.valor; o.recogido = true;
-        this.numero(J.x, J.y, '+' + o.valor, '#f2d23c', false, 30);
-        Sonido.sonar('monedas');
-      } else if (o.tipo === 'pocion') {
-        if (J.pociones >= 5) continue;
-        J.pociones++; o.recogido = true;
-        Sonido.sonar('recoger');
-        this.aviso('Poción', '#ff7a7a', 1.4);
-      } else if (o.tipo === 'arma') {
-        if (J.bolsa.length >= 12) {
-          if (!this.avisos.some(a => a.texto.startsWith('Bolsa llena'))) this.aviso('Bolsa llena: tira algo desde la bolsa', '#ff7a7a', 2);
-          continue;
-        }
-        J.bolsa.push(o.valor); o.recogido = true;
-        Sonido.sonar('recoger');
-        this.aviso(o.valor.nombre, RAREZAS[o.valor.rareza].color, 2.4);
-        this.consejo('bolsa', 'Toca la bolsa, arriba a la derecha, para ver tus armas', 'Pulsa B para abrir la bolsa y ver tus armas', 5);
-        this.ofrecer(o.valor);
-        this.guardar();
-      }
-    }
-    this.suelo = this.suelo.filter(o => !o.recogido);
-  },
-  ofrecer(item) {
-    const J = this.J;
-    if (item.nivel > J.nivel) return;
-    const mejora = this.calcular(item).dps - J.s.dps;
-    if (mejora > 0.05 && (!this.oferta || this.calcular(this.oferta.item).dps < this.calcular(item).dps)) this.oferta = { item, mejora, t: 7 };
-  },
-  equipar(item) {
-    const J = this.J, i = J.bolsa.indexOf(item);
-    if (i < 0 || item.nivel > J.nivel) return false;
-    J.bolsa[i] = J.arma;
-    J.arma = item;
-    this.recalcular();
-    if (this.oferta && this.oferta.item === item) this.oferta = null;
-    Sonido.sonar('recoger');
-    this.guardar();
-    return true;
-  },
-  tirar(item) {
-    const J = this.J, i = J.bolsa.indexOf(item);
-    if (i < 0) return;
-    J.bolsa.splice(i, 1);
-    this.suelo.push({ tipo: 'arma', valor: item, x: J.x + 0.3, y: J.y + 0.3, x0: J.x, y0: J.y, t: 0.5, noRecoger: true });
-    if (this.oferta && this.oferta.item === item) this.oferta = null;
-    this.guardar();
-  },
-
   // ---------------------------------------------------------------- experiencia y misiones
   ganarXP(n) {
     const J = this.J;
@@ -1352,10 +1213,7 @@ const Juego = {
       this.aviso('Misión cumplida: ' + m.texto, '#ffd75e', 3.5);
       if (m.doblones) this.aviso('+' + textoDoblones(m.doblones), '#f2d23c', 3.5);
       J.doblones += m.doblones;
-      if (m.arma) {
-        const a = this.generarArma(J.nivel, 1);
-        this.soltar('arma', a, J.x, J.y);
-      }
+      if (m.arma) this.soltar('objeto', this.generarObjeto(J.nivel, { clase: 'arma', rareza: m.tipo === 'elite' ? 'raro' : 'magico' }), J.x, J.y);
       this.mision++;
       this.progreso = 0;
       const sig = MISIONES[this.mision];
@@ -1375,8 +1233,8 @@ const Juego = {
     this.anotarBalizas();
     try {
       localStorage.setItem(CLAVE_GUARDADO, JSON.stringify({
-        v: 3, nombre: J.nombre, nivel: J.nivel, xp: J.xp, attr: J.attr, puntos: J.puntos,
-        doblones: J.doblones, pociones: J.pociones, arma: J.arma, bolsa: J.bolsa, baul: J.baul,
+        v: 4, nombre: J.nombre, nivel: J.nivel, xp: J.xp, attr: J.attr, puntos: J.puntos,
+        doblones: J.doblones, pociones: J.pociones, equipo: J.equipo, bolsa: J.bolsa, baul: J.baul,
         mapa: Mundo.id, balizas: this.registroBalizas, balizaActual: J.balizaActual, semillas: this.semillas, jefes: this.jefes,
         mision: this.mision, progreso: this.progreso, contador: this.contador, ayuda: this.ayuda,
       }));
@@ -1385,7 +1243,7 @@ const Juego = {
   leerGuardado() {
     try {
       const g = JSON.parse(localStorage.getItem(CLAVE_GUARDADO));
-      if (!g || ![1, 2, 3].includes(g.v)) return null;
+      if (!g || ![1, 2, 3, 4].includes(g.v)) return null;
       return g.v < 3 ? this.convertirGuardado(g) : g;
     } catch (e) { return null; }
   },
@@ -1405,8 +1263,23 @@ const Juego = {
     // Las partidas de la versión 1 subían todos los atributos a la vez: se convierten a puntos ya repartidos.
     for (const a of ATRIBUTOS) J.attr[a.id] = g.attr && g.attr[a.id] ? g.attr[a.id] : ATRIBUTO_INICIAL + g.nivel - 1;
     J.puntos = g.puntos || 0;
-    J.arma = g.arma; J.bolsa = g.bolsa || []; J.baul = g.baul || [];
-    for (const it of [J.arma, ...J.bolsa, ...J.baul]) idObjeto = Math.max(idObjeto, (it.id || 0) + 1);
+    J.bolsa = g.bolsa || []; J.baul = g.baul || [];
+    // hasta la versión 3 solo se guardaba el arma: se conserva y el resto es la ropa de faena del principio
+    if (g.equipo) for (const h of HUECOS) J.equipo[h] = g.equipo[h] || null;
+    else if (g.arma) J.equipo.arma = g.arma;
+    if (!J.equipo.arma) J.equipo.arma = this.equipoInicial().arma;
+    for (const it of [...HUECOS.map(h => J.equipo[h]), ...J.bolsa, ...J.baul]) {
+      if (!it) continue;
+      if (!it.afijos) it.afijos = [];
+      if (!it.base) {
+        const sable = it.fam === 'espada' && it.nombre.startsWith('Sable');
+        it.base = it.leg || it.rareza === 'comun' ? it.nombre : sable ? 'Sable de contrabandista' : (FAMILIAS[it.fam] || PIEZAS[it.fam] || it).nombre;
+        if (sable) it.capa = 'sable';
+      }
+      idObjeto = Math.max(idObjeto, (it.id || 0) + 1);
+    }
+    const limpiar = l => l.filter(it => it && (FAMILIAS[it.fam] || PIEZAS[it.fam]));
+    J.bolsa = limpiar(J.bolsa); J.baul = limpiar(J.baul);
     this.registroBalizas = g.balizas || {};
     // se reaparece junto a la última baliza tocada, si sigue encendida (la del pueblo siempre lo está)
     const b = g.balizaActual, r = b && this.registroBalizas[b.mapa];
@@ -1647,7 +1520,7 @@ const Juego = {
           if (d <= v + 0.3) {
             p.x = o.x; p.y = o.y; p.fase = 'vuelta';
             Sonido.sonar('enganche');
-            if (this.danar(o, 0.8, {}) && o.vida > 0 && o.tipo !== 'capitan') { o.estado = 'enganchado'; o.t = 0; o.vx = o.vy = 0; } else p.obj = null;
+            if (this.danar(o, 0.8, { habilidad: true }) && o.vida > 0 && o.tipo !== 'capitan') { o.estado = 'enganchado'; o.t = 0; o.vx = o.vy = 0; } else p.obj = null;
           } else { p.x += dx / d * v; p.y += dy / d * v; }
         } else {
           const dx = J.x - p.x, dy = J.y - p.y, d = Math.hypot(dx, dy), v = 17 * dt;

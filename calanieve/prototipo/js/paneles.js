@@ -1,5 +1,5 @@
 'use strict';
-/* Las pantallas del pueblo: hablar con los vecinos, la herrería (comprar y vender), el baúl del abuelo y el viaje
+/* Las pantallas del pueblo: hablar con los vecinos, las tiendas (comprar y vender), el baúl del abuelo y el viaje
    entre balizas. Se suman a la interfaz (UI) de interfaz.js y se dibujan con su misma fuente y sus mismas cajas. */
 
 // Iconos del botón de acción y el corazón de Chispa.
@@ -23,7 +23,7 @@ const IconosAccion = {
 };
 
 Object.assign(UI, {
-  dlg: null, pestana: 'comprar', nota: null, viajes: [],
+  dlg: null, pestana: 'comprar', tienda: 'herrero', pagina: 0, nota: null, viajes: [],
 
   // Avance de la máquina de escribir de los diálogos y de las notas de las tiendas (con el juego en pausa).
   actualizar(dt) {
@@ -56,7 +56,9 @@ Object.assign(UI, {
     else if (this.panel === 'viaje') this.dibujarViaje(ctx);
   },
   // Teclas dentro de los paneles: Enter, espacio o E siguen el diálogo; 1 a 4 eligen una opción.
+  // En el inventario, E o Intro te ponen lo elegido.
   teclaPanel(k) {
+    if (this.panel === 'bolsa') return this.teclaBolsa(k);
     if (this.panel !== 'dialogo') return false;
     if (k === 'enter' || k === ' ' || k === 'e' || k === 'j') { this.seguirDialogo(); return true; }
     const n = '1234'.indexOf(k);
@@ -94,7 +96,7 @@ Object.assign(UI, {
     const d = this.dlg, r = Vecinos.elegir(d.id, op);
     Sonido.sonar('boton');
     if (r.cerrar) { this.cerrar(); return; }
-    if (r.panel) { this.abrir(r.panel); this.pestana = r.pestana || 'comprar'; return; }
+    if (r.panel) { this.abrir(r.panel); this.pestana = r.pestana || 'comprar'; this.tienda = r.tienda || 'herrero'; return; }
     if (r.atributos) {
       this.abrir('atributos');
       Sonido.sonar('monedas');
@@ -165,14 +167,14 @@ Object.assign(UI, {
     }
   },
 
-  // ---------------------------------------------------------------- herrería
+  // ---------------------------------------------------------------- tiendas (la herrería y el puesto de Remedios)
   dibujarTienda(ctx) {
-    const J = Juego.J, W = this.W, H = this.H, SP = Juego.SP, z = this.zonas, compra = this.pestana !== 'vender';
+    const J = Juego.J, W = this.W, H = this.H, z = this.zonas, compra = this.pestana !== 'vender', T = TIENDAS[this.tienda];
     ctx.fillStyle = 'rgba(6,4,10,0.6)';
     ctx.fillRect(0, 0, W, H);
-    const pw = Math.min(W - 12, 470), ph = Math.min(H - 12, 258), px = Math.round((W - pw) / 2), py = Math.round((H - ph) / 2);
+    const pw = Math.min(W - 8, 560), ph = Math.min(H - 8, 232), px = Math.round((W - pw) / 2), py = Math.round((H - ph) / 2);
     caja(ctx, px, py, pw, ph, 'rgba(18,13,26,0.97)', '#8a6a32');
-    Fuente.dibujar(ctx, 'Herrería de Baldomero', px + 8, py + 7, '#ffd75e', '#100c14');
+    Fuente.dibujar(ctx, T.nombre, px + 8, py + 7, '#ffd75e', '#100c14');
     this.cerrarX(ctx, px, py, pw);
     this.monedero(ctx, px + pw - 32, py + 7);
     // pestañas
@@ -183,56 +185,71 @@ Object.assign(UI, {
       Fuente.dibujar(ctx, txt, x + 32, y + 5, activa ? '#ffe9a0' : '#8a8098', null, 1, 'c');
       z.pestanas.push({ id, x, y: y - 2, w: 64, h: 20 });
     });
-    // las armas: las del herrero o las de tu bolsa, con su precio
-    const lista = compra ? Juego.tienda : J.bolsa, n = compra ? Math.max(8, lista.length) : BOLSA_MAX;
-    const gw = 4 * 28 + 3 * 2, gx = px + pw - gw - 8, gy = py + 42;
-    z.huecos = [];
-    for (let i = 0; i < n; i++) {
-      const x = gx + (i % 4) * 30, y = gy + Math.floor(i / 4) * 30, it = lista[i];
-      this.hueco(ctx, x, y, it, i === this.sel);
-      if (it) {
-        const p = compra ? Juego.precioCompra(it) : Juego.precioVenta(it), caro = compra && p > J.doblones;
-        ctx.fillStyle = 'rgba(10,8,14,0.75)';
-        ctx.fillRect(x + 1, y + 20, 26, 7);
-        Mini.dibujar(ctx, p, x + 26, y + 21, caro ? '#ff7a7a' : '#f2d23c', null, 'd');
-      }
-      z.huecos.push({ x, y, w: 28, h: 28 });
+    // lo que vende (o lo que llevas en la bolsa), con su precio
+    const lista = compra ? Juego.tiendas[this.tienda] : J.bolsa, n = compra ? Math.max(16, Math.ceil(lista.length / 8) * 8) : BOLSA_MAX;
+    const gw = 8 * 30 - 2, gx = px + pw - gw - 8, gy = py + 40;
+    z.huecos = this.rejilla(ctx, lista, n, gx, gy, 30, this.sel);
+    lista.forEach((it, i) => {
+      if (i >= n) return;
+      const x = gx + (i % 8) * 30, y = gy + Math.floor(i / 8) * 30;
+      const p = compra ? Juego.precioCompra(it) : Juego.precioVenta(it), caro = compra && p > J.doblones;
+      ctx.fillStyle = 'rgba(10,8,14,0.75)';
+      ctx.fillRect(x + 1, y + 20, 26, 7);
+      Mini.dibujar(ctx, p, x + 26, y + 21, caro ? '#ff7a7a' : '#f2d23c', null, 'd');
+    });
+    if (compra && !lista.length) Fuente.dibujar(ctx, 'Lo he vendido todo. Vuelve otro día.', gx, gy + 66, '#8a8098');
+    // vender de una vez todo lo común de la bolsa
+    z.comunes = null;
+    const comunes = J.bolsa.filter(it => it.rareza === 'comun');
+    if (!compra && comunes.length) {
+      const seguro = this.confirmar > Juego.tiempoReal() && this.sel < 0;
+      z.comunes = this.boton(ctx, gx + gw - 104, py + 20, 104, seguro ? '¿Seguro?' : `Vender comunes`, 'oro', 16);
     }
-    if (compra && !lista.length) Fuente.envolver('Lo he vendido todo. Vuelve otro día.', gw).forEach((l, i) => Fuente.dibujar(ctx, l, gx, gy + 66 + i * 10, '#8a8098'));
-    this.dibujarNota(ctx, gx, gy + Math.ceil(n / 4) * 30 + 4, gw);
     // ficha y botón
-    const it = this.sel >= 0 ? lista[this.sel] : null, fx = px + 8, fy = py + 42, fw = gx - px - 18, fh = ph - 50;
+    const it = this.sel >= 0 ? lista[this.sel] : null, fx = px + 8, fy = py + 40, fw = gx - px - 16, fh = ph - 48;
     z.accionTienda = null;
     if (!it) {
-      this.fichaDatos(ctx, J.arma, true, fx, fy, fw, fh);
-      Fuente.envolver(compra ? 'Toca un arma del herrero para ver qué tal es' : 'Toca un arma de tu bolsa para venderla', fw - 12)
-        .forEach((l, i) => Fuente.dibujar(ctx, l, fx + 6, fy + fh - 26 + i * 10, '#8a8098'));
+      caja(ctx, fx, fy, fw, fh, 'rgba(26,20,36,0.95)', '#3a3048');
+      const txt = compra ? (this.tactil ? 'Toca algo de la tienda para ver qué tal es' : 'Haz clic en algo de la tienda para ver qué tal es')
+        : (this.tactil ? 'Toca algo de tu bolsa para venderlo' : 'Haz clic en algo de tu bolsa para venderlo');
+      Fuente.envolver(txt, fw - 12).forEach((l, i) => Fuente.dibujar(ctx, l, fx + 6, fy + 6 + i * 10, '#8a8098'));
+      if (!compra && comunes.length) {
+        const total = comunes.reduce((t, o) => t + Juego.precioVenta(o), 0);
+        Fuente.envolver(`Tus ${comunes.length} objetos comunes valen ${textoDoblones(total)}.`, fw - 12)
+          .forEach((l, i) => Fuente.dibujar(ctx, l, fx + 6, fy + 36 + i * 10, '#c8b88a'));
+      }
     } else {
-      this.fichaDatos(ctx, it, false, fx, fy, fw, fh);
+      this.ficha(ctx, it, fx, fy, fw, fh, { comparar: true, reservar: 24 });
       const p = compra ? Juego.precioCompra(it) : Juego.precioVenta(it), puede = !compra || p <= J.doblones;
       const seguro = !compra && this.confirmar > Juego.tiempoReal();
-      const txt = seguro ? '¿Seguro? Toca otra vez' : (compra ? 'Comprar · ' : 'Vender · ') + textoDoblones(p), by = fy + fh - 24, bw = fw - 12;
-      caja(ctx, fx + 6, by, bw, 18, puede ? '#3a2a14' : '#2a2a2a', puede ? '#ffd75e' : '#5a5a5a');
-      Fuente.dibujar(ctx, txt, fx + 6 + bw / 2, by + 6, puede ? '#ffe9a0' : '#8a8a8a', null, 1, 'c');
-      z.accionTienda = { x: fx + 6, y: by - 2, w: bw, h: 22 };
+      const txt = seguro ? '¿Seguro? Toca otra vez' : (compra ? 'Comprar · ' : 'Vender · ') + textoDoblones(p);
+      z.accionTienda = this.boton(ctx, fx + 6, fy + fh - 22, fw - 12, txt, puede ? 'oro' : 'apagado');
     }
+    this.dibujarNota(ctx, fx + 6, fy + fh - 34, fw - 12);
   },
   tocarTienda(x, y) {
-    const J = Juego.J, z = this.zonas, compra = this.pestana !== 'vender', lista = compra ? Juego.tienda : J.bolsa;
+    const J = Juego.J, z = this.zonas, compra = this.pestana !== 'vender', lista = compra ? Juego.tiendas[this.tienda] : J.bolsa;
     if (dentro(x, y, z.cerrar)) { this.cerrar(); return; }
     const p = (z.pestanas || []).find(r => dentro(x, y, r));
-    if (p) { if (this.pestana !== p.id) { this.pestana = p.id; this.sel = -1; Sonido.sonar('boton'); } return; }
+    if (p) { if (this.pestana !== p.id) { this.pestana = p.id; this.sel = -1; this.confirmar = 0; Sonido.sonar('boton'); } return; }
+    if (dentro(x, y, z.comunes)) {
+      if (!(this.confirmar > Juego.tiempoReal()) || this.sel >= 0) { this.sel = -1; this.confirmar = Juego.tiempoReal() + 3; Sonido.sonar('boton'); return; }
+      const r = Juego.venderComunes();
+      this.confirmar = 0;
+      this.avisar(`Vendes ${r.n} objetos por ${textoDoblones(r.total)}`, '#f2d23c');
+      return;
+    }
     const it = this.sel >= 0 ? lista[this.sel] : null;
     if (it && dentro(x, y, z.accionTienda)) {
       if (compra) {
-        const no = Juego.comprar(it);
+        const no = Juego.comprar(it, this.tienda);
         if (no) { Sonido.sonar('vacio'); this.avisar(no, '#ff7a7a'); } else this.avisar('Comprado: ' + it.nombre, RAREZAS[it.rareza].color);
       } else {
-        // un legendario no vuelve a caer: se pide un segundo toque antes de venderlo
-        if (it.rareza === 'legendario' && !(this.confirmar > Juego.tiempoReal())) {
+        // lo bueno pide un segundo toque antes de venderlo (un legendario no vuelve a caer)
+        if (RAREZAS[it.rareza].orden >= 2 && !(this.confirmar > Juego.tiempoReal())) {
           this.confirmar = Juego.tiempoReal() + 3;
           Sonido.sonar('boton');
-          this.avisar('Es legendario: no volverás a encontrarlo', RAREZAS.legendario.color);
+          this.avisar(it.leg ? 'Es legendario: quizá no vuelvas a encontrarlo' : 'Toca otra vez para venderlo', RAREZAS[it.rareza].color);
           return;
         }
         const precio = Juego.precioVenta(it);
@@ -249,43 +266,50 @@ Object.assign(UI, {
   },
 
   // ---------------------------------------------------------------- baúl del abuelo
+  // A la izquierda la bolsa (48) y a la derecha el baúl (96, en dos páginas). Un toque pasa el objeto al otro lado.
   dibujarBaul(ctx) {
     const J = Juego.J, W = this.W, H = this.H, z = this.zonas;
     ctx.fillStyle = 'rgba(6,4,10,0.6)';
     ctx.fillRect(0, 0, W, H);
-    const pw = Math.min(W - 12, 400), ph = Math.min(H - 12, 196), px = Math.round((W - pw) / 2), py = Math.round((H - ph) / 2);
+    const pw = Math.min(W - 8, 560), ph = Math.min(H - 8, 232), px = Math.round((W - pw) / 2), py = Math.round((H - ph) / 2);
     caja(ctx, px, py, pw, ph, 'rgba(18,13,26,0.97)', '#8a6a32');
     Fuente.dibujar(ctx, 'Baúl del abuelo Miguel', px + 8, py + 7, '#ffd75e', '#100c14');
     this.cerrarX(ctx, px, py, pw);
-    Fuente.dibujar(ctx, 'Toca un arma para pasarla al otro lado', px + 8, py + 19, '#8a8098');
-    const lado = (lista, max, cols, x, y, titulo) => {
-      Fuente.dibujar(ctx, `${titulo} ${lista.length}/${max}`, x, y, '#b8a8c8');
-      const zonas = [];
-      for (let i = 0; i < max; i++) {
-        const hx = x + (i % cols) * 30, hy = y + 11 + Math.floor(i / cols) * 30;
-        this.hueco(ctx, hx, hy, lista[i], false);
-        zonas.push({ x: hx, y: hy, w: 28, h: 28 });
-      }
-      return zonas;
-    };
-    const bx = px + pw - (6 * 30 - 2) - 8;
-    z.bolsaBaul = lado(J.bolsa, BOLSA_MAX, 4, px + 8, py + 34, 'Bolsa');
-    z.baul = lado(J.baul, BAUL_MAX, 6, bx, py + 34, 'Baúl');
+    const paso = Math.min(30, Math.floor((pw - 28) / 16)), ancho = 8 * paso - 2, gy = py + 36, bx = px + pw - 8 - ancho;
+    const paginas = Math.ceil(BAUL_MAX / 48);
+    this.pagina = Math.min(this.pagina || 0, paginas - 1);
+    Fuente.dibujar(ctx, `Bolsa ${J.bolsa.length}/${BOLSA_MAX}`, px + 8, py + 23, '#b8a8c8');
+    Fuente.dibujar(ctx, `Baúl ${J.baul.length}/${BAUL_MAX}`, bx, py + 23, '#b8a8c8');
+    z.ordenarBolsa = J.bolsa.length > 1 ? this.boton(ctx, px + 8 + ancho - 50, py + 20, 50, 'Ordenar', 'neutro', 12) : null;
+    // las páginas del baúl: < 1/2 >
+    const qx = bx + ancho - 40;
+    z.pagAnt = this.pagina > 0 ? this.boton(ctx, qx, py + 20, 12, '<', 'neutro', 12) : null;
+    Fuente.dibujar(ctx, `${this.pagina + 1}/${paginas}`, qx + 20, py + 23, '#e0d8ec', null, 1, 'c');
+    z.pagSig = this.pagina < paginas - 1 ? this.boton(ctx, qx + 28, py + 20, 12, '>', 'neutro', 12) : null;
+    z.ordenarBaul = J.baul.length > 1 ? this.boton(ctx, qx - 54, py + 20, 50, 'Ordenar', 'neutro', 12) : null;
+    z.bolsaBaul = this.rejilla(ctx, J.bolsa, BOLSA_MAX, px + 8, gy, paso, -1);
+    z.baul = this.rejilla(ctx, J.baul, 48, bx, gy, paso, -1, this.pagina * 48);
     // una flecha entre los dos lados
-    const ax = Math.round((px + 8 + 118 + bx) / 2), ay = py + 90;
+    const ax = Math.round((px + 8 + ancho + bx) / 2), ay = gy + 3 * paso - 2;
     ctx.fillStyle = '#6a5a80';
     for (let k = 0; k < 4; k++) { ctx.fillRect(ax - 6 + k, ay - k, 1, k * 2 + 1); ctx.fillRect(ax + 6 - k, ay - k, 1, k * 2 + 1); }
     ctx.fillRect(ax - 3, ay, 7, 1);
-    this.dibujarNota(ctx, px + 8, py + ph - 14, pw - 16);
+    const ny = py + ph - 12;
+    if (this.nota) this.dibujarNota(ctx, px + 8, ny, pw - 16);
+    else Fuente.dibujar(ctx, this.tactil ? 'Toca un objeto para pasarlo al otro lado' : 'Haz clic en un objeto para pasarlo al otro lado', px + 8, ny, '#8a8098');
   },
   tocarBaul(x, y) {
     const J = Juego.J, z = this.zonas;
     if (dentro(x, y, z.cerrar)) { this.cerrar(); return; }
+    if (dentro(x, y, z.pagAnt)) { this.pagina--; Sonido.sonar('boton'); return; }
+    if (dentro(x, y, z.pagSig)) { this.pagina++; Sonido.sonar('boton'); return; }
+    if (dentro(x, y, z.ordenarBolsa)) { Juego.ordenar(J.bolsa); return; }
+    if (dentro(x, y, z.ordenarBaul)) { Juego.ordenar(J.baul); return; }
     let it = null, alBaul = true;
     const i = (z.bolsaBaul || []).findIndex(r => dentro(x, y, r));
     if (i >= 0) it = J.bolsa[i];
     const k = (z.baul || []).findIndex(r => dentro(x, y, r));
-    if (k >= 0) { it = J.baul[k]; alBaul = false; }
+    if (k >= 0) { it = J.baul[this.pagina * 48 + k]; alBaul = false; }
     if (!it) return;
     if (Juego.moverBaul(it)) this.avisar((alBaul ? 'Al baúl: ' : 'A la bolsa: ') + it.nombre, RAREZAS[it.rareza].color);
     else this.avisar(alBaul ? 'En el baúl no cabe nada más' : 'Tu bolsa está llena', '#ff7a7a');
@@ -352,13 +376,6 @@ Object.assign(UI, {
     const txt = String(Juego.J.doblones), w = Fuente.ancho(txt);
     Fuente.dibujar(ctx, txt, xd, y, '#f2d23c', '#100c14', 1, 'd');
     ctx.drawImage(Juego.SP.suelo.doblones, xd - w - 10, y);
-  },
-  hueco(ctx, x, y, it, elegido) {
-    const borde = elegido ? '#ffffff' : it ? RAREZAS[it.rareza].color : '#3a3048';
-    caja(ctx, x, y, 28, 28, it ? RAREZAS[it.rareza].fondo : RAREZAS.comun.fondo, borde);
-    if (!it) return;
-    ctx.drawImage(Juego.iconoArma(it), x + 2, y + 2);
-    if (it.nivel > Juego.J.nivel) { ctx.fillStyle = 'rgba(120,0,0,0.35)'; ctx.fillRect(x + 1, y + 1, 26, 26); }
   },
   dibujarNota(ctx, x, y, w) {
     const n = this.nota;

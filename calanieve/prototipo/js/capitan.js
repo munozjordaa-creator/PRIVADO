@@ -525,15 +525,15 @@ Object.assign(Juego, {
       if (A.agua !== null) A.subiendo = false;
     }
   },
-  // De cuatro a seis objetos (uno raro seguro y su ancla legendaria), muchos doblones y dos pociones.
+  // De cuatro a seis objetos (su ancla legendaria y uno raro o épico seguro), muchos doblones y dos pociones.
   botinCapitan(e) {
     this.soltar('doblones', azarEntero(170, 240), e.x, e.y);
     this.soltar('doblones', azarEntero(60, 90), e.x, e.y);
     this.soltar('pocion', 1, e.x, e.y);
     this.soltar('pocion', 1, e.x, e.y);
-    const objetos = [this.crearLegendario('ancla'), this.generarArma(e.nivel, 1, 'raro')];
-    for (let n = azarEntero(4, 6); objetos.length < n;) objetos.push(this.generarArma(e.nivel, 0.6, Math.random() < 0.2 ? 'raro' : null));
-    for (const a of objetos) this.soltar('arma', a, e.x, e.y);
+    const objetos = [this.crearLegendario('ancla'), this.generarObjeto(e.nivel, { rareza: Math.random() < 0.25 ? 'epico' : 'raro' })];
+    for (let n = azarEntero(4, 6); objetos.length < n;) objetos.push(this.generarObjeto(e.nivel, { rareza: Math.random() < 0.2 ? 'raro' : 'magico' }));
+    for (const a of objetos) this.soltar('objeto', a, e.x, e.y);
   },
 });
 

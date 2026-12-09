@@ -102,10 +102,10 @@ const Dibujo = {
       const [sx, sy] = this.scr(x, y);
       if (!this.visible(sx, sy)) continue;
       const z = Math.round(Math.sin(Math.PI * p) * 14);
-      const cv = o.tipo === 'arma' ? SP.suelo[o.valor.leg ? LEGENDARIOS[o.valor.leg].suelo : o.valor.fam] : SP.suelo[o.tipo];
-      const rar = o.tipo === 'arma' ? o.valor.rareza : 'comun';
+      const cv = o.tipo === 'objeto' ? Juego.sueloObjeto(o.valor) : SP.suelo[o.tipo];
+      const rar = o.tipo === 'objeto' ? o.valor.rareza : 'comun';
       if (rar !== 'comun') {
-        const r = { magico: 14, raro: 16, legendario: 18 }[rar];
+        const r = { magico: 14, raro: 16, epico: 17, legendario: 18 }[rar];
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = 0.6 + 0.3 * Math.sin(t * 4 + o.x);
         ctx.drawImage(brillo(r, RAREZAS[rar].color), sx - r, sy - Math.round(r * 0.65) - z);
@@ -294,15 +294,16 @@ const Dibujo = {
       o.globalAlpha = Math.min(1, a);
       o.drawImage(m, Math.round(sx - m.width / 2), Math.round(sy - m.height / 2));
     };
-    const [jx, jy] = this.scr(J.x, J.y), rJ = 2 * Math.round(64 + 1.5 * Math.sin(t * 7.3) * Math.sin(t * 2.1));
+    // con un farol en la mano, el personaje alumbra más lejos
+    const [jx, jy] = this.scr(J.x, J.y), rJ = 2 * Math.round((64 + 1.5 * Math.sin(t * 7.3) * Math.sin(t * 2.1)) * (1 + 0.22 * (J.s.farol || 0)));
     luz(jx, jy - 12, rJ, 1);
     for (const b of Mundo.balizas) { const [sx, sy] = this.scr(b.x, b.y); luz(sx, sy - 20, 130, b.brillo); }
     for (const l of Mundo.luces) { const [sx, sy] = this.scr(l.x, l.y); luz(sx, sy - (l.z || 0), 2 * Math.round(l.r * 0.8), this.parpadeo(l.k, t, l.fase)); }
     for (const k of Mundo.cofres) if (!k.abierto) { const [sx, sy] = this.scr(k.x, k.y); luz(sx, sy - 6, 20, 0.5); }
     for (const o of Juego.suelo) {
-      if (o.tipo !== 'arma' || o.valor.rareza === 'comun') continue;
+      if (o.tipo !== 'objeto' || o.valor.rareza === 'comun') continue;
       const [sx, sy] = this.scr(o.x, o.y);
-      luz(sx, sy - 6, { magico: 24, raro: 32, legendario: 40 }[o.valor.rareza], 0.6);
+      luz(sx, sy - 6, { magico: 24, raro: 32, epico: 36, legendario: 40 }[o.valor.rareza], 0.6);
     }
     for (const p of Juego.proyectiles) {
       const [sx, sy] = this.scr(p.x, p.y);
@@ -378,6 +379,8 @@ const Dibujo = {
       return;
     }
     if (J.invul > 0 && J.estado !== 'esquivando' && Math.floor(t * 16) % 2) ctx.globalAlpha = 0.45;
+    // invisible (Botas del Fugitivo, bombas de humo): apenas una silueta que tiembla
+    if (J.invisible > 0) ctx.globalAlpha = 0.22 + 0.08 * Math.sin(t * 20);
     const agua = Mundo.terreno(J.x, J.y) === 1;
     if (agua) {
       const corte = 5;
@@ -400,15 +403,6 @@ const Dibujo = {
       ctx.drawImage(brillo(20, '#ffd75e'), sx - 20, sy - 25);
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1;
-    }
-    // la radiobaliza del cinturón parpadea en rojo si hay un élite cerca
-    if (vista === 'frente' && Juego.enemigos.some(e => e.elite && Juego.despierto(e) && Juego.dist(J, e) < 9) && Math.floor(t * 4) % 2) {
-      const col = volteado ? cv.width - 1 - 13 : 13;
-      ctx.fillStyle = '#ffb0a0';
-      ctx.fillRect(x + col, y + 19, 1, 1);
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.drawImage(brillo(6, '#ff4a3a'), x + col - 6, y + 19 - 3);
-      ctx.globalCompositeOperation = 'source-over';
     }
   },
 
@@ -611,14 +605,14 @@ const Dibujo = {
     }
   },
 
-  // Los objetos raros y legendarios se anuncian desde lejos con un haz de luz de su color que sube del
+  // Los objetos raros, épicos y legendarios se anuncian desde lejos con un haz de luz de su color que sube del
   // suelo (se pinta encima de la oscuridad de las cuevas) y unas chispas que trepan por él.
   hacesBotin(ctx, t) {
     for (const o of Juego.suelo) {
-      if (o.tipo !== 'arma' || (o.valor.rareza !== 'raro' && o.valor.rareza !== 'legendario') || o.t < 0.4) continue;
+      if (o.tipo !== 'objeto' || RAREZAS[o.valor.rareza].orden < 2 || o.t < 0.4) continue;
       const [sx, sy] = this.scr(o.x, o.y);
       if (!this.visible(sx, sy, 90)) continue;
-      const leg = o.valor.rareza === 'legendario', alto = leg ? 72 : 44, col = RAREZAS[o.valor.rareza].color;
+      const leg = o.valor.rareza !== 'raro', alto = { raro: 44, epico: 58, legendario: 72 }[o.valor.rareza], col = RAREZAS[o.valor.rareza].color;
       const k = Math.min(1, (o.t - 0.4) / 0.4) * (0.75 + 0.25 * Math.sin(t * 3 + o.x * 2));
       const [cv, hilo] = this.hazLuz(alto, col);
       ctx.globalCompositeOperation = 'lighter';
@@ -867,7 +861,7 @@ const Dibujo = {
       if (o.t < 0.45) continue;
       const [sx, sy] = this.scr(o.x, o.y);
       if (!this.visible(sx, sy, 0) || Juego.dist(J, o) > 10) continue;
-      if (o.tipo === 'arma') poner(sx, sy - 22, o.valor.nombre, RAREZAS[o.valor.rareza].color);
+      if (o.tipo === 'objeto') poner(sx, sy - 22, o.valor.nombre, RAREZAS[o.valor.rareza].color);
       else if (o.tipo === 'doblones') poner(sx, sy - 18, textoDoblones(o.valor), '#f2e2b0');
       else poner(sx, sy - 18, 'Poción', '#ff8a8a');
     }

@@ -219,8 +219,10 @@ const VECINOS = {
       'Lleva pociones, cariño. La Bruma no avisa.',
       'Saben a algas, pero curan. Como la vida misma.',
       'El pescado es de hoy. Las pociones, de la semana pasada.',
+      'Tengo gorros de lana, madreñas y anillos de la feria. Y faroles, que ahí fuera no se ve nada.',
+      'Esa camisa te queda grande, cariño. Mira lo que tengo colgado.',
     ],
-    opciones: [['adios', 'Adiós']],  // las pociones se añaden según cuántas llevas
+    opciones: [['adios', 'Adiós']],  // las pociones y la ropa se añaden en opciones()
   },
   tabernero: {
     nombre: 'Anselmo, el tabernero', corto: 'Anselmo', tono: 0.85, cabeza: 12,
@@ -301,7 +303,7 @@ const Vecinos = {
     const J = Juego.J, falta = POCIONES_MAX - J.pociones, op = [];
     if (falta > 0) op.push(['pocion', 'Una poción · ' + textoDoblones(PRECIO_POCION)]);
     if (falta > 1) op.push(['llenar', `Llenar (${falta}) · ${textoDoblones(falta * PRECIO_POCION)}`]);
-    op.push(['adios', 'Adiós']);
+    op.push(['ropa', 'Ropa y abalorios'], ['adios', 'Adiós']);
     return op;
   },
   // Lo que dice un vecino al hablarle: { paginas, opciones } o { paginas, alFinal } si es parte de una misión.
@@ -318,8 +320,9 @@ const Vecinos = {
     const J = Juego.J, sigue = texto => ({ paginas: [texto], opciones: this.opciones(id) });
     switch (op) {
       case 'adios': return { cerrar: true };
-      case 'comprar': return { panel: 'tienda', pestana: 'comprar' };
-      case 'vender': return { panel: 'tienda', pestana: 'vender' };
+      case 'comprar': return { panel: 'tienda', pestana: 'comprar', tienda: 'herrero' };
+      case 'vender': return { panel: 'tienda', pestana: 'vender', tienda: 'herrero' };
+      case 'ropa': return { panel: 'tienda', pestana: 'comprar', tienda: 'tendera' };
       case 'rumor': case 'historia': return sigue(this.saludo(id));
       case 'pocion': case 'llenar': {
         const n = Juego.comprarPociones(op === 'pocion' ? 1 : POCIONES_MAX);
