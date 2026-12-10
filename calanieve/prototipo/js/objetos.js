@@ -184,6 +184,18 @@ Object.assign(Juego, {
     const suerte = (e.elite ? 2 : 1) * (bruma ? 1.5 : 1);
     for (let k = 0; k < n; k++) this.soltar('objeto', this.botin(e.nivel, suerte), e.x, e.y);
   },
+  // Un monstruo único suelta mucho más que un élite: doblones, pociones, un objeto raro (a veces épico) y dos mágicos.
+  // La primera vez, además, puede soltar un legendario que aún no tengas (las Botas del Fugitivo, en la Costa).
+  soltarUnico(e, primera) {
+    this.soltar('doblones', this.doblones(azarEntero(60, 90) + e.nivel * azarEntero(4, 7)), e.x, e.y);
+    this.soltar('pocion', 1, e.x, e.y);
+    this.soltar('pocionLuz', 1, e.x, e.y);
+    const objetos = [this.generarObjeto(e.nivel, { rareza: Math.random() < 0.2 ? 'epico' : 'raro' }),
+      this.generarObjeto(e.nivel, { rareza: 'magico' }), this.generarObjeto(e.nivel, { rareza: 'magico' })];
+    const leg = this.legendarioPosible(e.nivel + 1);
+    if (leg && Math.random() < (primera ? 0.35 : 0.12)) objetos.push(this.crearLegendario(leg));
+    for (const it of objetos) this.soltar('objeto', it, e.x, e.y);
+  },
   // Los cofres de las cuevas: doblones, alguna poción y objetos (más y mejores en el de la sala del tesoro,
   // que a veces guarda un legendario).
   abrirCofre(c) {
@@ -234,7 +246,7 @@ Object.assign(Juego, {
         Sonido.sonar('recoger');
         this.aviso(o.valor.nombre, RAREZAS[o.valor.rareza].color, 2.4);
         if (RAREZAS[o.valor.rareza].orden >= RAREZAS.raro.orden) Logros.lograr('raro');
-        if (o.valor.rareza === 'legendario') Logros.lograr('legendario');
+        if (o.valor.rareza === 'legendario') { Logros.lograr('legendario'); this.stats.legendarios++; }
         this.consejo('bolsa', 'Toca la bolsa, arriba a la derecha, para ver tu equipo', 'Pulsa B para abrir el inventario y ver tu equipo', 5);
         this.ofrecer(o.valor);
         this.guardar();

@@ -70,6 +70,7 @@ const Musica = {
     if (this.nivel === 0) return null;
     if (Principal.estado !== 'juego') return 'calanieve';
     if (Juego.tiempoReal() < this.tCalla) return null;
+    if (Escena.activa && Escena.activa.G.silencio) return null;
     // las últimas palabras del Capitán se oyen en silencio, hasta que suena la sirena del faro
     const capitan = Juego.enemigos.find(e => e.tipo === 'capitan');
     if (capitan && capitan.estado === 'muriendo' && !capitan.cerrado) return null;

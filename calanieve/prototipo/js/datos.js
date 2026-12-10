@@ -25,6 +25,39 @@ const SPR = {
     '.CccccCcccccCcccCccC', '..CCCCCCCCCCCCCCCC..', '.....pppP.pppP......', '.....KKKK.KKKK......',
     '.....kkkk.kkkk......', '....kkkkk.kkkkk.....',
   ],
+  // Pinzas de Hierro, el cangrejo gigante de la Costa (monstruo único): andando (a, b) y con las pinzas cerradas (c).
+  pinzasHierro: {
+    a: [
+      '......A.........................A......', '....AHH.........................HHA....', '...AHAA.........................AAHA...',
+      '...AHA...........................AHA...', '..AHA.............................AHA..', 'A.AHA...........E.....E...........AHADA',
+      'D..AA...........e.....e...........AA.DD', 'DD.AAA..........l.....l..........AAA.DD', 'DDD.AAAAA.......l.....l.......AAAAA.DDD',
+      '.DDDAAAAAA......l.....l......AAAAAADDD.', '..DHHHHHAAAk...SlSSSSSlS...kAAAHHHDDD..', '..AAHHHAAAA.SSSkkkkkkSSSSSS.AAAAHHHDA..',
+      '..AAAAAAAAASSkkkkkkkkkkSSSSSAAAAAAAAA..', '..DAAArAAADSSkkkkkkkkkkSSSSSDAAArAAAD..', '..DDAAAAADDSSSSkkkkkkSSSSSSSDDAAAAADD..',
+      '...DDDDDDDSSSSSSSSSSSSSSSSSSSDDDDDDD...', '.....DDDssSSSSSSSSSSSSSSSSSSSssDDD.....', '........sssSSSSSSSSSSSSSSSSSsss........',
+      '.........sssSSSSSSSSSSSSSSSsss.........', '........llsssssSSSSSSSSSsssssll........', '.......lll.lsssssssssssssssl.lll.......',
+      '.......ll..l...sssssssss...l..ll.......', '......ll..l.................l..ll......', '......ll..l.................l..ll......',
+    ],
+    b: [
+      '......A.........................A......', '....AHH.........................HHA....', '...AHAA.........................AAHA...',
+      '...AHA...........................AHA...', '..AHA.............................AHA..', 'A.AHA...........E.....E...........AHADA',
+      'D..AA...........e.....e...........AA.DD', 'DD.AAA..........l.....l..........AAA.DD', 'DDD.AAAAA.......l.....l.......AAAAA.DDD',
+      '.DDDAAAAAA......l.....l......AAAAAADDD.', '..DHHHHHAAAk...SlSSSSSlS...kAAAHHHDDD..', '..AAHHHAAAA.SSSkkkkkkSSSSSS.AAAAHHHDA..',
+      '..AAAAAAAAASSkkkkkkkkkkSSSSSAAAAAAAAA..', '..DAAArAAADSSkkkkkkkkkkSSSSSDAAArAAAD..', '..DDAAAAADDSSSSkkkkkkSSSSSSSDDAAAAADD..',
+      '...DDDDDDDSSSSSSSSSSSSSSSSSSSDDDDDDD...', '.....DDDssSSSSSSSSSSSSSSSSSSSssDDD.....', '........sssSSSSSSSSSSSSSSSSSsss........',
+      '.........sssSSSSSSSSSSSSSSSsss.........', '........llsssssSSSSSSSSSsssssll........', '......ll.lllssssssssssssssslll.ll......',
+      '......l..ll....sssssssss....ll..l......', '.....l..ll...................ll..l.....', '.....l..ll...................ll..l.....',
+    ],
+    c: [
+      '.......................................', '.......................................', '.......................................',
+      '....AAAA.......................AAAA....', '...AHHHH.......................HHDHA...', '...AHAAA........E.....E........AAADD...',
+      '..DDDD..........e.....e..........ADDA..', '..DDAA..........l.....l..........ADDA..', '...DDAAAA.......l.....l.......AAADDA...',
+      '...DDAHAAA......l.....l......AAAHDDA...', '..AHAHHHAAAk...SlSSSSSlS...kAAAHHHAHA..', '..AAHHHAAAA.SSSkkkkkkSSSSSS.AAAAHHHAA..',
+      '..AAAAAAAAASSkkkkkkkkkkSSSSSAAAAAAAAA..', '..DAAArAAADSSkkkkkkkkkkSSSSSDAAArAAAD..', '..DDAAAAADDSSSSkkkkkkSSSSSSSDDAAAAADD..',
+      '...DDDDDDDSSSSSSSSSSSSSSSSSSSDDDDDDD...', '.....DDDssSSSSSSSSSSSSSSSSSSSssDDD.....', '........sssSSSSSSSSSSSSSSSSSsss........',
+      '.........sssSSSSSSSSSSSSSSSsss.........', '........llsssssSSSSSSSSSsssssll........', '.......lll.lsssssssssssssssl.lll.......',
+      '.......ll..l...sssssssss...l..ll.......', '......ll..l.................l..ll......', '......ll..l.................l..ll......',
+    ],
+  },
   cangrejoCuerpo: ['....sssssss....', '...sSSSSSSSs...', '..sSSsSSSsSSs..', '..sSSSSSSSSSs..', '...sssssssss...'],
   pinzasAbiertas: ['AA...........AA', 'A.A.........A.A', '.AA..e...e..AA.', '...A.l...l.A...'],
   pinzasCerradas: ['...............', '.AA.........AA.', 'AAA..e...e..AAA', '...A.l...l.A...'],
@@ -132,6 +165,7 @@ const PAL = {
   },
   cangrejo: { A: '#8a52a6', s: '#5e3c76', S: '#3a2448', l: '#2a1a36', e: '#ffb0f4' },
   cangrejoElite: { A: '#b04ad0', s: '#4a2a66', S: '#2a1440', l: '#1e1028', e: '#fff0ff' },
+  pinzasHierro: { s: '#2a1440', S: '#4a2a66', k: '#6e4290', A: '#7d8796', H: '#c9d1dc', D: '#3c4250', r: '#a8b2c0', l: '#1e1028', e: '#ffd0ff', E: '#ff7ad8' },
   ahogado: { h: '#22302e', v: '#3f7a3a', s: '#8fb3a0', S: '#62857a', k: '#1a1a20', e: '#ffb0f4', b: '#2c3e5a', w: '#9aa6b6', d: '#2a2a36' },
   ahogadoElite: { h: '#1a1426', v: '#7a3fb0', s: '#a4b8c8', S: '#6a7a9a', k: '#140c1c', e: '#fff0ff', b: '#3a1e5a', w: '#b8a0d8', d: '#221a30' },
   contrabandista: { R: '#8e2a20', r: '#c23b2c', h: '#2a1a14', s: '#c9a08a', S: '#9a7062', e: '#ffb0f4', y: '#e8c050', b: '#5a4038',
@@ -157,8 +191,12 @@ function interpolar(tabla, n) {
 }
 const BAL = {
   danoArma: n => 6 + 3 * n,
-  vidaEnemigo: n => Math.round(interpolar([[1, 35], [10, 160], [20, 350], [30, 570], [40, 840], [50, 1150], [60, 1500]], n)),
-  golpeEnemigo: n => Math.round(interpolar([[1, 9], [10, 20], [20, 32], [30, 44], [40, 56], [50, 68], [60, 80]], n)),
+  // La tabla del capítulo 15, por la dureza que se ajustó al jugar la porción entera (fase 2f): los enemigos de los
+  // niveles 1 y 2 quedan como en la tabla, para aprender a jugar, y desde el nivel 6 aguantan un 25 % más y pegan un
+  // 30 % más.
+  vidaEnemigo: n => Math.round(BAL.dureza(n, 0.25) * interpolar([[1, 35], [10, 160], [20, 350], [30, 570], [40, 840], [50, 1150], [60, 1500]], n)),
+  golpeEnemigo: n => Math.round(BAL.dureza(n, 0.3) * interpolar([[1, 9], [10, 20], [20, 32], [30, 44], [40, 56], [50, 68], [60, 80]], n)),
+  dureza: (n, extra) => 1 + extra * Math.max(0, Math.min(1, (n - 2) / 4)),
   xpEnemigo: n => 5 * Math.pow(n, 1.2),
   xpNivel: n => Math.round(100 * Math.pow(n, 1.5)),
   vidaMax: (nivel, vida) => 50 + 10 * nivel + 5 * vida,
@@ -300,12 +338,18 @@ const TIPOS_ENEMIGO = {
   cangrejo: { nombre: 'Cangrejo de bruma', vida: 1, dano: 1, xp: 1, r: 0.32, rElite: 0.36 },
   ahogado: { nombre: 'Ahogado', vida: 1.5, dano: 1.25, xp: 1.4, r: 0.34, rElite: 0.4 },
   contrabandista: { nombre: 'Contrabandista poseído', vida: 0.9, dano: 1, xp: 1.3, r: 0.3, rElite: 0.34 },
-  capitan: { nombre: 'El Capitán Ahogado', vida: 20, dano: 2, xp: 20, r: 0.72, rElite: 0.72 },
+  capitan: { nombre: 'El Capitán Ahogado', vida: 50, dano: 2.2, xp: 20, r: 0.72, rElite: 0.72 },
 };
 const ELITES = {
   cangrejo: ['Pinzas Negras', 'Caparazón de Niebla', 'Tenaza Vieja', 'Ojos de Bruma', 'el Rompecascos', 'Garra Sombría'],
   ahogado: ['Barbas de Alga', 'el Sin Ancla', 'Manos de Sal', 'el Grumete Perdido', 'Ojos de Marea', 'el Marinero Gris'],
   contrabandista: ['Botella Rota', 'el Tuerto', 'Mechas', 'Garfio de Plata', 'la Ratera del Puerto', 'Bolsillos Hondos'],
+};
+// Los monstruos únicos (capítulo 3): tienen nombre propio, esperan siempre en el mismo sitio, son más fuertes que un
+// élite y sueltan mejor botín. vida, dano y xp: cuántas veces los de un enemigo normal de su tipo y nivel.
+const UNICOS = {
+  pinzas: { nombre: 'Pinzas de Hierro', tipo: 'cangrejo', nivel: 7, vida: 12, dano: 2.4, xp: 8, r: 0.62,
+    lema: 'Monstruo único' },
 };
 const MODS_ELITE = {
   rapido: { nombre: 'rápido' },
@@ -313,20 +357,26 @@ const MODS_ELITE = {
   explosivo: { nombre: 'explosivo' },
 };
 
-// La cadena de misiones de la fase 2: empieza en Calanieve, sigue en la Costa, baja a las cuevas marinas a por el
-// Capitán Ahogado y vuelve con la abuela. tipo: hablar (con un vecino), llegar (a un mapa), matar, baliza, elite, jefe.
-// dato: con quién, adónde, qué enemigo o en qué mapa.
+// La cadena de misiones de la fase 2: empieza en Calanieve, sigue en la Costa (con una vuelta al pueblo, donde Ramón
+// pide ayuda con los ahogados), pasa por Pinzas de Hierro, baja a las cuevas marinas a por el Capitán Ahogado y vuelve
+// con la abuela. tipo: hablar (con un vecino), llegar (a un mapa), matar, baliza, elite, unico (un monstruo único),
+// jefe. dato: con quién, adónde, qué enemigo o en qué mapa. Premios: xp, doblones, un arma (arma) o una pieza (pieza).
 const MISIONES = [
   { id: 'abuela', texto: 'Habla con la abuela en su taller', meta: 1, tipo: 'hablar', dato: 'abuela', xp: 20, doblones: 25 },
   { id: 'costa', texto: 'Sal a la Costa por el camino del este', meta: 1, tipo: 'llegar', dato: 'costa', xp: 20, doblones: 0 },
-  { id: 'cangrejos', texto: 'Caza cangrejos de bruma', meta: 15, tipo: 'matar', dato: 'cangrejo', xp: 60, doblones: 40, arma: true },
-  { id: 'balizas', texto: 'Enciende las balizas apagadas', meta: 2, tipo: 'baliza', dato: 'costa', xp: 150, doblones: 80 },
-  { id: 'elites', texto: 'Derrota enemigos élite', meta: 3, tipo: 'elite', xp: 300, doblones: 150, arma: true },
-  { id: 'taberna', texto: 'Cuéntaselo a Anselmo en la taberna', meta: 1, tipo: 'hablar', dato: 'tabernero', xp: 100, doblones: 60 },
-  { id: 'cuevas', texto: 'Entra en las cuevas marinas, al este de la playa', meta: 1, tipo: 'llegar', dato: 'cuevas', xp: 150, doblones: 50 },
+  { id: 'cangrejos', texto: 'Caza cangrejos de bruma', meta: 20, tipo: 'matar', dato: 'cangrejo', xp: 150, doblones: 40, arma: true },
+  { id: 'ramon', texto: 'Habla con Ramón en el pantalán del pueblo', meta: 1, tipo: 'hablar', dato: 'pescador', xp: 40, doblones: 0 },
+  { id: 'ahogados', texto: 'Devuelve al mar a los ahogados de las pozas', meta: 8, tipo: 'matar', dato: 'ahogado', xp: 350, doblones: 70, pieza: 'botas' },
+  { id: 'balizas', texto: 'Enciende las balizas apagadas', meta: 2, tipo: 'baliza', dato: 'costa', xp: 300, doblones: 80 },
+  { id: 'elites', texto: 'Derrota enemigos élite', meta: 3, tipo: 'elite', xp: 500, doblones: 150, arma: true },
+  { id: 'taberna', texto: 'Cuéntaselo a Anselmo en la taberna', meta: 1, tipo: 'hablar', dato: 'tabernero', xp: 150, doblones: 60 },
+  { id: 'pinzas', texto: 'Vence a Pinzas de Hierro, junto a la boca de las cuevas', meta: 1, tipo: 'unico', dato: 'pinzas', xp: 600, doblones: 120 },
+  { id: 'cuevas', texto: 'Entra en las cuevas marinas, al este de la playa', meta: 1, tipo: 'llegar', dato: 'cuevas', xp: 200, doblones: 50 },
   { id: 'capitan', texto: 'Derrota al Capitán Ahogado en su barco', meta: 1, tipo: 'jefe', dato: 'capitan', xp: 1000, doblones: 300 },
   { id: 'brujula', texto: 'Lleva la brújula de Miguel a la abuela', meta: 1, tipo: 'hablar', dato: 'abuela', xp: 300, doblones: 150 },
 ];
+// Las misiones de las partidas guardadas hasta la versión 5 (se guardaba su número, no su nombre).
+const MISIONES_V5 = ['abuela', 'costa', 'cangrejos', 'balizas', 'elites', 'taberna', 'cuevas', 'capitan', 'brujula'];
 // El orden de los mapas, para saber por qué salida se va de uno a otro.
 const RUTA_MAPAS = ['calanieve', 'costa', 'cuevas'];
 

@@ -532,6 +532,8 @@ Object.assign(Juego, {
       this.efectos.push({ tipo: 'nivel', x: J.x, y: J.y, t: 0, dur: 1.4 });
       Mundo.mapa.abrirArena();
       if (A.agua !== null) A.subiendo = false;
+      // cuando acaba la sirena, Tomás aparece un momento entre la bruma (capítulo 2)
+      this.pendiente = { escena: 'tomas', en: this.tiempo + 6.5 };
     }
   },
   // De cuatro a seis objetos (su ancla legendaria y uno raro o épico seguro), muchos doblones y dos pociones.

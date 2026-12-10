@@ -1,13 +1,13 @@
 # Calanieve: El último faro
 
-Juego de rol y acción en pixel art para móvil, con vista isométrica. Esta carpeta guarda el prototipo jugable (la fase 1 y los pasos 2a, 2b, 2c, 2d y 2e de la fase 2) y el arte del manual de creación.
+Juego de rol y acción en pixel art para móvil, con vista isométrica. Esta carpeta guarda el prototipo jugable (la fase 1 y la fase 2 entera, de la 2a a la 2f) y el arte del manual de creación.
 
 ## Jugar al prototipo
 
 - **En Claude:** https://claude.ai/artifact/8BGjCf8y53Uqo55W9FoSwU (es privado: solo lo ves tú hasta que lo compartas).
 - **En el ordenador:** abre `prototipo/index.html` con el navegador. Funciona sin instalar nada.
 
-Se juega con el móvil en horizontal. En la portada eliges una de las tres partidas. Al empezar una nueva escribes el nombre del nieto de Miguel y despiertas en Calanieve, junto al faro. Cada partida se guarda sola en el navegador.
+Se juega con el móvil en horizontal. En la portada eliges una de las tres partidas. Al empezar una nueva escribes el nombre del nieto de Miguel, ves la noche de la tormenta en que Miguel salió del faro (se puede saltar) y despiertas en Calanieve, junto al faro. Cada partida se guarda sola en el navegador.
 
 | Acción | Móvil | Teclado |
 |---|---|---|
@@ -94,6 +94,16 @@ En el pueblo no se lucha: el botón de la espada se convierte en el botón para 
 - **Opciones**: la música (no, baja, media o alta) y los efectos de sonido (no, bajos, medios o altos), por separado. Con el menú de pausa abierto la música baja a la mitad, y con el juego en segundo plano se para. Quien había quitado el sonido sigue sin música ni efectos.
 - **Créditos**, desde las opciones, con el autor y la licencia de cada tema.
 
+## Qué añade la fase 2f: la Costa de principio a fin
+
+- **La noche de la tormenta**: una partida nueva empieza con una escena hecha con el propio juego. Llueve sobre Calanieve, la luz del faro parpadea y Miguel sale con su farol, le deja una nota a Chispa en el baúl y se pierde en la tormenta. «Si estás leyendo esto, la costa es cosa tuya.» Un toque pasa la frase y «Saltar» acaba la escena.
+- **Tres misiones nuevas**: al volver al pueblo, Ramón pide devolver al mar a ocho ahogados de las pozas (y regala unas botas); y antes de las cuevas hay que vencer a **Pinzas de Hierro**, un cangrejo gigante con pinzas de hierro que duerme junto a la boca de las cuevas y no deja pasar. Es un monstruo único: aguanta mucho más que un élite, avisa su tenazazo con un aro rojo en el suelo y suelta buen botín.
+- **Las cuevas, más largas**: ahora tienen las cuatro salas del medio (la poza, el campamento, la gruta de cristales y la sala de columnas) en un orden al azar.
+- **El final**: cuando cae el Capitán y suena la sirena del faro, Tomás, el Farero Negro, aparece un momento entre la bruma en la cubierta del barco, dice una frase y se desvanece. Al llevar la brújula a la abuela, ella te lleva a mirar el mar: en la isla parpadea una luz, tres destellos cortos y uno largo, la señal de Miguel. Luego sale la pantalla del final de la Costa, con el tiempo de juego, el nivel, los enemigos vencidos, las caídas y los legendarios, y se puede seguir jugando.
+- **Los números ajustados** con un jugador automático que juega la partida entera a cámara rápida (capítulo 15 del manual): los enemigos aguantan y pegan algo más desde el nivel 3 (los de los niveles 1 y 2 quedan igual, para aprender a jugar), el Capitán aguanta 50 veces lo que un enemigo de su nivel y la pelea dura unos dos minutos, las misiones dan más experiencia y encender una baliza nueva también da. Se llega a las cuevas con nivel 7 u 8, al Capitán con nivel 8 o 9 y se termina con nivel 10.
+- **La flecha señala lo que hay que cazar** (los cangrejos, los ahogados, los élites y Pinzas de Hierro), primero los de tu nivel. Si una misión pide élites y en la Costa no queda ninguno, uno de los nidos dormidos tendrá el suyo.
+- **Guardado**: las partidas guardan la misión por su nombre, el tiempo de juego y las caídas; las de antes siguen en su misión.
+
 ## Cómo está hecho
 
 Código JavaScript sin librerías, dibujado en un lienzo de unos 270 píxeles de alto que se amplía por números enteros.
@@ -120,6 +130,7 @@ Código JavaScript sin librerías, dibujado en un lienzo de unos 270 píxeles de
 | `prototipo/js/paneles.js` | Charlas con los vecinos (con «Saltar» y páginas para la letra grande), tiendas y baúl |
 | `prototipo/js/opciones.js` | El menú de pausa, las opciones (con el volumen de la música y el de los efectos), mover los botones y el modo foto |
 | `prototipo/js/musica.js` | La música: el tema de cada zona, el paso al de pelea y al del jefe con fundidos, y la pantalla de créditos |
+| `prototipo/js/escena.js` | Las escenas hechas con el juego (la noche de la tormenta, Tomás y la luz de la isla), los dibujos de Miguel y de Tomás, y la pantalla del final de la Costa |
 | `prototipo/js/misiones.js` | Los encargos de Anselmo y el diario de misiones |
 | `prototipo/js/logros.js` | Los dieciséis logros, su cartelito y su panel |
 | `prototipo/js/cartas.js` | Los mapas dibujados: el de la zona y el de viaje entre balizas |
@@ -140,6 +151,8 @@ Código JavaScript sin librerías, dibujado en un lienzo de unos 270 píxeles de
 | ![Anselmo ofrece un encargo](prototipo/capturas/encargo.png) | ![El diario de misiones](prototipo/capturas/misiones.png) |
 | ![Los conjuntos guardados](prototipo/capturas/conjuntos.png) | ![Los logros](prototipo/capturas/logros.png) |
 | ![En la Bruma se oyen sus susurros](prototipo/capturas/bruma.png) | ![Los créditos de la música](prototipo/capturas/creditos.png) |
+| ![La noche de la tormenta: Miguel deja a Chispa junto al baúl](prototipo/capturas/tormenta.png) | ![Pinzas de Hierro levanta las pinzas junto a la boca de las cuevas](prototipo/capturas/pinzas.png) |
+| ![Tomás, el Farero Negro, en la cubierta del barco](prototipo/capturas/tomas.png) | ![La luz de la isla: la señal de Miguel](prototipo/capturas/isla.png) |
 
 ## Música
 

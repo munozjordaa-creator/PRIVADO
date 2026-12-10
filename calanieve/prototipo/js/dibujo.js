@@ -63,7 +63,14 @@ const Dibujo = {
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
 
-    // efectos pegados al suelo
+    // efectos pegados al suelo: el aro del tenazazo de Pinzas de Hierro y el de las explosiones
+    for (const e of Juego.enemigos) {
+      if (!e.unico || e.estado !== 'preparando') continue;
+      const [sx, sy] = this.scr(e.x, e.y), cv = SP.anilloRojo;
+      ctx.globalAlpha = Math.floor(t * (6 + e.t * 18)) % 2 ? 0.9 : 0.45;
+      ctx.drawImage(cv, sx - cv.width / 2, sy - cv.height / 2);
+      ctx.globalAlpha = 1;
+    }
     for (const f of Juego.efectos) {
       if (f.tipo === 'explosion' && !f.hecho) {
         const [sx, sy] = this.scr(f.x, f.y), p = f.t / f.dur, cv = SP.anilloRojo;
@@ -142,10 +149,11 @@ const Dibujo = {
       const [sx, sy] = this.scr(s.x, s.y);
       L.push({ k: (s.x + s.y) * 8 - 0.1, tipo: 'estela', o: s, sx, sy });
     }
-    {
+    if (!Escena.sinHeroe()) {
       const [sx, sy] = this.scr(J.x, J.y);
       L.push({ k: (J.x + J.y) * 8, tipo: 'jugador', o: J, sx, sy });
     }
+    if (Escena.activa) Escena.ponerEnLista(L);
     if (Juego.chispa) {
       const C = Juego.chispa, [sx, sy] = this.scr(C.x, C.y);
       if (this.visible(sx, sy)) L.push({ k: (C.x + C.y) * 8, tipo: 'chispa', o: C, sx, sy });
@@ -157,6 +165,7 @@ const Dibujo = {
       else if (it.tipo === 'chispa') this.chispa(ctx, it.o, it.sx, it.sy);
       else if (it.tipo === 'ola') this.ola(ctx, it.o, t);
       else if (it.tipo === 'olaAncla') this.olaAncla(ctx, it.o, t);
+      else if (it.tipo === 'actor') Escena.dibujarActor(ctx, it.o, it.sx, it.sy, t);
       else if (it.tipo === 'estela') {
         const s = it.o, cv = SP.estela[s.vista][s.volteado ? 'v' : 'n'];
         ctx.globalAlpha = s.t / 0.25 * 0.55;
@@ -185,6 +194,9 @@ const Dibujo = {
     const fin = q => { const [x, y] = this.scr(F.x + c * largo - s * q, F.y + s * largo + c * q); return [x, y - F.z]; };
     const [x1, y1] = fin(-largo * ancho), [x2, y2] = fin(largo * ancho), mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
     ctx.globalCompositeOperation = 'lighter';
+    // en la noche de la tormenta, la luz del faro parpadea y se apaga
+    const fuerza = Escena.intensidadHaz();
+    ctx.globalAlpha = fuerza;
     const g = ctx.createLinearGradient(fx, fy, mx, my);
     g.addColorStop(0, 'rgba(255,226,150,0.34)');
     g.addColorStop(0.5, 'rgba(255,226,150,0.12)');
@@ -195,11 +207,11 @@ const Dibujo = {
     // destello: más fuerte cuando el haz baja hacia la pantalla
     const k = Math.pow(Math.max(0, Math.cos(a - Math.PI / 4)), 6);
     if (k > 0.02) {
-      ctx.globalAlpha = k;
+      ctx.globalAlpha = k * fuerza;
       ctx.drawImage(brillo(44, '#ffe9a0'), fx - 44, fy - 22);
       ctx.drawImage(brillo(14, '#ffffff'), fx - 14, fy - 7);
-      ctx.globalAlpha = 1;
     }
+    ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
   },
   // Nieve que cae: copos atados al mundo (se mueven con la cámara) y unos pocos más cerca, que van más deprisa.
@@ -344,7 +356,8 @@ const Dibujo = {
       if (k < 0.05) continue;
       const tapado = e.estado === 'enterrado' || e.estado === 'despertando', abre = e.parpadeo > 0 || e.estado === 'despertando';
       let pares = null;
-      if (e.tipo === 'cangrejo') { if (!tapado || abre) pares = tapado ? [[-2, -6], [2, -6]] : [[-2, -8], [2, -8]]; }
+      if (e.unico) pares = tapado ? [[-3, -7], [3, -7]] : [[-3, -18], [3, -18]];
+      else if (e.tipo === 'cangrejo') { if (!tapado || abre) pares = tapado ? [[-2, -6], [2, -6]] : [[-2, -8], [2, -8]]; }
       else if (e.tipo === 'ahogado') { if (!tapado || abre) pares = tapado ? [[-2, -2], [1, -2]] : [[-2, -15], [1, -15]]; }
       else if (e.tipo === 'contrabandista') { if (!tapado) pares = e.ladoX < 0 ? [[-3, -15], [0, -15]] : [[-1, -15], [2, -15]]; }
       else if (e.tipo === 'capitan') { const z = Math.round(e.z || 0); pares = [[-4, -46 - z], [4, -46 - z]]; }
@@ -413,7 +426,50 @@ const Dibujo = {
     }
   },
 
+  // Pinzas de Hierro, el cangrejo gigante. Dormido, asoma de un montón de arena; despierto, anda despacio y levanta las
+  // pinzas antes del tenazazo (el aro rojo del suelo, dibujado con los efectos del suelo, marca hasta dónde llega).
+  pinzasHierro(ctx, e, sx, sy, t) {
+    const S = Juego.SP.pinzas, w = S.a.width, h = S.a.height;
+    if (e.estado === 'enterrado' || e.estado === 'despertando') {
+      const jx = e.estado === 'despertando' ? (Math.floor(t * 30) % 2 ? 1 : -1) : 0;
+      ctx.drawImage(sombra(17), sx - 18, sy - 6);
+      ctx.drawImage(S.asoma, sx - Math.floor(S.asoma.width / 2) + jx, sy - S.asoma.height - 4);
+      ctx.drawImage(S.monton, sx - 18 + jx, sy - 9);
+      return;
+    }
+    if (e.estado === 'muriendo') {
+      const p = Math.min(1, e.t / 0.75), cv = e.t < 0.07 ? S.blanco : S.bruma[Math.min(7, Math.floor(p * 8))];
+      ctx.globalAlpha = 1 - p;
+      ctx.drawImage(sombra(17), sx - 18, sy - 6);
+      ctx.globalAlpha = e.t < 0.07 ? 1 : 0.9;
+      ctx.drawImage(cv, sx - Math.floor(cv.width / 2), sy - cv.height + 3 - Math.round(p * 10));
+      ctx.globalAlpha = 1;
+      return;
+    }
+    ctx.drawImage(sombra(17), sx - 18, sy - 6);
+    this.auraElite(ctx, e, sx, sy, t, 26);
+    if (e.estado === 'emergiendo') {
+      const vis = Math.max(1, Math.ceil(h * Math.min(1, e.t / 1.1)));
+      ctx.drawImage(S.a, 0, 0, w, vis, sx - Math.floor(w / 2), sy - vis + 3, w, vis);
+      return;
+    }
+    let cv = S.a, ox = 0, oy = 0;
+    if (e.estado === 'preparando') { oy = -2; ox = Math.floor(t * 30) % 2 ? 1 : 0; }
+    else if (e.estado === 'atacando') { cv = S.c; oy = 1; }
+    else if (e.anda) cv = Math.floor(t * 5 + e.angulo) % 2 ? S.a : S.b;
+    const x = sx - Math.floor(w / 2) + ox, y = sy - h + 3 + oy;
+    ctx.drawImage(cv, x, y);
+    if (e.flash > 0) { ctx.globalAlpha = 0.85; ctx.drawImage(S.blanco, x, y); ctx.globalAlpha = 1; }
+    if (e.estado === 'aturdido') {
+      ctx.fillStyle = e.ciego ? (Math.floor(t * 10) % 2 ? '#ffffff' : '#fff6d2') : '#ffe07a';
+      for (let i = 0; i < 4; i++) {
+        const a = t * 5 + i * 1.57;
+        ctx.fillRect(Math.round(sx + Math.cos(a) * 11), Math.round(y - 2 + Math.sin(a) * 3), 1, 1);
+      }
+    }
+  },
   cangrejo(ctx, e, sx, sy, t) {
+    if (e.unico) { this.pinzasHierro(ctx, e, sx, sy, t); return; }
     const SP = Juego.SP, S = e.elite ? SP.elite : SP.cangrejo;
     if (e.estado === 'enterrado' || e.estado === 'despertando') {
       const jx = e.estado === 'despertando' ? (Math.floor(t * 30) % 2 ? 1 : -1) : 0;
@@ -835,7 +891,7 @@ const Dibujo = {
   barras(ctx) {
     for (const e of Juego.enemigos) {
       if (!Juego.despierto(e) || (e.vida >= e.vidaMax && !e.elite) || e.tipo === 'capitan') continue;
-      const [sx, sy] = this.scr(e.x, e.y), w = e.elite ? 22 : 14, x = sx - w / 2, y = sy - (e.tipo === 'cangrejo' ? 20 : 29);
+      const [sx, sy] = this.scr(e.x, e.y), w = e.unico ? 30 : e.elite ? 22 : 14, x = sx - w / 2, y = sy - (e.unico ? 30 : e.tipo === 'cangrejo' ? 20 : 29);
       ctx.fillStyle = '#120a12';
       ctx.fillRect(x - 1, y - 1, w + 2, 4);
       ctx.fillStyle = e.elite ? '#c03ae0' : '#e0343c';

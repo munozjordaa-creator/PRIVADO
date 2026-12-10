@@ -125,6 +125,7 @@ const Entrada = {
       return;
     }
     if (Principal.estado !== 'juego') return;
+    if (Escena.activa) { Escena.tecla(k); return; }
     if (UI.panel === 'foto') { UI.cerrar(); return; }
     if (UI.panel && UI.teclaPanel(k)) return;
     if (k === 'b' || k === 'tab') { UI.alternar('bolsa'); return; }
@@ -243,6 +244,7 @@ const UI = {
   tocar(x, y) {
     if (Principal.estado === 'titulo') { Principal.tocarTitulo(x, y); return true; }
     if (Principal.estado !== 'juego' || Principal.vertical) return true;
+    if (Escena.activa) return Escena.tocar(x, y);
     // en el modo foto, cualquier toque devuelve la interfaz
     if (this.panel === 'foto') { this.cerrar(); return true; }
     if (this.panel === 'bolsa') { this.tocarBolsa(x, y); return true; }
@@ -525,7 +527,7 @@ const UI = {
     ctx.fillStyle = '#2a1430'; ctx.fillRect(x, y + 10, w, 4);
     ctx.fillStyle = '#c03ae0'; ctx.fillRect(x, y + 10, Math.round(w * e.vida / e.vidaMax), 4);
     ctx.fillStyle = '#f0a0ff'; ctx.fillRect(x, y + 10, Math.round(w * e.vida / e.vidaMax), 1);
-    Fuente.dibujar(ctx, ['Élite', 'nivel ' + e.nivel, ...e.mods.map(m => MODS_ELITE[m].nombre)].join(' · '), this.W / 2, y + 18, '#b8a8c8', '#100c14', 1, 'c');
+    Fuente.dibujar(ctx, [e.unico ? UNICOS[e.unico].lema : 'Élite', 'nivel ' + e.nivel, ...e.mods.map(m => MODS_ELITE[m].nombre)].join(' · '), this.W / 2, y + 18, '#b8a8c8', '#100c14', 1, 'c');
   },
 
   avisos(ctx, y0) {

@@ -214,6 +214,8 @@ const Sonido = {
     A.espuma = capa(this.ruido, 'highpass', 2400, 0.6, 0);
     A.viento = capa(this.ruido, 'bandpass', 520, 1.2, 0.4);
     A.rumor = capa(this.marron, 'lowpass', 140, 0.7, 1);
+    // la lluvia de la tormenta (solo suena en la escena de la noche de la tormenta)
+    A.lluvia = capa(this.ruido, 'highpass', 2600, 0.5, 1);
     // el silbido del viento sube y baja despacio
     const lfo = c.createOscillator(), lg = c.createGain();
     lfo.frequency.value = 0.045;
@@ -228,7 +230,7 @@ const Sonido = {
   actualizar() {
     const c = this.ctx, A = this.amb;
     if (!c || !A || c.state !== 'running' || !this.activo) return;
-    const t = c.currentTime, F = { mar: 0.8, viento: 0.4, rumor: 0, gaviotas: 0.5, gotas: 0, susurro: 0 };
+    const t = c.currentTime, F = { mar: 0.8, viento: 0.4, rumor: 0, gaviotas: 0.5, gotas: 0, susurro: 0, lluvia: 0 };
     if (typeof Principal !== 'undefined' && Principal.estado === 'juego' && Mundo.mapa && Juego.J) {
       const J = Juego.J;
       if (Mundo.seguro) Object.assign(F, { mar: 0.6, viento: 0.7, gaviotas: 0.6 });
@@ -239,6 +241,8 @@ const Sonido = {
         Object.assign(F, { mar: 1, viento: 0.45 + 0.35 * b, gaviotas: 0.8 * (1 - b), susurro: b });
       }
     }
+    // la noche de la tormenta: lluvia, viento fuerte y mar picado, sin gaviotas
+    if (typeof Escena !== 'undefined' && Escena.activa && Escena.activa.G.tormenta) Object.assign(F, { mar: 1, viento: 1, gaviotas: 0, lluvia: 1 });
     A.fuerza = F;
     const pon = (k, capa, v) => {
       if (A.objetivos[k] === v) return;
@@ -249,6 +253,7 @@ const Sonido = {
     pon('espuma', A.espuma, F.mar * 0.014);
     pon('viento', A.viento, F.viento * 0.115);
     pon('rumor', A.rumor, F.rumor * 0.045);
+    pon('lluvia', A.lluvia, F.lluvia * 0.035);
     if (t >= A.ola) A.ola = t + this.ola() * (0.75 + Math.random() * 0.35);
     if (t >= A.racha) { this.racha(); A.racha = t + 3 + Math.random() * 6; }
     if (t >= A.gaviota) {
@@ -536,6 +541,12 @@ const Sonido = {
         case 'sirena':
           this.bocina(165, 2.0, 0.11, 0); this.bocina(123, 2.3, 0.11, 2.25);
           [523, 659, 784, 1047].forEach((f, i) => this.campana(f, 1.2, 0.05, 4.8 + i * 0.14));
+          break;
+        // el trueno de la tormenta: un chasquido y un retumbo que tarda en irse
+        case 'trueno':
+          this.envio = this.eco;
+          this.soplo(0.18, 4200, 900, 0.7, 0.35); this.toc(0.25, 700);
+          this.soplo(2.6, 420, 70, 0.6, 0.32, 0.12, 'lowpass'); this.tono(62, 34, 2.2, 'triangle', 0.16, 0.12);
           break;
         case 'brujula': [784, 988, 1175, 1568].forEach((f, i) => this.tono(f, f, 0.35, 'sine', 0.07, i * 0.09)); break;
         // las habilidades nuevas

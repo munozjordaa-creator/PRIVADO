@@ -60,11 +60,11 @@ const GenCuevas = {
   },
 
   // ---------------------------------------------------------------- el plano: salas y pasillos (en baldosas)
-  // Las salas van de izquierda a derecha de la pantalla: la entrada, tres salas del medio elegidas al azar, la antesala
-  // y la gruta del barco. De una sala del medio cuelga la sala del tesoro.
+  // Las salas van de izquierda a derecha de la pantalla: la entrada, las cuatro salas del medio en un orden al azar, la
+  // antesala y la gruta del barco. De una sala del medio cuelga la sala del tesoro.
   planear() {
     const rng = this.rng, salas = [], pasillos = [];
-    const medios = ['poza', 'campamento', 'cristales', 'columnas'].sort(() => rng() - 0.5).slice(0, 3);
+    const medios = ['poza', 'campamento', 'cristales', 'columnas'].sort(() => rng() - 0.5);
     const orden = ['entrada', ...medios, 'antesala', 'barco'];
     const libre = (x, y, r, salvo) => salas.every((q, j) => j === salvo || Math.hypot(q.x - x, q.y - y) > q.r + r + 6);
     orden.forEach((tipo, k) => {
@@ -86,7 +86,7 @@ const GenCuevas = {
     });
     // la sala del tesoro: hacia arriba o hacia abajo de la pantalla, lejos de las otras salas y pasillos
     const r = TAM_SALA.tesoro;
-    busca: for (const k of [1, 2, 3].sort(() => rng() - 0.5)) {
+    busca: for (const k of [1, 2, 3, 4].sort(() => rng() - 0.5)) {
       const p = salas[k];
       for (const a of [Math.PI / 4, -3 * Math.PI / 4].sort(() => rng() - 0.5)) {
         const L = p.r + r + 5 + rng() * 2, x = p.x + Math.cos(a) * L, y = p.y + Math.sin(a) * L;

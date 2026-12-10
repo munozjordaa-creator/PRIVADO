@@ -45,7 +45,7 @@ Object.assign(UI, {
   // toque era suyo. Los botones que se mueven (en las opciones) se arrastran desde Entrada.
   tocarPaneles(x, y) {
     const T = { dialogo: 'tocarDialogo', tienda: 'tocarTienda', baul: 'tocarBaul', viaje: 'tocarViaje', opciones: 'tocarOpciones',
-      diario: 'tocarDiario', logros: 'tocarLogros', mapa: 'tocarMapa', creditos: 'tocarCreditos' };
+      diario: 'tocarDiario', logros: 'tocarLogros', mapa: 'tocarMapa', creditos: 'tocarCreditos', fin: 'tocarFin' };
     if (this.panel === 'botones') return true;
     if (!T[this.panel]) return false;
     this[T[this.panel]](x, y);
@@ -53,7 +53,7 @@ Object.assign(UI, {
   },
   dibujarPaneles(ctx) {
     const D = { dialogo: 'dibujarDialogo', tienda: 'dibujarTienda', baul: 'dibujarBaul', viaje: 'dibujarViaje', opciones: 'dibujarOpciones',
-      botones: 'dibujarEditarBotones', diario: 'dibujarDiario', logros: 'dibujarLogros', mapa: 'dibujarMapa', creditos: 'dibujarCreditos' };
+      botones: 'dibujarEditarBotones', diario: 'dibujarDiario', logros: 'dibujarLogros', mapa: 'dibujarMapa', creditos: 'dibujarCreditos', fin: 'dibujarFin' };
     if (D[this.panel]) this[D[this.panel]](ctx);
   },
   // Teclas dentro de los paneles: Enter, espacio o E siguen el diálogo; 1 a 4 eligen una opción.

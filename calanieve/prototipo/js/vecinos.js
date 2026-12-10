@@ -257,10 +257,19 @@ const CHARLAS_MISION = {
     'Hasta los cangrejos de la playa se han vuelto de bruma. Y no de la que se come.',
     'Si vas a la Costa, llévate a Chispa y estos doblones. Y abrígate, que la Bruma no perdona y yo tampoco.',
   ],
+  // Ramón, en el pantalán: los ahogados de las pozas no le dejan faenar
+  ramon: [
+    '¡El nieto de Miguel! Ven, ven, que te cuento. Bueno, que me quejo, que a mi edad es lo mismo.',
+    'Los ahogados se han subido a las pozas de la playa y me enredan las redes. Anoche uno me devolvió un pez. Mordido.',
+    'Eran marineros como yo, ¿sabes? La Bruma los tiene presos. Si los devuelves al mar, por fin descansarán.',
+    'Manda ocho al fondo y te doy las botas que le guardaba a tu abuelo. A él ya le venían pequeñas. Y eso que tiene el pie chico.',
+  ],
   tabernero: [
     '¿Tres élites de bruma? ¡Esto hay que celebrarlo! La primera ronda la pago yo... bueno, la apunto.',
-    'Escucha: los marineros dicen que en las cuevas marinas cruje un barco que no se hunde.',
-    'Es el Capitán Ahogado. Si alguien sabe adónde fue tu abuelo, es él. Pero no te lo dirá por las buenas.',
+    'Escucha: los marineros dicen que en las cuevas marinas cruje un barco que no se hunde. Es el del Capitán Ahogado.',
+    'Si alguien sabe adónde fue tu abuelo, es él. Pero a la boca de las cuevas no se llega así como así.',
+    'Allí duerme Pinzas de Hierro, un cangrejo tan grande que los críos le ponían nombre. Con la Bruma ya no se deja poner nada.',
+    'Cuando levante las pinzas, apártate. Y si te pellizca, dile que vas de mi parte. No servirá, pero queda bien.',
   ],
   // al volver de las cuevas con la brújula que el Capitán le quitó a Miguel
   brujula: [

@@ -145,6 +145,8 @@ const Principal = {
     Entrada.soltarTodo();
     Sonido.sonar('boton');
     Juego.guardar();  // la partida nueva ya ocupa su hueco
+    // una partida nueva empieza con la noche de la tormenta (capítulo 2)
+    if (!cargar) Escena.empezar('tormenta');
   },
   // Continuar la partida guardada, o empezar una nueva: antes, el jugador escribe el nombre del nieto.
   elegir(seguir, tocando) {
@@ -209,14 +211,16 @@ const Principal = {
     }
     if (this.estado !== 'juego') return;
     const ord = Entrada.ordenes(), foto = UI.panel === 'foto';
-    if (!UI.panel && !this.vertical) Juego.actualizar(dt, ord);
+    // en una escena, el juego espera: solo se mueven los personajes de la escena, el mar y la nieve
+    if (Escena.activa) { if (!this.vertical) Escena.actualizar(dt); }
+    else if (!UI.panel && !this.vertical) Juego.actualizar(dt, ord);
     // en el modo foto la partida espera, pero el mar, la nieve y el faro siguen moviéndose
     else if (foto) { Juego.tiempo += dt; Mundo.actualizar(dt); }
     UI.actualizar(dt);
     Logros.actualizar(dt);
     if ((this.tRevisar -= dt) <= 0) { this.tRevisar = 1; Logros.revisar(); }
     if (Juego.saltoCamara) { Juego.saltoCamara = false; this.encuadrar = true; }
-    const J = Juego.J, [pu, pv] = proy(J.x, J.y);
+    const J = Juego.J, foco = Escena.activa ? Escena.foco() : J, [pu, pv] = proy(foco.x, foco.y);
     let tx = pu + OX - W / 2, ty = pv - H * 0.56;
     // cerca del faro, la cámara sube un poco para que se vea el farol
     const F = Mundo.faro;
@@ -240,9 +244,10 @@ const Principal = {
     const tb = Juego.temblor, sx = tb ? Math.round(azarEntre(-tb, tb)) : 0, sy = tb ? Math.round(azarEntre(-tb, tb)) : 0;
     Dibujo.mundo(ctx, W, H, this.camX + sx, this.camY + sy);
     Mundo.dibujarBruma(ctx, Dibujo.cx, Dibujo.cy, W, H, Juego.tiempo);
-    const [jx, jy] = Dibujo.scr(J.x, J.y);
+    const [jx, jy] = Dibujo.scr(foco.x, foco.y);
     ctx.drawImage(this.vineta, Math.round(jx - W / 2), Math.round(jy - 14 - H / 2));
     this.rellenarVineta(ctx, Math.round(jx - W / 2), Math.round(jy - 14 - H / 2));
+    if (Escena.activa) { Escena.dibujar(ctx); if (this.vertical) this.dibujarGirar(ctx); return; }
     if (foto) { UI.dibujarFoto(ctx); if (this.vertical) this.dibujarGirar(ctx); return; }
     Dibujo.etiquetas(ctx);
     UI.dibujar(ctx);
