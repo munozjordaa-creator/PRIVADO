@@ -3,6 +3,11 @@
    y lo que hace cada una al usarla. Los datos de las diez están en datos.js. Aquí también se dibujan sus efectos y su
    panel. Se suma al juego (Juego), al dibujo (Dibujo) y a la interfaz (UI). */
 
+// Las que se pueden apuntar arrastrando su botón: hacia una dirección o a un sitio (la bengala). Las demás salen
+// alrededor del personaje o a sus pies.
+const APUNTA = { embestida: 'dir', sismico: 'dir', rayo: 'dir', gancho: 'dir', bengalas: 'sitio' };
+const APUNTE_MAX = 7;
+
 // ---------------------------------------------------------------- iconos
 // Por dentro miden 14 × 14; con el contorno, 16 × 16, como los de Remolino, Rayo, Escudo de Luz y Gancho.
 // La estrella es el botón de las habilidades, arriba a la derecha.
@@ -150,8 +155,8 @@ Object.assign(Juego, {
   },
 
   // ---------------------------------------------------------------- usarlas
-  // El botón i de la barra.
-  lanzar(i) {
+  // El botón i de la barra. apunte (si se arrastró el botón): { ux, uy, dist } hacia dónde, en el mundo.
+  lanzar(i, apunte = null) {
     const J = this.J, id = J.barra[i];
     if (!id || J.estado === 'esquivando' || J.estado === 'muerto' || J.estado === 'embistiendo') return;
     if (J.cdHab[id] > 0) { Sonido.sonar('vacio'); return; }
@@ -166,15 +171,21 @@ Object.assign(Juego, {
       escudo: this.usarEscudo, destello: this.usarDestello, gancho: this.usarGancho, bengalas: this.usarBengala,
       trampas: this.usarTrampa, humo: this.usarHumo,
     }[id];
-    if (usar.call(this, v) === false) return;
+    this.apunte = APUNTA[id] && apunte ? apunte : null;
+    const hecho = usar.call(this, v);
+    this.apunte = null;
+    if (hecho === false) return;
     // atacar te descubre; el humo, el escudo y los cepos no
     if (id !== 'humo' && id !== 'escudo' && id !== 'trampas') J.invisible = 0;
     J.luz -= v.coste;
     J.cdHab[id] = v.cd;
   },
-  // Se gira hacia el enemigo más cercano (si lo hay) y devuelve hacia dónde mira: [x, y, enemigo].
+  // Se gira hacia el enemigo más cercano (si lo hay) y devuelve hacia dónde mira: [x, y, enemigo]. Si se apuntó
+  // arrastrando el botón, hacia donde se arrastró (sin enemigo).
   apuntar(rango) {
-    const J = this.J, obj = this.objetivoCercano(rango, J.objetivo);
+    const J = this.J, a = this.apunte;
+    if (a) { this.orientar(a.ux, a.uy); return [a.ux, a.uy, null]; }
+    const obj = this.objetivoCercano(rango, J.objetivo);
     if (obj) { const d = this.dist(J, obj) || 1; this.orientar((obj.x - J.x) / d, (obj.y - J.y) / d); }
     const L = Math.hypot(J.dir[0], J.dir[1]) || 1;
     return [J.dir[0] / L, J.dir[1] / L, obj];
@@ -305,10 +316,23 @@ Object.assign(Juego, {
     this.rafaga(J.x, J.y, 22, ['#ffffff', '#fff6d2', '#ffe07a'], { aditivo: true, vmin: 2, vmax: 5, vzmin: 10, vzmax: 40, z: 14, tmin: 0.25, tmax: 0.5 });
   },
   usarGancho(v) {
-    const J = this.J, obj = this.objetivoCercano(v.alcance, J.objetivo);
+    const J = this.J, a = this.apunte;
+    let obj = null;
+    if (a) {
+      // apuntado: el enemigo más cerca de la línea que se ha marcado
+      let mejor = Infinity;
+      for (const e of this.enemigos) {
+        if (!this.despierto(e) || e.vida <= 0) continue;
+        const ex = e.x - J.x, ey = e.y - J.y, p = ex * a.ux + ey * a.uy, lado = Math.abs(ex * a.uy - ey * a.ux);
+        if (p <= 0 || p > v.alcance + e.r || lado > 0.9 + e.r + p * 0.15) continue;
+        const nota = lado + p * 0.1;
+        if (nota < mejor) { mejor = nota; obj = e; }
+      }
+    } else obj = this.objetivoCercano(v.alcance, J.objetivo);
     if (!obj) {
       Sonido.sonar('vacio');
-      if (!this.avisos.some(a => a.texto === 'Ningún enemigo cerca')) this.aviso('Ningún enemigo cerca', '#c8c8c8', 1.2);
+      const txt = a ? 'Ningún enemigo por ahí' : 'Ningún enemigo cerca';
+      if (!this.avisos.some(q => q.texto === txt)) this.aviso(txt, '#c8c8c8', 1.2);
       return false;
     }
     const d = this.dist(J, obj) || 1;
@@ -319,8 +343,8 @@ Object.assign(Juego, {
   },
   // Bengala: vuela en arco hasta el enemigo (o unas casillas por delante) y deja fuego en el suelo.
   usarBengala(v) {
-    const J = this.J, [ux, uy, obj] = this.apuntar(7);
-    let tx = obj ? obj.x : J.x + ux * 4, ty = obj ? obj.y : J.y + uy * 4;
+    const J = this.J, [ux, uy, obj] = this.apuntar(7), lejos = this.apunte ? this.apunte.dist : 4;
+    let tx = obj ? obj.x : J.x + ux * lejos, ty = obj ? obj.y : J.y + uy * lejos;
     // no pasa de la primera roca
     const L = Math.hypot(tx - J.x, ty - J.y);
     for (let s = 0.25; s <= L; s += 0.25) {

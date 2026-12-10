@@ -39,6 +39,8 @@ Object.assign(UI, {
     ctx.drawImage(Juego.iconoObjeto(it), x + d, y + d);
     if (it.nivel > Juego.J.nivel) { ctx.fillStyle = 'rgba(120,0,0,0.35)'; ctx.fillRect(x + 1, y + 1, tam - 2, tam - 2); }
     if (elegido) { ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 1, y + 1, tam - 2, 1); ctx.fillRect(x + 1, y + tam - 2, tam - 2, 1); }
+    // con los colores para daltónicos, la inicial de la rareza en una esquina (M, R, É, L)
+    if (Opciones.v.daltonico && it.rareza !== 'comun') Fuente.dibujar(ctx, RAREZAS[it.rareza].nombre[0], x + tam - 7, y + tam - 9, RAREZAS[it.rareza].color, '#100c14');
   },
   // Una rejilla de huecos (8 de ancho); devuelve sus zonas para los toques.
   rejilla(ctx, lista, n, x, y, paso, elegido, desde = 0) {
@@ -118,7 +120,7 @@ Object.assign(UI, {
       [s.vidaMax - J.s.vidaMax, 'de vida', 0], [s.luzMax - J.s.luzMax, 'de Luz', 0],
     ].filter(([d, , dec]) => Math.abs(d) >= (dec ? 0.05 : 0.5));
     if (!difs.length) { linea('Tus números no cambian', '#8a8098'); return; }
-    for (const [d, txt, dec] of difs) linea(`${d > 0 ? '+' : '-'}${dec ? decimal(Math.abs(d)) : Math.round(Math.abs(d))} ${txt}`, d > 0 ? '#7aff8a' : '#ff7a7a');
+    for (const [d, txt, dec] of difs) linea(`${d > 0 ? '+' : '-'}${dec ? decimal(Math.abs(d)) : Math.round(Math.abs(d))} ${txt}`, d > 0 ? COLOR_MEJOR : COLOR_PEOR);
   },
 
   // ---------------------------------------------------------------- el inventario
@@ -137,6 +139,9 @@ Object.assign(UI, {
     Fuente.dibujar(ctx, 'Inventario', px + 8, py + 7, '#ffd75e', '#100c14');
     this.cerrarX(ctx, px, py, pw);
     this.monedero(ctx, px + pw - 32, py + 7);
+    // arriba: ponerse lo mejor de la bolsa y los conjuntos guardados
+    z.loMejor = this.boton(ctx, px + 76, py + 4, 104, 'Ponerse lo mejor', 'oro', 13);
+    z.conjuntos = this.boton(ctx, px + 184, py + 4, 62, 'Conjuntos', this.verConjuntos ? 'si' : 'neutro', 13);
     // la bolsa, a la derecha: 8 × 6
     const bw = 8 * 30 - 2, bx = px + pw - bw - 8, gy = py + 34, sel = this.selInv;
     const lleno = J.bolsa.length >= BOLSA_MAX;
@@ -145,11 +150,14 @@ Object.assign(UI, {
     z.huecos = this.rejilla(ctx, J.bolsa, BOLSA_MAX, bx, gy, 30, sel && sel.de === 'bolsa' ? sel.i : -1);
     // a la izquierda, el personaje con lo que lleva puesto y la ficha de lo elegido (en pantallas estrechas, una u otra)
     const L = bx - 8 - (px + 8), ancho = L >= 110 + 6 + 160, it = this.elegidoInv();
-    z.equipo = {}; z.botones = []; z.ficha = null; z.volver = null;
-    if (ancho || !it) this.dibujarMuneco(ctx, px + 8, gy);
+    z.equipo = {}; z.botones = []; z.ficha = null; z.volver = null; z.filasConjunto = []; z.panelConjuntos = null;
     const fx = ancho ? px + 8 + 116 : px + 8, fw = ancho ? L - 116 : L, fy = py + 19, fh = gy + 178 - fy;
-    if (it) this.fichaInventario(ctx, it, fx, fy, fw, fh, !ancho);
-    else if (ancho) this.fichaVacia(ctx, fx, fy, fw, fh);
+    if (this.verConjuntos) this.dibujarConjuntos(ctx, px + 8, fy, L, fh);
+    else {
+      if (ancho || !it) this.dibujarMuneco(ctx, px + 8, gy);
+      if (it) this.fichaInventario(ctx, it, fx, fy, fw, fh, !ancho);
+      else if (ancho) this.fichaVacia(ctx, fx, fy, fw, fh);
+    }
     // abajo, los números del personaje (o el último aviso)
     const ny = py + ph - 12;
     if (this.nota) this.dibujarNota(ctx, px + 8, ny, pw - 16);
@@ -164,6 +172,41 @@ Object.assign(UI, {
         x += Fuente.dibujar(ctx, String(v), x, ny, '#f2ece0') + 10;
       }
     }
+  },
+  // Los tres conjuntos guardados: el arma y las habilidades de cada uno, para ponérselo o guardar ahí lo que llevas.
+  dibujarConjuntos(ctx, x, y, w, h) {
+    const J = Juego.J, z = this.zonas, SP = Juego.SP;
+    caja(ctx, x, y, w, h, 'rgba(26,20,36,0.98)', '#8a6a32');
+    z.panelConjuntos = { x, y, w, h };
+    Fuente.dibujar(ctx, 'Conjuntos guardados', x + 6, y + 5, '#ffd75e');
+    Fuente.envolver('Guardan lo que llevas puesto y las habilidades de la barra.', w - 12).slice(0, 2)
+      .forEach((l, i) => Fuente.dibujar(ctx, l, x + 6, y + 16 + i * 10, '#8a8098'));
+    const fh = 44, y0 = y + h - 3 * (fh + 3) - 2;
+    for (let i = 0; i < 3; i++) {
+      const c = J.conjuntos[i], fy = y0 + i * (fh + 3), bw = 56, bx = x + w - bw - 8;
+      caja(ctx, x + 4, fy, w - 8, fh, 'rgba(18,13,26,0.95)', '#3a3048');
+      Fuente.dibujar(ctx, 'Conjunto ' + (i + 1), x + 9, fy + 4, '#c8a050');
+      if (!c) Fuente.dibujar(ctx, 'Vacío', x + 9, fy + 18, '#5a5068');
+      else {
+        const arma = this.objetoPorId(c.equipo.arma);
+        if (arma) ctx.drawImage(Juego.iconoObjeto(arma), x + 8, fy + 15);
+        c.barra.forEach((id, k) => {
+          const hx = x + 36 + k * 17;
+          if (hx + 16 > bx - 4) return;
+          if (id && HABILIDADES[id]) ctx.drawImage(SP.habilidades[HABILIDADES[id].icono], hx, fy + 20);
+          else { ctx.fillStyle = '#2a2238'; ctx.fillRect(hx + 2, fy + 22, 12, 12); }
+        });
+      }
+      const p = this.boton(ctx, bx, fy + 4, bw, 'Ponerse', c ? 'si' : 'apagado', 15);
+      const seguro = this.confirmar > Juego.tiempoReal() && this.guardandoConjunto === i;
+      const g = this.boton(ctx, bx, fy + 24, bw, seguro ? '¿Seguro?' : 'Guardar', 'oro', 15);
+      z.filasConjunto.push(Object.assign(p, { i, accion: 'poner' }), Object.assign(g, { i, accion: 'guardar' }));
+    }
+  },
+  objetoPorId(id) {
+    const J = Juego.J;
+    if (id === undefined) return null;
+    return HUECOS.map(h => J.equipo[h]).find(it => it && it.id === id) || J.bolsa.find(it => it.id === id) || null;
   },
   dibujarMuneco(ctx, x0, y0) {
     const J = Juego.J, z = this.zonas, sel = this.selInv, SP = Juego.SP, t = Juego.tiempoReal();
@@ -251,12 +294,43 @@ Object.assign(UI, {
     const J = Juego.J, z = this.zonas, it = this.elegidoInv(), sel = this.selInv;
     if (dentro(x, y, z.cerrar)) { this.cerrar(); return; }
     if (dentro(x, y, z.ordenar)) { Juego.ordenar(J.bolsa); this.selInv = null; return; }
+    if (dentro(x, y, z.loMejor)) {
+      const n = Juego.ponerseLoMejor();
+      this.selInv = null; this.verConjuntos = false;
+      if (n) this.avisar(n === 1 ? 'Te pones una cosa mejor de la bolsa' : `Te pones ${n} cosas mejores de la bolsa`, COLOR_MEJOR);
+      else { Sonido.sonar('vacio'); this.avisar('Ya llevas puesto lo mejor que tienes', '#b8a8c8'); }
+      return;
+    }
+    if (dentro(x, y, z.conjuntos)) { this.verConjuntos = !this.verConjuntos; this.selInv = null; this.confirmar = 0; Sonido.sonar('boton'); return; }
+    if (this.verConjuntos) {
+      const r = (z.filasConjunto || []).find(q => dentro(x, y, q));
+      if (r && r.accion === 'poner') {
+        if (!J.conjuntos[r.i]) { Sonido.sonar('vacio'); return; }
+        const no = Juego.ponerConjunto(r.i);
+        if (no) this.avisar(no, '#ff7a7a');
+        else { this.avisar('Te pones el conjunto ' + (r.i + 1), '#ffd75e'); this.verConjuntos = false; }
+        return;
+      }
+      if (r && r.accion === 'guardar') {
+        // encima de uno guardado, pide un segundo toque
+        if (J.conjuntos[r.i] && !(this.confirmar > Juego.tiempoReal() && this.guardandoConjunto === r.i)) {
+          this.confirmar = Juego.tiempoReal() + 3; this.guardandoConjunto = r.i; Sonido.sonar('boton');
+          return;
+        }
+        Juego.guardarConjunto(r.i);
+        this.confirmar = 0;
+        this.avisar('Guardado en el conjunto ' + (r.i + 1) + ': tu equipo y tus habilidades', '#ffd75e');
+        return;
+      }
+      if (dentro(x, y, z.panelConjuntos)) return;
+    }
     const b = (z.botones || []).find(r => dentro(x, y, r));
     if (b && it) { this.accionInventario(b.id, it, sel); return; }
     if (dentro(x, y, z.volver)) { this.selInv = null; Sonido.sonar('boton'); return; }
     const i = (z.huecos || []).findIndex(r => dentro(x, y, r));
     if (i >= 0) {
       this.confirmar = 0;
+      if (J.bolsa[i]) this.verConjuntos = false;
       this.selInv = J.bolsa[i] && !(sel && sel.de === 'bolsa' && sel.i === i) ? { de: 'bolsa', i } : null;
       Sonido.sonar('boton');
       return;

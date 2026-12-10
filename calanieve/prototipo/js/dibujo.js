@@ -870,6 +870,7 @@ const Dibujo = {
       if (!this.visible(sx, sy, 0) || Juego.dist(J, o) > 10) continue;
       if (o.tipo === 'objeto') poner(sx, sy - 22, o.valor.nombre, RAREZAS[o.valor.rareza].color);
       else if (o.tipo === 'doblones') poner(sx, sy - 18, textoDoblones(o.valor), '#f2e2b0');
+      else if (o.tipo === 'pocionLuz') poner(sx, sy - 18, 'Poción de Luz', '#ffe07a');
       else poner(sx, sy - 18, 'Poción', '#ff8a8a');
     }
     for (const b of Mundo.balizas) {
@@ -890,9 +891,14 @@ const Dibujo = {
       if (!this.visible(sx, sy, 0)) continue;
       const nombre = VECINOS[n.id].corto;
       if (Juego.dist(J, n) < 5.5) poner(sx, sy - alto - 12, nombre[0].toUpperCase() + nombre.slice(1), '#c8f0c0');
-      if (m && m.tipo === 'hablar' && m.dato === n.id) {
-        const by = Math.round(sy - alto - 34 + Math.abs(Math.sin(t * 4)) * -5);
-        Fuente.dibujar(ctx, '!', sx + 1, by, '#ffd75e', '#2a1606', 2, 'c');
+      // (con la flecha quitada en las opciones, tampoco salen)
+      if (!Opciones.v.flecha) continue;
+      const by = Math.round(sy - alto - 34 + Math.abs(Math.sin(t * 4)) * -5);
+      if (m && m.tipo === 'hablar' && m.dato === n.id) Fuente.dibujar(ctx, '!', sx + 1, by, '#ffd75e', '#2a1606', 2, 'c');
+      // Anselmo: una exclamación si te debe un encargo; un interrogante azul si tiene alguno para darte
+      else if (n.id === 'tabernero' && Juego.encargos.some(e => e.hecho)) Fuente.dibujar(ctx, '!', sx + 1, by, '#ffd75e', '#2a1606', 2, 'c');
+      else if (n.id === 'tabernero' && Juego.tabernaAbierta() && Juego.encargos.length < ENCARGOS_MAX && Juego.encargosLibres().length) {
+        Fuente.dibujar(ctx, '?', sx + 1, by, '#8ad8ff', '#0a1a2a', 2, 'c');
       }
     }
     // bocadillo cuando Chispa ladra

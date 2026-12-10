@@ -147,6 +147,15 @@ const Sonido = {
         case 'virote': this.soplo(0.07, 1500 * r, 3000, 2, 0.12); this.tono(320, 200, 0.05, 'square', 0.05); break;
         case 'caer': this.tono(400, 90, 0.8, 'triangle', 0.12); this.soplo(0.7, 900, 120, 0.7, 0.12); break;
         case 'mision': [659, 784, 988].forEach((f, i) => this.tono(f, f, 0.14, 'triangle', 0.09, i * 0.08)); break;
+        // el latido de la poca vida: dos golpes graves (pum-pum)
+        case 'latido':
+          // grave pero con algo de armónico, para que se oiga también en el altavoz del móvil
+          this.tono(115, 52, 0.12, 'triangle', 0.24); this.soplo(0.06, 320, 140, 1, 0.12);
+          this.tono(100, 48, 0.1, 'triangle', 0.17, 0.17); this.soplo(0.05, 300, 130, 1, 0.08, 0.17); break;
+        // un logro: un arpegio que sube y una campanilla
+        case 'logro':
+          [523, 659, 784, 1047].forEach((f, i) => this.tono(f, f, 0.16, 'triangle', 0.08, i * 0.07));
+          this.tono(2093, 2093, 0.3, 'sine', 0.05, 0.3); break;
         case 'escudoLuz':
           [523, 784, 1047].forEach((f, i) => this.tono(f, f * 1.5, 0.22, 'sine', 0.09, i * 0.06));
           this.soplo(0.4, 3000, 7000, 3, 0.04); break;

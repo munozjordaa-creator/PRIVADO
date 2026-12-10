@@ -3,12 +3,14 @@
    Cada frame, la interfaz entrega unas "órdenes" (moverse, atacar, habilidad...) y el juego las aplica.
    Así, más adelante, las órdenes de un segundo jugador podrán llegar por internet (cooperativo). */
 
-const CLAVE_GUARDADO = 'calanieve-prototipo-v1';
+// La partida única de antes; ahora hay tres huecos (calanieve-partida-1, -2 y -3) y esa pasa al primero libre.
+const CLAVE_GUARDADO = 'calanieve-prototipo-v1', CLAVE_PARTIDA = 'calanieve-partida-';
 const DESPIERTOS = new Set(['persiguiendo', 'preparando', 'apuntando', 'atacando', 'huyendo', 'aturdido', 'volviendo', 'enganchado',
   'cargando', 'rugiendo', 'recuperando']);
-const ORDEN_QUIETO = { mover: [0, 0], atacar: false, habilidad: [false, false, false, false], esquivar: false, pocion: false, accion: false };
-// la bolsa: 8 × 6 huecos; el baúl del abuelo: dos páginas de 8 × 6
-const BAUL_MAX = 96, BOLSA_MAX = 48, POCIONES_MAX = 5, PRECIO_POCION = 12;
+const ORDEN_QUIETO = { mover: [0, 0], atacar: false, habilidad: [false, false, false, false], apunte: [null, null, null, null], esquivar: false,
+  pocion: false, pocionLuz: false, accion: false };
+// la bolsa: 8 × 6 huecos; el baúl del abuelo: dos páginas de 8 × 6. Pociones: de vida (rojas) y de Luz (doradas).
+const BAUL_MAX = 96, BOLSA_MAX = 48, POCIONES_MAX = 5, PRECIO_POCION = 12, PRECIO_POCION_LUZ = 15;
 let idObjeto = 1;
 
 const Juego = {
@@ -20,6 +22,8 @@ const Juego = {
   viaje: null, accion: null, registroBalizas: {}, saltoCamara: false,
   // semillas: con qué semilla se armaron las cuevas de esta visita. jefes: los jefes ya derrotados.
   semillas: {}, jefes: {},
+  // hueco: cuál de las tres partidas se juega. latido: el pulso del aviso de poca vida (de 0 a 1).
+  hueco: 1, latido: 0, tLatido: 0, pocionesJefe: 0,
   SP: null,
   tiempoReal() { return performance.now() / 1000; },
 
@@ -100,11 +104,15 @@ const Juego = {
     for (const [k, f] of Object.entries(FAMILIAS)) this.SP.suelo[k] = sprite(SPR[f.suelo], PAL.suelo);
     for (const L of Object.values(LEGENDARIOS)) if (L.suelo) this.SP.suelo[L.suelo] = sprite(SPR[L.suelo], PAL.suelo);
     this.SP.suelo.pocion = sprite(SPR.sueloPocion, PAL.suelo);
+    this.SP.suelo.pocionLuz = sprite(SPR.sueloPocion, Object.assign({}, PAL.suelo, { r: '#d89a1a', R: '#ffe07a' }));
     this.SP.suelo.doblones = sprite(SPR.sueloMonedas, PAL.suelo);
     for (const [k, e] of Object.entries(ARTE.armas)) this.SP.armas[k] = spriteArte(e);
     // el farol de barco es el farol de aceite, pero de latón
     this.SP.armas.farolBarco = spriteArte(ARTE.armas.farol, MAPA_LATON);
     for (const [k, e] of Object.entries(ARTE.habilidades)) this.SP.habilidades[k] = spriteArte(e);
+    // la poción de Luz: la misma botella, con el líquido dorado
+    this.SP.habilidades.pocionLuz = spriteArte(ARTE.habilidades.pocion, c => (c[0] > c[1] * 1.4 && c[0] > c[2] * 1.4
+      ? [Math.min(255, c[0] + 25), Math.min(255, Math.round(c[0] * 0.8 + 20)), Math.round(c[0] * 0.2), c[3]] : c));
     this.SP.habilidades.esquiva = sprite(SPR.iconoEsquiva, PAL.icono);
     // los iconos de las habilidades nuevas y la estrella del botón de habilidades (habilidades.js)
     for (const [k, ic] of Object.entries(ICONOS_HAB)) this.SP.habilidades[k] = sprite(ic.filas, ic.pal);
@@ -136,7 +144,7 @@ const Juego = {
   nuevoJugador() {
     return {
       x: 0, y: 0, r: 0.3, dir: [1, -0.2], vista: 'frente', volteado: true,
-      nombre: '', nivel: 1, xp: 0, doblones: 12, pociones: 3, puntos: 0,
+      nombre: '', nivel: 1, xp: 0, doblones: 12, pociones: 3, pocionesLuz: 1, puntos: 0,
       attr: Object.fromEntries(ATRIBUTOS.map(a => [a.id, ATRIBUTO_INICIAL])),
       // lo que lleva puesto, hueco a hueco (J.arma es lo que lleva en la mano derecha)
       equipo: this.equipoInicial(), get arma() { return this.equipo.arma; },
@@ -144,7 +152,9 @@ const Juego = {
       // habilidades aprendidas (con su rango), puntos para aprender más y las cuatro de la barra (null: hueco libre).
       // El Remolino se sabe desde el principio; el punto del nivel 1 es para elegir la segunda.
       habilidades: { remolino: 1 }, puntosHab: 1, barra: ['remolino', null, null, null], habV: null, carga: null,
-      estado: 'normal', t: 0, cdAtaque: 0, cdHab: {}, cdEsquiva: 0, cdPocion: 0, escudo: 0, escudoMax: 0, tEscudo: 0,
+      // los conjuntos guardados: equipo (por número de objeto) y barra de habilidades
+      conjuntos: [null, null, null],
+      estado: 'normal', t: 0, cdAtaque: 0, cdHab: {}, cdEsquiva: 0, cdPocion: 0, cdPocionLuz: 0, escudo: 0, escudoMax: 0, tEscudo: 0,
       invul: 0, flash: 0, paso: 0, moviendo: false, lento: 0, golpesAncla: 0, objetivo: null, balizaActual: { mapa: 'calanieve', i: 0 }, sinCombate: 10,
       dentroSalida: false,
       golpeHecho: false, impactos: 0, empujeLunge: 0,
@@ -155,6 +165,7 @@ const Juego = {
     this.efectos = []; this.avisos = []; this.estelas = []; this.cartel = null; this.oferta = null; this.trampas = []; this.fuegos = [];
     this.mision = 0; this.progreso = 0; this.contador = { cangrejos: 0, elites: 0 };
     this.viaje = null; this.accion = null; this.tiendas = { herrero: [], tendera: [] }; this.registroBalizas = {}; this.semillas = {}; this.jefes = {};
+    this.encargos = []; this.seguir = 'historia'; this.encargosHechos = 0; this.latido = 0; this.tLatido = 0; this.pocionesJefe = 0;
     Mapas.reiniciar();
     this.J = this.nuevoJugador();
     const g = cargar ? this.leerGuardado() : null;
@@ -169,8 +180,9 @@ const Juego = {
     if (g) this.cambiarMapa(this.J.balizaActual.mapa, this.junto(this.J.balizaActual), true);
     else this.cambiarMapa('calanieve', 'inicio', true);
     // Consejos pendientes: en una partida nueva, todos; en una guardada, los que aún no salieron.
-    const todos = { ataque: true, habilidades: true, bolsa: true, pocion: true, atributos: true, ladrido: true, hablar: true, puntosHab: true };
-    this.ayuda = g ? Object.assign({ atributos: true, ladrido: true, hablar: true, puntosHab: true }, g.ayuda || {}) : todos;
+    const todos = { ataque: true, habilidades: true, bolsa: true, pocion: true, atributos: true, ladrido: true, hablar: true, puntosHab: true,
+      pocionLuz: true, encargos: true };
+    this.ayuda = g ? Object.assign({ atributos: true, ladrido: true, hablar: true, puntosHab: true, pocionLuz: true, encargos: true }, g.ayuda || {}) : todos;
     if (!g) {
       this.anunciar('Calanieve', 'El pueblo del faro. Aquí no entra la Bruma', '#ffd75e', 4.5);
       this.aviso(this.tactil() ? 'Arrastra el pulgar por la izquierda para caminar' : 'Camina con WASD o con las flechas', '#f2ece0', 5);
@@ -220,6 +232,7 @@ const Juego = {
     if (m.seguro) this.surtir();
     this.accion = null;
     this.saltoCamara = true;
+    if (id === 'costa') Logros.lograr('costa');
     this.progresoMision('llegar', id);
   },
   enterrar(e) {
@@ -331,6 +344,7 @@ const Juego = {
     if (C.ladra > 0) return;
     C.ladra = 0.7; C.burbuja = 1.3; C.texto = '¡Guau!'; C.quieta = 0;
     Sonido.sonar('ladrido');
+    Logros.contar('caricias');
     this.efectos.push({ tipo: 'corazones', x: C.x, y: C.y, t: 0, dur: 1.3 });
   },
   // Chispa se queda en el faro, junto al baúl del abuelo, mientras estás en el pueblo; fuera, va contigo.
@@ -380,12 +394,13 @@ const Juego = {
     return true;
   },
   // Pociones de Remedios: devuelve cuántas ha comprado (0 si no puede).
-  comprarPociones(n) {
-    const J = this.J;
-    n = Math.min(n, POCIONES_MAX - J.pociones, Math.floor(J.doblones / PRECIO_POCION));
+  // Comprar pociones a Remedios: rojas (de vida) o, con luz, doradas.
+  comprarPociones(n, luz = false) {
+    const J = this.J, k = luz ? 'pocionesLuz' : 'pociones', precio = luz ? PRECIO_POCION_LUZ : PRECIO_POCION;
+    n = Math.min(n, POCIONES_MAX - J[k], Math.floor(J.doblones / precio));
     if (n <= 0) return 0;
-    J.pociones += n;
-    J.doblones -= n * PRECIO_POCION;
+    J[k] += n;
+    J.doblones -= n * precio;
     Sonido.sonar('pocion');
     this.guardar();
     return n;
@@ -421,16 +436,19 @@ const Juego = {
         azarEntre(6, 10), azarEntre(2.2, 3.4), gris[azarEntero(0, 2)], { tam: h.grande ? 3 : 2, g: -1.5 });
     }
   },
-  // Adónde apunta la flecha de la misión en este mapa (un vecino, una salida o una baliza apagada).
+  // La salida que acerca a un mapa (los mapas van en fila: Calanieve, la Costa y las cuevas).
+  haciaMapa(id) {
+    const a = RUTA_MAPAS.indexOf(Mundo.id), b = RUTA_MAPAS.indexOf(id);
+    if (a < 0 || b < 0 || a === b) return null;
+    return Mundo.salidas.find(s => s.destino === RUTA_MAPAS[a + Math.sign(b - a)]) || null;
+  },
+  // Adónde apunta la flecha de la misión que sigues en este mapa (un vecino, una salida, una baliza apagada...).
   objetivoMision() {
+    const e = this.misionSeguida();
+    if (e) return this.objetivoEncargo(e);
     const m = MISIONES[this.mision];
     if (!m) return null;
-    // la salida que acerca a un mapa (los mapas van en fila: Calanieve, la Costa y las cuevas)
-    const hacia = id => {
-      const a = RUTA_MAPAS.indexOf(Mundo.id), b = RUTA_MAPAS.indexOf(id);
-      if (a < 0 || b < 0 || a === b) return null;
-      return Mundo.salidas.find(s => s.destino === RUTA_MAPAS[a + Math.sign(b - a)]) || null;
-    };
+    const hacia = id => this.haciaMapa(id);
     if (m.tipo === 'hablar') return Mundo.npcs.find(n => n.id === m.dato) || hacia('calanieve');
     if (m.tipo === 'llegar') return hacia(m.dato);
     if (m.tipo === 'jefe') return Mundo.id === 'cuevas' ? this.objetivoJefe() : hacia('cuevas');
@@ -835,8 +853,11 @@ const Juego = {
       this.consejoPuntosHab(5.5);
     }
     this.progresoMision('matar', e.tipo);
+    this.progresoEncargo('matarEn', Mundo.id);
+    if (e.tipo === 'cangrejo') Logros.contar('cangrejos');
     if (e.elite) {
       this.contador.elites++;
+      Logros.lograr('elite');
       this.progresoMision('elite');
       if (e.mods.includes('explosivo')) this.efectos.push({ tipo: 'explosion', x: e.x, y: e.y, t: 0, dur: 1.0, dano: e.dano, nivel: e.nivel });
     }
@@ -861,6 +882,8 @@ const Juego = {
     this.numero(J.x, J.y, d, '#ff5a5a', false, 30);
     Sonido.sonar('herido');
     this.temblor = Math.max(this.temblor, 2.5);
+    // un golpe fuerte (más de una sexta parte de tu vida) se nota en la mano
+    if (d >= J.s.vidaMax / 6) Opciones.vibrar(35);
     if (J.vida <= 0) this.morir();
     else if (J.vida < J.s.vidaMax * 0.35 && J.pociones > 0) this.consejo('pocion', 'Te queda poca vida: toca la poción roja de la izquierda', 'Te queda poca vida: pulsa Q para beber una poción');
     return true;
@@ -876,7 +899,7 @@ const Juego = {
   // ---------------------------------------------------------------- el personaje
   actualizarJugador(dt, ord) {
     const J = this.J, s = J.s;
-    J.cdAtaque -= dt; J.cdEsquiva -= dt; J.cdPocion -= dt; J.invul -= dt; J.flash -= dt; J.lento -= dt;
+    J.cdAtaque -= dt; J.cdEsquiva -= dt; J.cdPocion -= dt; J.cdPocionLuz -= dt; J.invul -= dt; J.flash -= dt; J.lento -= dt;
     for (const k in J.cdHab) J.cdHab[k] -= dt;
     for (const k in J.cdHab) if (J.cdHab[k] <= 0) delete J.cdHab[k];
     if (J.tEscudo > 0 && (J.tEscudo -= dt) <= 0) J.escudo = 0;
@@ -899,8 +922,9 @@ const Juego = {
     if (ord.accion && this.interactuar()) return;
     if (!seguro) {
       if (ord.pocion) this.beberPocion();
+      if (ord.pocionLuz) this.beberPocionLuz();
       if (ord.esquivar) this.esquivar(ord.mover);
-      for (let i = 0; i < HUECOS_BARRA; i++) if (ord.habilidad[i]) this.lanzar(i);
+      for (let i = 0; i < HUECOS_BARRA; i++) if (ord.habilidad[i]) this.lanzar(i, ord.apunte && ord.apunte[i]);
     }
 
     let mx = ord.mover[0], my = ord.mover[1], factor = 1;
@@ -936,9 +960,12 @@ const Juego = {
         break;
     }
 
-    // atacar: apunta solo al enemigo más cercano y, si está lejos, se acerca a él
+    // atacar: apunta solo al enemigo más cercano y, si está lejos, se acerca a él. Con el ataque automático (opciones)
+    // se ataca sin pulsar en cuanto hay un enemigo despierto cerca.
     J.acercando = false;
-    if (ord.atacar && J.estado === 'normal' && !seguro) {
+    let atacar = ord.atacar;
+    if (!atacar && !seguro && Opciones.de('autoataque') && J.estado === 'normal' && this.objetivoCercano(fam.distancia ? 7.5 : fam.alcance + 1.6, J.objetivo)) atacar = true;
+    if (atacar && J.estado === 'normal' && !seguro) {
       const obj = this.objetivoCercano(fam.distancia ? 8.5 : 4.5, J.objetivo);
       J.objetivo = obj;
       const alcance = obj ? fam.alcance + obj.r + 0.05 : 0;
@@ -1047,6 +1074,7 @@ const Juego = {
     if (L > 0.1) this.orientar(dir[0], dir[1]);
     J.estado = 'esquivando'; J.t = 0; J.esqDir = dir; J.invul = Math.max(J.invul, 0.3); J.cdEsquiva = 0.9;
     Sonido.sonar('esquiva');
+    Logros.contar('esquivas');
     // Botas del Fugitivo: al esquivar te vuelves invisible un segundo y los enemigos te pierden
     if (J.equipo.botas && J.equipo.botas.leg === 'fugitivo') this.ocultar(1);
   },
@@ -1066,11 +1094,38 @@ const Juego = {
     if (J.cdPocion > 0 || J.vida >= J.s.vidaMax) return;
     J.pociones--;
     J.cdPocion = 1;
+    if (this.jefeActivo()) this.pocionesJefe++;
     const cura = Math.round(J.s.vidaMax * 0.4);
     J.vida = Math.min(J.s.vidaMax, J.vida + cura);
     this.numero(J.x, J.y, '+' + cura, '#7aff8a', false, 32);
     this.rafaga(J.x, J.y, 12, ['#ff6a6a', '#7aff8a', '#ffffff'], { aditivo: true, vmin: 0.3, vmax: 1, vzmin: 20, vzmax: 45, tmin: 0.4, tmax: 0.8, z: 4 });
     Sonido.sonar('pocion');
+  },
+
+  // La poción de Luz (dorada): devuelve la mitad de la Luz.
+  beberPocionLuz() {
+    const J = this.J;
+    if (J.pocionesLuz <= 0) { Sonido.sonar('vacio'); this.aviso('No te quedan pociones de Luz', '#ffd75e', 1.4); return; }
+    if (J.cdPocionLuz > 0 || J.luz >= J.s.luzMax) return;
+    J.pocionesLuz--;
+    J.cdPocionLuz = 1;
+    if (this.jefeActivo()) this.pocionesJefe++;
+    const luz = Math.round(J.s.luzMax * 0.5);
+    J.luz = Math.min(J.s.luzMax, J.luz + luz);
+    this.numero(J.x, J.y, '+' + luz, '#ffe07a', false, 32);
+    this.rafaga(J.x, J.y, 12, ['#ffe07a', '#fff6d2', '#ffb84a'], { aditivo: true, vmin: 0.3, vmax: 1, vzmin: 20, vzmax: 45, tmin: 0.4, tmax: 0.8, z: 4 });
+    Sonido.sonar('pocion');
+  },
+  // El aviso de poca vida: un latido que se acelera cuanto menos te queda (los bordes laten con él).
+  latir(dt) {
+    const J = this.J, poca = J.estado !== 'muerto' && !Mundo.seguro && J.vida < J.s.vidaMax * 0.3;
+    this.latido = Math.max(0, this.latido - dt * 2.2);
+    if (!poca) { this.tLatido = 0; return; }
+    if ((this.tLatido -= dt) <= 0) {
+      this.tLatido = 0.55 + 0.65 * (J.vida / (J.s.vidaMax * 0.3));
+      this.latido = 1;
+      Sonido.sonar('latido');
+    }
   },
 
   // ---------------------------------------------------------------- muerte y balizas
@@ -1144,6 +1199,8 @@ const Juego = {
       Mundo.limiteBrumaObjetivo = 1000;
       this.anunciar('La Bruma retrocede', 'La luz de la baliza despeja el este de la playa', '#ffe07a');
     } else this.anunciar('Baliza encendida', 'Aquí reaparecerás si caes', '#ffe07a');
+    Logros.lograr('baliza');
+    if (Mundo.id === 'costa' && Mundo.balizas.every(q => q.encendida)) Logros.lograr('balizas');
     this.progresoMision('baliza', Mundo.id);
     this.guardar();
   },
@@ -1179,6 +1236,7 @@ const Juego = {
     }
   },
   progresoMision(tipo, dato) {
+    this.progresoEncargo(tipo, dato);
     const m = MISIONES[this.mision];
     if (!m || m.tipo !== tipo || (m.dato && m.dato !== dato)) return;
     this.progreso++;
@@ -1202,26 +1260,40 @@ const Juego = {
   },
 
   // ---------------------------------------------------------------- guardar (solo en este navegador)
+  // Se guarda en el hueco de la partida que se juega (la de la portada, la que pasea por el pueblo, no se guarda).
   guardar() {
     const J = this.J;
-    if (!J || !Mundo.mapa) return;
+    if (!J || !Mundo.mapa || Principal.estado !== 'juego') return;
     this.anotarBalizas();
     try {
-      localStorage.setItem(CLAVE_GUARDADO, JSON.stringify({
-        v: 4, nombre: J.nombre, nivel: J.nivel, xp: J.xp, attr: J.attr, puntos: J.puntos,
-        habilidades: J.habilidades, puntosHab: J.puntosHab, barra: J.barra,
-        doblones: J.doblones, pociones: J.pociones, equipo: J.equipo, bolsa: J.bolsa, baul: J.baul,
+      localStorage.setItem(CLAVE_PARTIDA + this.hueco, JSON.stringify({
+        v: 5, fecha: Date.now(), nombre: J.nombre, nivel: J.nivel, xp: J.xp, attr: J.attr, puntos: J.puntos,
+        habilidades: J.habilidades, puntosHab: J.puntosHab, barra: J.barra, conjuntos: J.conjuntos,
+        doblones: J.doblones, pociones: J.pociones, pocionesLuz: J.pocionesLuz, equipo: J.equipo, bolsa: J.bolsa, baul: J.baul,
         mapa: Mundo.id, balizas: this.registroBalizas, balizaActual: J.balizaActual, semillas: this.semillas, jefes: this.jefes,
         mision: this.mision, progreso: this.progreso, contador: this.contador, ayuda: this.ayuda,
+        encargos: this.encargos, seguir: this.seguir, encargosHechos: this.encargosHechos,
       }));
     } catch (e) { /* sin almacenamiento: se juega igual */ }
   },
-  leerGuardado() {
+  leerGuardado(h = this.hueco) {
     try {
-      const g = JSON.parse(localStorage.getItem(CLAVE_GUARDADO));
-      if (!g || ![1, 2, 3, 4].includes(g.v)) return null;
+      const g = JSON.parse(localStorage.getItem(CLAVE_PARTIDA + h));
+      if (!g || ![1, 2, 3, 4, 5].includes(g.v)) return null;
       return g.v < 3 ? this.convertirGuardado(g) : g;
     } catch (e) { return null; }
+  },
+  leerPartidas() { return [1, 2, 3].map(h => this.leerGuardado(h)); },
+  // La partida de antes de los tres huecos pasa al primero libre (normalmente, el 1).
+  migrarGuardado() {
+    try {
+      const vieja = localStorage.getItem(CLAVE_GUARDADO);
+      if (!vieja) return;
+      const h = [1, 2, 3].find(n => !localStorage.getItem(CLAVE_PARTIDA + n));
+      if (!h) return;
+      localStorage.setItem(CLAVE_PARTIDA + h, vieja);
+      localStorage.removeItem(CLAVE_GUARDADO);
+    } catch (e) { /* nada */ }
   },
   // Las partidas de la fase 1 eran solo de la Costa: sus balizas pasan a la Costa y las misiones se corren dos
   // puestos (las dos primeras, hablar con la abuela y salir a la Costa, ya están hechas).
@@ -1231,10 +1303,12 @@ const Juego = {
       balizaActual: { mapa: 'costa', i: g.balizaActual || 0 }, mision: (g.mision || 0) + 2,
     });
   },
-  borrarGuardado() { try { localStorage.removeItem(CLAVE_GUARDADO); } catch (e) { /* nada */ } },
+  borrarGuardado(h = this.hueco) { try { localStorage.removeItem(CLAVE_PARTIDA + h); } catch (e) { /* nada */ } },
   aplicarGuardado(g) {
     const J = this.J;
     J.nivel = g.nivel; J.xp = g.xp; J.doblones = g.doblones; J.pociones = g.pociones;
+    J.pocionesLuz = g.pocionesLuz ?? 1;
+    if (Array.isArray(g.conjuntos)) J.conjuntos = [0, 1, 2].map(i => g.conjuntos[i] || null);
     J.nombre = g.nombre || '';
     // Las partidas de la versión 1 subían todos los atributos a la vez: se convierten a puntos ya repartidos.
     for (const a of ATRIBUTOS) J.attr[a.id] = g.attr && g.attr[a.id] ? g.attr[a.id] : ATRIBUTO_INICIAL + g.nivel - 1;
@@ -1255,6 +1329,13 @@ const Juego = {
       }
       idObjeto = Math.max(idObjeto, (it.id || 0) + 1);
     }
+    // cada objeto, con su número (los conjuntos guardados se acuerdan de ellos así)
+    const vistos = new Set();
+    for (const it of [...HUECOS.map(h => J.equipo[h]), ...J.bolsa, ...J.baul]) {
+      if (!it) continue;
+      if (!it.id || vistos.has(it.id)) it.id = idObjeto++;
+      vistos.add(it.id);
+    }
     const limpiar = l => l.filter(it => it && (FAMILIAS[it.fam] || PIEZAS[it.fam]));
     J.bolsa = limpiar(J.bolsa); J.baul = limpiar(J.baul);
     this.registroBalizas = g.balizas || {};
@@ -1266,6 +1347,9 @@ const Juego = {
     this.contador = g.contador || { cangrejos: 0, elites: 0 };
     this.semillas = Object.assign({}, g.semillas);
     this.jefes = Object.assign({}, g.jefes);
+    this.encargos = (g.encargos || []).filter(e => e && ENCARGOS[e.id]).slice(0, ENCARGOS_MAX);
+    this.seguir = g.seguir && (g.seguir === 'historia' || this.encargos.some(e => e.id === g.seguir)) ? g.seguir : 'historia';
+    this.encargosHechos = g.encargosHechos || 0;
   },
 
   // ---------------------------------------------------------------- bucle
@@ -1319,6 +1403,7 @@ const Juego = {
     if (this.cartel && (this.cartel.t -= dt) <= 0) this.cartel = null;
     if (this.oferta && (this.oferta.t -= dt) <= 0) this.oferta = null;
     this.temblor = Math.max(0, this.temblor - dt * 12);
+    this.latir(dt);
   },
   // ---------------------------------------------------------------- Chispa, el perro de agua de Miguel
   // No lucha ni recibe daño (los cangrejos no le hacen caso): trae los doblones y ladra a los nidos y élites.

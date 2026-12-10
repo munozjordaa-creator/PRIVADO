@@ -298,21 +298,44 @@ const Vecinos = {
     V.ultimo = ((V.ultimo ?? Math.floor(Math.random() * V.saludos.length)) + 1 + Math.floor(Math.random() * (V.saludos.length - 1))) % V.saludos.length;
     return V.saludos[V.ultimo];
   },
-  // Lo que se puede pedir a cada vecino (las pociones de Remedios dependen de cuántas llevas).
+  // Lo que se puede pedir a cada vecino (las pociones de Remedios dependen de cuántas llevas; los encargos de
+  // Anselmo, de que hayas salido a la Costa).
   opciones(id) {
+    if (id === 'tabernero') return [...(Juego.tabernaAbierta() ? [['encargo', 'Encargos']] : []), ['rumor', 'Otro rumor'], ['adios', 'Adiós']];
     if (id !== 'tendera') return VECINOS[id].opciones;
-    const J = Juego.J, falta = POCIONES_MAX - J.pociones, op = [];
+    const J = Juego.J, falta = POCIONES_MAX - J.pociones, faltaLuz = POCIONES_MAX - J.pocionesLuz, op = [];
     if (falta > 0) op.push(['pocion', 'Una poción · ' + textoDoblones(PRECIO_POCION)]);
-    if (falta > 1) op.push(['llenar', `Llenar (${falta}) · ${textoDoblones(falta * PRECIO_POCION)}`]);
+    if (faltaLuz > 0) op.push(['pocionLuz', 'Una de Luz · ' + textoDoblones(PRECIO_POCION_LUZ)]);
+    if (falta + faltaLuz > 1) op.push(['llenar', `Llenar (${falta + faltaLuz}) · ${textoDoblones(falta * PRECIO_POCION + faltaLuz * PRECIO_POCION_LUZ)}`]);
     op.push(['ropa', 'Ropa y abalorios'], ['adios', 'Adiós']);
     return op;
+  },
+  // Lo que dice Anselmo al pagarte los encargos cumplidos.
+  textoPago(p) {
+    const cuantos = p.n === 1 ? '¡Encargo cumplido!' : `¡${p.n === 2 ? 'Dos' : p.n} encargos cumplidos!`;
+    return `${cuantos} Aquí tienes lo tuyo: ${textoDoblones(p.doblones)}. Y lo apunto en la pizarra, que eres de fiar.`;
+  },
+  // Anselmo propone un encargo (el que toca, o el siguiente si pides otro).
+  proponerEncargo(id) {
+    const sigue = texto => ({ paginas: [texto], opciones: this.opciones('tabernero') });
+    if (Juego.encargos.length >= ENCARGOS_MAX) return sigue('Ya llevas dos encargos míos. Termina alguno y vuelve, que no quiero que te me desmayes.');
+    if (!id) return sigue('Ahora mismo no tengo nada más. Vuelve cuando la Bruma se ponga pesada, que siempre se pone.');
+    this.propuesto = id;
+    const E = ENCARGOS[id], p = Juego.premioEncargo(id), otro = Juego.encargosLibres().length > 1;
+    return {
+      paginas: [E.pide, `${E.texto}: te pago ${textoDoblones(p.doblones)}. ¿Trato?`],
+      opciones: [['aceptar', 'Acepto'], ...(otro ? [['otroEncargo', 'Otro encargo']] : []), ['adios', 'Ahora no']],
+    };
   },
   // Lo que dice un vecino al hablarle: { paginas, opciones } o { paginas, alFinal } si es parte de una misión.
   charla(id) {
     const m = MISIONES[Juego.mision];
+    // Anselmo paga los encargos cumplidos nada más verte
+    const pago = id === 'tabernero' ? Juego.cobrarEncargos() : null, pagina = pago ? [this.textoPago(pago)] : [];
     if (m && m.tipo === 'hablar' && m.dato === id) {
-      return { paginas: CHARLAS_MISION[m.id] || CHARLAS_MISION[id], opciones: null, alFinal: () => Juego.progresoMision('hablar', id) };
+      return { paginas: [...pagina, ...(CHARLAS_MISION[m.id] || CHARLAS_MISION[id])], opciones: null, alFinal: () => Juego.progresoMision('hablar', id) };
     }
+    if (pago) return { paginas: pagina, opciones: this.opciones(id) };
     if (m && m.id === 'abuela' && PISTAS_ABUELA[id]) return { paginas: [PISTAS_ABUELA[id]], opciones: this.opciones(id) };
     return { paginas: [this.saludo(id)], opciones: this.opciones(id) };
   },
@@ -325,12 +348,30 @@ const Vecinos = {
       case 'vender': return { panel: 'tienda', pestana: 'vender', tienda: 'herrero' };
       case 'ropa': return { panel: 'tienda', pestana: 'comprar', tienda: 'tendera' };
       case 'rumor': case 'historia': return sigue(this.saludo(id));
-      case 'pocion': case 'llenar': {
-        const n = Juego.comprarPociones(op === 'pocion' ? 1 : POCIONES_MAX);
-        if (n === 1) return sigue('¡Aquí tienes! Que no te pille la Bruma.');
-        if (n > 1) return sigue(`${n} pociones, bien tapaditas. Saben a algas, pero curan.`);
+      case 'pocion': {
+        if (Juego.comprarPociones(1)) return sigue('¡Aquí tienes! Que no te pille la Bruma.');
         if (J.pociones >= POCIONES_MAX) return sigue('Ya llevas cinco. Más no te caben, que se rompen.');
         return sigue('Sin doblones no hay pociones, cariño. Ni fiado, que conozco a tu abuelo.');
+      }
+      case 'pocionLuz': {
+        if (Juego.comprarPociones(1, true)) return sigue('La dorada lleva dentro un rayito del faro. Bébela cuando te falte Luz.');
+        if (J.pocionesLuz >= POCIONES_MAX) return sigue('Ya llevas cinco de Luz. Más no te caben, que se rompen.');
+        return sigue('Sin doblones no hay pociones, cariño. Ni fiado, que conozco a tu abuelo.');
+      }
+      case 'llenar': {
+        // primero las rojas y luego las doradas, hasta donde lleguen los doblones
+        const n = Juego.comprarPociones(POCIONES_MAX) + Juego.comprarPociones(POCIONES_MAX, true);
+        if (n > 1) return sigue(`${n} pociones, bien tapaditas. Las rojas saben a algas; las doradas, a faro.`);
+        if (n === 1) return sigue('Solo te llega para una. ¡Aquí tienes!');
+        return sigue('Sin doblones no hay pociones, cariño. Ni fiado, que conozco a tu abuelo.');
+      }
+      case 'encargo': return this.proponerEncargo(Juego.siguienteEncargo());
+      case 'otroEncargo': return this.proponerEncargo(Juego.siguienteEncargo(this.propuesto));
+      case 'aceptar': {
+        if (!this.propuesto || !Juego.aceptarEncargo(this.propuesto)) return sigue('Uy, ya llevas encargos de sobra. Termina alguno y vuelve.');
+        Juego.consejo('encargos', 'Toca la misión, arriba a la izquierda, para elegir cuál sigue la flecha',
+          'Haz clic en la misión, arriba a la izquierda, para elegir cuál sigue la flecha', 5);
+        return sigue('¡Trato hecho! Cuando acabes, vuelve y te pago. Aquí no se fía... salvo a tu abuelo.');
       }
       case 'recolocar': {
         const gastados = Juego.puntosGastados(), coste = Juego.costeRecolocar();

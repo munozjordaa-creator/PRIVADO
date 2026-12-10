@@ -31,26 +31,33 @@ function dentro(x, y, r) { return r && x >= r.x && y >= r.y && x < r.x + r.w && 
 
 // ---------------------------------------------------------------- entrada
 const Entrada = {
-  punteros: new Map(), teclas: new Set(), pulsado: new Set(), atacar: false,
+  punteros: new Map(), teclas: new Set(), pulsado: new Set(), atacar: false, apuntes: [null, null, null, null],
   joy: { id: null, bx: 0, by: 0, x: 0, y: 0 },
 
   abajo(id, x, y) {
+    // moviendo los botones (en las opciones): se arrastran en vez de pulsarse
+    if (Principal.estado === 'juego' && UI.panel === 'botones' && !Principal.vertical) { this.punteros.set(id, { tipo: 'editar' }); UI.editarAbajo(id, x, y); return; }
     if (UI.tocar(x, y)) { this.punteros.set(id, { tipo: 'ui' }); return; }
     if (Principal.estado !== 'juego' || UI.panel) return;
     const b = UI.botonEn(x, y);
     if (b && b.hab !== undefined && !Juego.J.barra[b.hab]) { this.punteros.set(id, { tipo: 'ui' }); UI.abrir('habilidades'); return; }
     if (b) {
-      this.punteros.set(id, { tipo: 'boton', b });
+      const p = { tipo: 'boton', b, x0: x, y0: y, x, y }, modo = b.hab !== undefined && APUNTA[Juego.J.barra[b.hab]];
+      this.punteros.set(id, p);
       b.pulsado = true;
       if (b.id === 'atacar' && Mundo.seguro) this.pulsado.add('accion');
       else if (b.id === 'atacar') this.atacar = true;
+      // las habilidades que se apuntan salen al soltar: arrastrando, hacia donde se arrastra; con un toque, solas
+      else if (modo) p.apunta = modo;
       else this.pulsado.add(b.id);
       return;
     }
-    if (x < UI.W * 0.5 && y > 34 && this.joy.id === null) {
-      const j = this.joy;
+    // el joystick sale donde se toque en su mitad de la pantalla (la derecha, en el modo para zurdos)
+    const zurdo = Opciones.de('zurdo'), W = UI.W;
+    if ((zurdo ? x > W * 0.5 : x < W * 0.5) && y > 34 && this.joy.id === null) {
+      const j = this.joy, x0 = zurdo ? W * 0.5 + 34 : 34, x1 = zurdo ? W - 34 : W * 0.5 - 34;
       j.id = id;
-      j.bx = Math.max(34, Math.min(UI.W * 0.5 - 34, x));
+      j.bx = Math.max(x0, Math.min(x1, x));
       j.by = Math.max(70, Math.min(UI.H - 34, y));
       j.x = x; j.y = y;
       this.punteros.set(id, { tipo: 'joy' });
@@ -58,7 +65,14 @@ const Entrada = {
   },
   mover(id, x, y) {
     const p = this.punteros.get(id);
-    if (!p || p.tipo !== 'joy') return;
+    if (!p) return;
+    if (p.tipo === 'editar') { UI.editarMover(id, x, y); return; }
+    if (p.tipo === 'boton') {
+      p.x = x; p.y = y;
+      if (p.apunta && Math.hypot(x - p.x0, y - p.y0) > 10) p.arrastrado = true;
+      return;
+    }
+    if (p.tipo !== 'joy') return;
     const j = this.joy;
     j.x = x; j.y = y;
     const dx = x - j.bx, dy = y - j.by, L = Math.hypot(dx, dy), R = 30;
@@ -67,30 +81,58 @@ const Entrada = {
   arriba(id) {
     const p = this.punteros.get(id);
     if (!p) return;
+    if (p.tipo === 'editar') UI.editarArriba(id);
     if (p.tipo === 'joy') this.joy.id = null;
     if (p.tipo === 'boton') {
       p.b.pulsado = false;
       if (p.b.id === 'atacar') this.atacar = [...this.punteros.values()].some(q => q !== p && q.tipo === 'boton' && q.b.id === 'atacar');
+      if (p.apunta) {
+        const a = this.apunteDe(p);
+        if (!p.arrastrado) this.pulsado.add(p.b.id);
+        else if (a) { this.pulsado.add(p.b.id); this.apuntes[p.b.hab] = a; }
+        // arrastrada y devuelta al botón: no se lanza
+      }
     }
     this.punteros.delete(id);
   },
+  // De lo arrastrado en la pantalla a una dirección (y una distancia) en el mundo isométrico; null si el dedo ha
+  // vuelto al botón.
+  apunteDe(p) {
+    const dx = p.x - p.x0, dy = p.y - p.y0, L = Math.hypot(dx, dy);
+    if (L < 9) return null;
+    const wx = dx / 32 + dy / 16, wy = dy / 16 - dx / 32, Lw = Math.hypot(wx, wy) || 1;
+    return { ux: wx / Lw, uy: wy / Lw, dist: Math.max(1.5, Math.min(APUNTE_MAX, 1.5 + (L - 10) / 7)) };
+  },
+  // El botón de habilidad que se está apuntando ahora (para dibujar la mira).
+  apuntando() {
+    for (const p of this.punteros.values()) if (p.tipo === 'boton' && p.apunta && p.arrastrado) return p;
+    return null;
+  },
   soltarTodo() {
     this.punteros.clear(); this.teclas.clear(); this.pulsado.clear(); this.atacar = false; this.joy.id = null;
+    this.apuntes = [null, null, null, null];
     for (const b of Object.values(UI.b)) b.pulsado = false;
   },
   tecla(k, abajo) {
     if (!abajo) { this.teclas.delete(k); return; }
     this.teclas.add(k);
-    const mapa = { 1: 'hab0', u: 'hab0', 2: 'hab1', i: 'hab1', 3: 'hab2', o: 'hab2', 4: 'hab3', l: 'hab3', k: 'esquivar', shift: 'esquivar', q: 'pocion' };
-    if (Principal.estado === 'titulo') { if (k === 'enter' || k === ' ') Principal.elegir(!!Principal.guardado); return; }
+    const mapa = { 1: 'hab0', u: 'hab0', 2: 'hab1', i: 'hab1', 3: 'hab2', o: 'hab2', 4: 'hab3', l: 'hab3', k: 'esquivar', shift: 'esquivar',
+      q: 'pocion', r: 'pocionLuz' };
+    // en la portada: 1, 2 y 3 eligen partida; Intro sigue la última jugada
+    if (Principal.estado === 'titulo') {
+      if (k === '1' || k === '2' || k === '3') Principal.elegirHueco(Number(k), false);
+      else if (k === 'enter' || k === ' ') Principal.elegirUltima();
+      return;
+    }
     if (Principal.estado !== 'juego') return;
+    if (UI.panel === 'foto') { UI.cerrar(); return; }
     if (UI.panel && UI.teclaPanel(k)) return;
     if (k === 'b' || k === 'tab') { UI.alternar('bolsa'); return; }
     if (k === 'c') { UI.alternar('atributos'); return; }
     if (k === 'h') { UI.alternar('habilidades'); return; }
-    if (k === 'escape' && UI.panel && UI.panel !== 'pausa') { UI.cerrar(); return; }
+    if (k === 'm') { UI.alternar('mapa'); return; }
+    if (k === 'escape' && UI.panel && UI.panel !== 'pausa') { UI.atras(); return; }
     if (k === 'escape' || k === 'p') { UI.alternar('pausa'); return; }
-    if (k === 'm') { Sonido.alternar(); return; }
     if (UI.panel) return;
     // E (y, en el pueblo, también J y espacio): hablar, abrir el baúl, viajar... o equipar la mejor arma
     if (k === 'e' || (Mundo.seguro && (k === 'j' || k === ' '))) {
@@ -117,32 +159,46 @@ const Entrada = {
     const P = this.pulsado;
     const o = {
       mover: [wx, wy], atacar: !UI.panel && (this.atacar || T.has('j') || T.has(' ')),
-      habilidad: [0, 1, 2, 3].map(i => P.has('hab' + i)), esquivar: P.has('esquivar'), pocion: P.has('pocion'),
-      accion: P.has('accion'),
+      habilidad: [0, 1, 2, 3].map(i => P.has('hab' + i)), apunte: this.apuntes, esquivar: P.has('esquivar'), pocion: P.has('pocion'),
+      pocionLuz: P.has('pocionLuz'), accion: P.has('accion'),
     };
     P.clear();
+    this.apuntes = [null, null, null, null];
     return o;
   },
 };
 
 // ---------------------------------------------------------------- interfaz
 const UI = {
-  W: 0, H: 0, b: {}, panel: null, sel: -1, zonas: {}, confirmar: 0, prov: {},
+  W: 0, H: 0, b: {}, panel: null, sel: -1, zonas: {}, confirmar: 0, prov: {}, pila: [],
   tactil: ('ontouchstart' in window) || (window.matchMedia && matchMedia('(pointer: coarse)').matches),
 
   disponer(W, H) {
     this.W = W; this.H = H;
-    // Las cuatro habilidades y la esquiva forman un arco alrededor del botón de ataque.
-    const ax = W - 52, ay = H - 52, R = 68;
+    // Las cuatro habilidades y la esquiva forman un arco alrededor del botón de ataque; las dos pociones van encima
+    // del joystick. Con las opciones: más grandes o más pequeños, al otro lado (zurdos) o donde se hayan arrastrado.
+    const k = TAM_BOTONES[Opciones.de('botones')] || 1, zurdo = Opciones.de('zurdo'), sitios = Opciones.de('sitios') || {};
+    const r = n => Math.round(n * k), ax = W - r(52), ay = H - r(52), R = r(68);
     const pol = (g) => ({ x: Math.round(ax + Math.cos(g * Math.PI / 180) * R), y: Math.round(ay + Math.sin(g * Math.PI / 180) * R) });
-    const viejo = this.b;
-    this.b = {
-      atacar: { id: 'atacar', x: ax, y: ay, r: 25 },
-      esquivar: { id: 'esquivar', ...pol(295), r: 14 },
-      pocion: { id: 'pocion', x: 24, y: H - 120, r: 14 },
+    const viejo = this.b, py = H - Math.round(106 + 14 * k), px = Math.round(10 + 14 * k);
+    const base = {
+      atacar: { id: 'atacar', x: ax, y: ay, r: r(25) },
+      esquivar: { id: 'esquivar', ...pol(295), r: r(14) },
+      pocion: { id: 'pocion', x: px, y: py, r: r(14) },
+      pocionLuz: { id: 'pocionLuz', x: px + r(32), y: py, r: r(14) },
     };
-    for (let i = 0; i < HUECOS_BARRA; i++) this.b['hab' + i] = { id: 'hab' + i, hab: i, ...pol(170 + i * 31), r: 16 };
-    for (const k in this.b) if (viejo[k]) this.b[k].pulsado = viejo[k].pulsado;
+    for (let i = 0; i < HUECOS_BARRA; i++) base['hab' + i] = { id: 'hab' + i, hab: i, ...pol(170 + i * 31), r: r(16) };
+    this.b = {}; this.base = {};
+    for (const id in base) {
+      const b = base[id], s = sitios[id];
+      if (zurdo) b.x = W - b.x;
+      this.base[id] = { x: b.x, y: b.y };
+      if (Array.isArray(s)) { b.x += zurdo ? -s[0] : s[0]; b.y += s[1]; }
+      b.x = Math.round(Math.max(b.r + 2, Math.min(W - b.r - 2, b.x)));
+      b.y = Math.round(Math.max(48 + b.r, Math.min(H - b.r - 2, b.y)));
+      if (viejo[id]) b.pulsado = viejo[id].pulsado;
+      this.b[id] = b;
+    }
     this.zonas.nivel = { x: 64, y: 0, w: 86, h: 40 };
     this.zonas.habilidades = { x: W - 86, y: 0, w: 28, h: 30 };
     this.zonas.bolsa = { x: W - 58, y: 0, w: 30, h: 30 };
@@ -157,16 +213,28 @@ const UI = {
     }
     return mejor;
   },
-  abrir(p) {
+  // desde: el panel al que se vuelve con la X o Esc (de las opciones, a la pausa); sin él, se vuelve al juego.
+  abrir(p, desde = null) {
+    if (desde) this.pila.push(desde); else this.pila = [];
     this.panel = p; this.sel = -1; this.selInv = null; this.selHab = null; this.pagina = 0; this.confirmar = 0; this.prov = {}; this.nota = null;
+    this.selViaje = null; this.dejando = null; this.arrastrando = null; this.verConjuntos = false;
     if (p === 'viaje') this.prepararViajes();
+    if (p === 'foto') this.tFoto = Juego.tiempoReal();
     Entrada.soltarTodo();
     Sonido.sonar('boton');
+  },
+  atras() {
+    if (this.panel === 'botones') Opciones.guardar();
+    if (!this.pila.length) { this.cerrar(); return; }
+    const d = this.pila.pop(), resto = this.pila;
+    this.abrir(d);
+    this.pila = resto;
   },
   cerrar() {
     // los puntos puestos en el panel de atributos se pueden quitar hasta cerrarlo
     if (this.panel === 'atributos') { this.prov = {}; Juego.guardar(); }
-    this.panel = null; this.dlg = null; this.nota = null;
+    if (this.panel === 'botones') Opciones.guardar();
+    this.panel = null; this.dlg = null; this.nota = null; this.pila = []; this.arrastrando = null;
     Sonido.sonar('boton');
   },
   alternar(p) { if (Principal.estado !== 'juego') return; if (this.panel === p) this.cerrar(); else this.abrir(p); },
@@ -175,6 +243,8 @@ const UI = {
   tocar(x, y) {
     if (Principal.estado === 'titulo') { Principal.tocarTitulo(x, y); return true; }
     if (Principal.estado !== 'juego' || Principal.vertical) return true;
+    // en el modo foto, cualquier toque devuelve la interfaz
+    if (this.panel === 'foto') { this.cerrar(); return true; }
     if (this.panel === 'bolsa') { this.tocarBolsa(x, y); return true; }
     if (this.panel === 'pausa') { this.tocarPausa(x, y); return true; }
     if (this.panel === 'atributos') { this.tocarAtributos(x, y); return true; }
@@ -187,6 +257,9 @@ const UI = {
     if (dentro(x, y, this.zonas.habilidades)) { this.abrir('habilidades'); return true; }
     if (dentro(x, y, this.zonas.pausa)) { this.abrir('pausa'); return true; }
     if (Juego.oferta && dentro(x, y, this.zonas.oferta)) { Juego.equipar(Juego.oferta.item, Juego.oferta.hueco); return true; }
+    // la misión abre la lista de misiones; el minimapa, el mapa grande
+    if (dentro(x, y, this.zonas.mision)) { this.abrir('diario'); return true; }
+    if (dentro(x, y, this.zonas.minimapa)) { this.abrir('mapa'); return true; }
     return false;
   },
 
@@ -196,10 +269,10 @@ const UI = {
     if (J.estado === 'muerto') {
       ctx.fillStyle = `rgba(70,0,10,${Math.min(0.35, J.t * 0.3)})`;
       ctx.fillRect(0, 0, W, H);
-    } else if (J.vida < J.s.vidaMax * 0.3) {
-      ctx.globalAlpha = 0.25 + 0.15 * Math.sin(t * 6);
-      ctx.fillStyle = '#5a0010';
-      ctx.fillRect(0, 0, W, 3); ctx.fillRect(0, H - 3, W, 3); ctx.fillRect(0, 0, 3, H); ctx.fillRect(W - 3, 0, 3, H);
+    } else if (J.vida < J.s.vidaMax * 0.3 && !Mundo.seguro) {
+      // poca vida: los bordes laten con el corazón (más deprisa cuanto menos queda)
+      ctx.globalAlpha = 0.3 + 0.7 * Juego.latido;
+      ctx.drawImage(this.bordeLatido(W, H), 0, 0);
       ctx.globalAlpha = 1;
     }
     this.farol(ctx, 3, 3, J.vida / J.s.vidaMax, '#c0202c', '#ff6a6a', '#7a1018', Math.ceil(J.vida), t, J.escudo / J.s.vidaMax);
@@ -219,7 +292,14 @@ const UI = {
     ctx.fillStyle = '#fff0a0'; ctx.fillRect(70, 17, Math.round(74 * fx), 1);
     Mini.dibujar(ctx, Math.floor(J.xp) + '/' + xpMax, 70, 24, '#c8b88a');
     ctx.drawImage(Juego.SP.suelo.doblones, 69, 32);
-    Fuente.dibujar(ctx, J.doblones, 80, 33, '#f2d23c', '#100c14');
+    const wd = Fuente.dibujar(ctx, J.doblones, 80, 33, '#f2d23c', '#100c14');
+    // el poder: un número que sube al mejorar el equipo, los atributos o el nivel (brilla en verde al subir)
+    const poder = Math.round(Juego.poder(J.s));
+    if (this.jVisto !== J) { this.jVisto = J; this.poderVisto = poder; }
+    if (poder > this.poderVisto) this.tPoder = t + 1.6;
+    this.poderVisto = poder;
+    const sube = this.tPoder > t;
+    this.finHud = 80 + wd + 8 + Fuente.dibujar(ctx, 'Poder ' + poder, 80 + wd + 8, 33, sube && Math.floor(t * 6) % 2 ? COLOR_MEJOR : '#c8b8e8', '#100c14') + 1;
     this.mision(ctx);
     this.minimapa(ctx);
     // bolsa y pausa
@@ -230,12 +310,68 @@ const UI = {
     ctx.drawImage(Juego.SP.pausa, W - 23, 7);
     this.botonHabilidades(ctx, t);
     this.barraElite(ctx);
-    this.flechaMision(ctx, t);
-    this.avisos(ctx);
+    if (Opciones.v.flecha) this.flechaMision(ctx, t);
+    const y0 = this.hayElite ? 34 : 6;
+    this.avisos(ctx, y0 + this.dibujarLogro(ctx, y0));
+    this.mira(ctx, t);
     this.controles(ctx, t);
     this.oferta(ctx);
     this.pildora(ctx, t);
     this.cartel(ctx);
+  },
+
+  // El borde rojo de la poca vida, punteado hacia dentro (se guarda para cada tamaño de pantalla).
+  bordeLatido(W, H) {
+    const c = this._borde;
+    if (c && c.width === W && c.height === H) return c;
+    const p = new Px(W, H), A = 18, B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], fuera = hex('#5a0010'), dentro_ = hex('#a0101e');
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const d = Math.min(x, y, W - 1 - x, H - 1 - y);
+        if (d >= A) { x = W - A - 1; continue; }
+        const f = 1 - d / A;
+        if (f * f * 16 > B[(y & 3) * 4 + (x & 3)]) p.set(x, y, d < 3 ? fuera : dentro_);
+      }
+    }
+    return (this._borde = p.lienzo());
+  },
+  // Mientras se arrastra una habilidad para apuntarla: hacia dónde saldrá (una línea de puntos) o dónde caerá
+  // (un aro en el suelo). Si el dedo vuelve al botón, el botón se pone rojo: al soltar no se lanza.
+  mira(ctx, t) {
+    const p = Entrada.apuntando();
+    if (!p) return;
+    const J = Juego.J, id = J.barra[p.b.hab], a = Entrada.apunteDe(p), b = p.b;
+    if (!id) return;
+    if (!a) { ctx.drawImage(circulo(b.r + 3, null, '#ff5a5a', 2), b.x - b.r - 3, b.y - b.r - 3); return; }
+    const v = Juego.valoresHab(id), sitio = APUNTA[id] === 'sitio', largo = sitio ? a.dist : (v.largo || v.alcance || 6);
+    ctx.fillStyle = sitio ? '#ffb84a' : '#ffe07a';
+    for (let d = 0.7; d <= largo + 0.01; d += 0.45) {
+      const [qx, qy] = Dibujo.scr(J.x + a.ux * d, J.y + a.uy * d);
+      ctx.globalAlpha = 0.55 + 0.45 * Math.sin(t * 9 - d * 2);
+      ctx.fillRect(Math.round(qx) - 1, Math.round(qy) - 1, 2, 2);
+    }
+    ctx.globalAlpha = 1;
+    const cx = J.x + a.ux * largo, cy = J.y + a.uy * largo;
+    if (sitio) {
+      // el aro donde caerá la bengala, del tamaño de su fuego
+      const rr = v.radio || 1.5;
+      for (let k = 0; k < 48; k++) {
+        if (k % 4 === 3) continue;
+        const g = k / 48 * 6.283, [qx, qy] = Dibujo.scr(cx + Math.cos(g) * rr, cy + Math.sin(g) * rr);
+        ctx.fillRect(Math.round(qx), Math.round(qy), 1, 1);
+      }
+    } else {
+      // la punta de la flecha
+      const [ex, ey] = Dibujo.scr(cx, cy), [fx, fy] = Dibujo.scr(cx - a.ux * 0.6, cy - a.uy * 0.6), dx = ex - fx, dy = ey - fy, L = Math.hypot(dx, dy) || 1;
+      const ux = dx / L, uy = dy / L;
+      for (let s = 0; s < 7; s++) {
+        const half = Math.round((7 - s) * 0.6);
+        for (let q = -half; q <= half; q++) ctx.fillRect(Math.round(ex + ux * (s - 6) - uy * q), Math.round(ey + uy * (s - 6) + ux * q), 1, 1);
+      }
+    }
+    // en el botón: hacia dónde va el dedo
+    const dx = p.x - p.x0, dy = p.y - p.y0, L = Math.hypot(dx, dy) || 1, m = Math.min(L, b.r + 10);
+    ctx.drawImage(circulo(4, '#ffe07a', '#100c14'), Math.round(b.x + dx / L * m) - 4, Math.round(b.y + dy / L * m) - 4);
   },
 
   // Lo que hay cerca para usar ("Hablar con Remedios"): una píldora abajo, en el centro, que también se toca.
@@ -306,21 +442,31 @@ const UI = {
     Mini.dibujar(ctx, valor, x + 15, y + 40, '#f2ece0', '#100c14', 'c');
   },
 
+  // La misión que sigue la flecha (la de la historia o un encargo); al tocarla se ven todas.
   mision(ctx) {
-    const m = MISIONES[Juego.mision], x = 4, y = 52;
-    const texto = m ? (m.meta > 1 ? `${m.texto} ${Juego.progreso}/${m.meta}` : m.texto)
-      : 'Hecho por ahora. Pronto: el Bosque de Robledo';
+    const m = MISIONES[Juego.mision], e = Juego.misionSeguida(), x = 4, y = 52;
+    let texto, titulo = 'Misión';
+    if (e) {
+      const E = ENCARGOS[e.id];
+      titulo = 'Encargo';
+      texto = e.hecho ? 'Cumplido: Anselmo te lo paga en la taberna' : `${E.texto} ${e.progreso}/${E.meta}`;
+    } else texto = m ? (m.meta > 1 ? `${m.texto} ${Juego.progreso}/${m.meta}` : m.texto) : 'Hecho por ahora. Pronto: el Bosque de Robledo';
     const lineas = Fuente.envolver(texto, 132);
     const h = 14 + lineas.length * 10;
     ctx.fillStyle = 'rgba(10,8,14,0.55)';
     ctx.fillRect(x, y, 140, h);
-    Fuente.dibujar(ctx, 'Misión', x + 4, y + 3, '#ffd75e', '#100c14');
-    lineas.forEach((l, i) => Fuente.dibujar(ctx, l, x + 4, y + 14 + i * 10, '#f2ece0', '#100c14'));
+    const wt = Fuente.dibujar(ctx, titulo, x + 4, y + 3, e ? '#7ad0c0' : '#ffd75e', '#100c14');
+    // las demás que llevas: un «+1» al lado
+    if (Juego.encargos.length) Fuente.dibujar(ctx, '+' + Juego.encargos.length, x + 10 + wt, y + 3, '#8a8098', '#100c14');
+    lineas.forEach((l, i) => Fuente.dibujar(ctx, l, x + 4, y + 14 + i * 10, e && e.hecho ? '#ffd75e' : '#f2ece0', '#100c14'));
+    this.zonas.mision = { x: 0, y: y - 2, w: 148, h: h + 4 };
   },
 
   minimapa(ctx) {
     const mm = Mundo.minimapa, mw = mm.width, mh = mm.height, x = this.W - mw - 5, y = 30, J = Juego.J, t = Juego.tiempo;
+    this.zonas.minimapa = null;
     if (this.W < 420) return;
+    this.zonas.minimapa = { x: x - 4, y: y - 3, w: mw + 8, h: mh + 7 };
     caja(ctx, x - 2, y - 2, mw + 4, mh + 4, 'rgba(10,8,14,0.85)', '#8a6a32');
     ctx.drawImage(mm, x, y);
     const ex = mw / MW, ey = mh / MH, mx = u => x + (u + OX) * ex, my = v => y + v * ey;
@@ -382,18 +528,25 @@ const UI = {
     Fuente.dibujar(ctx, ['Élite', 'nivel ' + e.nivel, ...e.mods.map(m => MODS_ELITE[m].nombre)].join(' · '), this.W / 2, y + 18, '#b8a8c8', '#100c14', 1, 'c');
   },
 
-  avisos(ctx) {
-    // durante una charla no se ven (esperan a que acabe); fuera, como mucho los tres más nuevos
+  avisos(ctx, y0) {
+    // durante una charla no se ven (esperan a que acabe); fuera, como mucho los tres más nuevos (con la letra
+    // grande, los dos más nuevos)
     if (this.panel === 'dialogo') return;
-    let y = this.hayElite ? 34 : 6;
-    const max = Math.max(190, this.W - 300);
-    for (const a of Juego.avisos.filter(a => a.espera <= 0).slice(-3)) {
-      const lineas = Fuente.ancho(a.texto) + 8 > max ? Fuente.envolver(a.texto, max - 8) : [a.texto];
-      const w = Math.max(...lineas.map(l => Fuente.ancho(l))) + 8, h = 1 + lineas.length * 10, x = Math.round(this.W / 2 - w / 2);
+    const e = Opciones.v.letra ? 2 : 1;
+    let y = y0, max = Math.max(190, this.W - 300), cx = Math.round(this.W / 2);
+    if (e > 1) {
+      // con la letra grande, en la franja libre entre las barras de la izquierda y los botones de la derecha
+      // (sin tapar la pausa); si es muy estrecha, por debajo de la misión y a todo lo ancho
+      const izq = (this.finHud || 160) + 8, der = this.W - 112;
+      if (der - izq >= 200) { max = der - izq; cx = Math.round((izq + der) / 2); } else { max = this.W - 40; y = Math.max(y, 92); }
+    }
+    for (const a of Juego.avisos.filter(a => a.espera <= 0).slice(e > 1 ? -2 : -3)) {
+      const lineas = Fuente.ancho(a.texto) * e + 8 > max ? Fuente.envolver(a.texto, Math.floor((max - 8) / e)) : [a.texto];
+      const w = Math.max(...lineas.map(l => Fuente.ancho(l))) * e + 8, h = 1 + lineas.length * 10 * e, x = Math.round(cx - w / 2);
       ctx.globalAlpha = Math.min(1, a.t * 3);
       ctx.fillStyle = 'rgba(10,8,14,0.8)';
       ctx.fillRect(x, y, w, h);
-      lineas.forEach((l, i) => Fuente.dibujar(ctx, l, this.W / 2, y + 2 + i * 10, a.color, null, 1, 'c'));
+      lineas.forEach((l, i) => Fuente.dibujar(ctx, l, cx, y + 2 + i * 10 * e, a.color, e > 1 ? '#100c14' : null, e, 'c'));
       ctx.globalAlpha = 1;
       y += h + 2;
     }
@@ -427,7 +580,7 @@ const UI = {
     const J = Juego.J, SP = Juego.SP, b = this.b;
     // joystick
     const j = Entrada.joy, activo = j.id !== null;
-    const bx = activo ? j.bx : 62, by = activo ? j.by : this.H - 62;
+    const bx = activo ? j.bx : (Opciones.v.zurdo ? this.W - 62 : 62), by = activo ? j.by : this.H - 62;
     ctx.globalAlpha = activo ? 0.9 : 0.45;
     ctx.drawImage(circulo(30, '#0e0a1488', '#c8b88aaa'), Math.round(bx - 30), Math.round(by - 30));
     let kx = bx, ky = by;
@@ -488,10 +641,19 @@ const UI = {
     ctx.drawImage(SP.habilidades.pocion, p.x - 8, p.y - 9);
     ctx.globalAlpha = 1;
     Mini.dibujar(ctx, J.pociones, p.x + 8, p.y + 6, '#ffffff');
+    // la poción de Luz, dorada, al lado
+    const pl = b.pocionLuz;
+    ctx.drawImage(circulo(pl.r, pl.pulsado ? '#5a4a1aff' : '#2a2410dd', J.pocionesLuz ? '#ffd75e' : '#6a5a3a', 2), pl.x - pl.r, pl.y - pl.r);
+    ctx.globalAlpha = J.pocionesLuz ? 1 : 0.4;
+    ctx.drawImage(SP.habilidades.pocionLuz, pl.x - 8, pl.y - 9);
+    ctx.globalAlpha = 1;
+    if (J.cdPocionLuz > 0) this.sombraCd(ctx, pl, J.cdPocionLuz, null);
+    Mini.dibujar(ctx, J.pocionesLuz, pl.x + 8, pl.y + 6, '#ffffff');
     if (!this.tactil) {
       Fuente.dibujar(ctx, 'J', a.x + a.r - 4, a.y - a.r - 2, '#f2ece0', '#100c14');
       Fuente.dibujar(ctx, 'K', e.x + e.r - 3, e.y - e.r - 2, '#f2ece0', '#100c14');
       Fuente.dibujar(ctx, 'Q', p.x + p.r - 3, p.y - p.r - 2, '#f2ece0', '#100c14');
+      Fuente.dibujar(ctx, 'R', pl.x + pl.r - 3, pl.y - pl.r - 2, '#f2ece0', '#100c14');
     }
   },
   sombraCd(ctx, s, frac, num, color = 'rgba(8,6,12,0.7)') {
@@ -595,38 +757,5 @@ const UI = {
       Sonido.sonar('punto');
     }
   },
-
-  // ---------------------------------------------------------------- pausa
-  dibujarPausa(ctx) {
-    const W = this.W, H = this.H;
-    ctx.fillStyle = 'rgba(6,4,10,0.65)';
-    ctx.fillRect(0, 0, W, H);
-    const opciones = [['seguir', 'Seguir jugando'], ['sonido', 'Sonido: ' + (Sonido.activo ? 'sí' : 'no')]];
-    if (document.fullscreenEnabled) opciones.push(['completa', document.fullscreenElement ? 'Salir de pantalla completa' : 'Pantalla completa']);
-    opciones.push(['nueva', this.confirmar > Juego.tiempoReal() ? '¿Seguro? Toca otra vez' : 'Nueva partida']);
-    const pw = 230, bh = 22, ph = 30 + opciones.length * (bh + 6) + 26, px = Math.round(W / 2 - pw / 2), py = Math.round(H / 2 - ph / 2);
-    caja(ctx, px, py, pw, ph, 'rgba(18,13,26,0.97)', '#8a6a32');
-    Fuente.dibujar(ctx, 'Pausa', W / 2, py + 9, '#ffd75e', '#100c14', 1, 'c');
-    this.zonas.opciones = [];
-    opciones.forEach(([id, texto], i) => {
-      const y = py + 26 + i * (bh + 6), r = { x: px + 14, y, w: pw - 28, h: bh, id };
-      caja(ctx, r.x, r.y, r.w, r.h, id === 'nueva' ? '#3a1a1a' : '#2a2238', id === 'nueva' ? '#c05050' : '#6a5a80');
-      Fuente.dibujar(ctx, texto, W / 2, y + 8, '#f2ece0', null, 1, 'c');
-      this.zonas.opciones.push(r);
-    });
-    Fuente.dibujar(ctx, 'La partida se guarda sola en este navegador', W / 2, py + ph - 14, '#8a8098', null, 1, 'c');
-  },
-  tocarPausa(x, y) {
-    const r = (this.zonas.opciones || []).find(o => dentro(x, y, o));
-    if (!r) return;
-    Sonido.sonar('boton');
-    if (r.id === 'seguir') this.cerrar();
-    else if (r.id === 'sonido') Sonido.alternar();
-    else if (r.id === 'completa') Principal.pidePantalla = true;
-    else if (r.id === 'nueva') {
-      // la partida nueva empieza al escribir el nombre (la guardada no se borra hasta entonces)
-      if (this.confirmar > Juego.tiempoReal()) { Juego.guardar(); this.panel = null; Principal.volverAlTitulo(); Principal.elegir(false, true); }
-      else this.confirmar = Juego.tiempoReal() + 3;
-    }
-  },
+  // el menú de pausa, las opciones, mover los botones y el modo foto están en opciones.js
 };

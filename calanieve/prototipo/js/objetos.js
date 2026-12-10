@@ -170,12 +170,15 @@ Object.assign(Juego, {
       if (i >= 0) this.suelo.splice(i, 1);
     }
     if (tipo === 'objeto') Sonido.sonar({ magico: 'magico', raro: 'raro', epico: 'epico', legendario: 'legendario' }[valor.rareza] || 'objeto');
+    // un legendario se nota también en la mano
+    if (tipo === 'objeto' && valor.rareza === 'legendario') Opciones.vibrar([30, 50, 30]);
   },
   doblones(n) { return Math.max(1, Math.round(n * (1 + (this.J.s.doblones || 0)))); },
   soltarBotin(e) {
     const bruma = this.enBruma(e.x, e.y);
     if (e.elite || Math.random() < 0.5) this.soltar('doblones', this.doblones((azarEntero(2, 5) + e.nivel * azarEntero(1, 3)) * (e.elite ? 3 : 1)), e.x, e.y);
     if (Math.random() < (e.elite ? 0.4 : 0.07)) this.soltar('pocion', 1, e.x, e.y);
+    if (Math.random() < (e.elite ? 0.25 : 0.04)) this.soltar('pocionLuz', 1, e.x, e.y);
     const n = e.elite ? azarEntero(1, 3) : (Math.random() < BAL.probObjeto * (bruma ? 1.5 : 1) ? 1 : 0);
     const suerte = (e.elite ? 2 : 1) * (bruma ? 1.5 : 1);
     for (let k = 0; k < n; k++) this.soltar('objeto', this.botin(e.nivel, suerte), e.x, e.y);
@@ -190,6 +193,8 @@ Object.assign(Juego, {
     this.rafaga(c.x, c.y, 16, ['#ffe07a', '#fff6d2', '#c8962a'], { aditivo: true, vmin: 0.4, vmax: 1.8, vzmin: 30, vzmax: 80, z: 8, tmin: 0.4, tmax: 0.9 });
     this.soltar('doblones', this.doblones((c.rico ? 40 : 18) + c.nivel * azarEntero(3, 6)), c.x, c.y);
     if (c.rico || Math.random() < 0.5) this.soltar('pocion', 1, c.x, c.y);
+    if (Math.random() < (c.rico ? 0.7 : 0.35)) this.soltar('pocionLuz', 1, c.x, c.y);
+    this.progresoEncargo('cofre');
     for (let k = 0, n = c.rico ? 3 : 2; k < n; k++) this.soltar('objeto', this.botin(c.nivel, c.rico ? 3 : 1.6), c.x, c.y);
     if (c.rico && Math.random() < 0.15) {
       const leg = this.legendarioPosible(c.nivel + 1);
@@ -213,6 +218,12 @@ Object.assign(Juego, {
         J.pociones++; o.recogido = true;
         Sonido.sonar('recoger');
         this.aviso('Poción', '#ff7a7a', 1.4);
+      } else if (o.tipo === 'pocionLuz') {
+        if (J.pocionesLuz >= POCIONES_MAX) continue;
+        J.pocionesLuz++; o.recogido = true;
+        Sonido.sonar('recoger');
+        this.aviso('Poción de Luz', '#ffe07a', 1.4);
+        this.consejo('pocionLuz', 'La poción dorada devuelve la Luz: tienes su botón al lado de la roja', 'La poción dorada devuelve la Luz: pulsa R para beberla', 5);
       } else if (o.tipo === 'objeto') {
         if (J.bolsa.length >= BOLSA_MAX) {
           if (!this.avisos.some(a => a.texto.startsWith('Bolsa llena'))) this.aviso('Bolsa llena: vende o guarda algo en el baúl', '#ff7a7a', 2.4);
@@ -221,6 +232,8 @@ Object.assign(Juego, {
         J.bolsa.push(o.valor); o.recogido = true;
         Sonido.sonar('recoger');
         this.aviso(o.valor.nombre, RAREZAS[o.valor.rareza].color, 2.4);
+        if (RAREZAS[o.valor.rareza].orden >= RAREZAS.raro.orden) Logros.lograr('raro');
+        if (o.valor.rareza === 'legendario') Logros.lograr('legendario');
         this.consejo('bolsa', 'Toca la bolsa, arriba a la derecha, para ver tu equipo', 'Pulsa B para abrir el inventario y ver tu equipo', 5);
         this.ofrecer(o.valor);
         this.guardar();
@@ -334,6 +347,79 @@ Object.assign(Juego, {
     J.manoGolpe = 0;
     this.cambioEquipo();
     Sonido.sonar('recoger');
+    this.guardar();
+    return null;
+  },
+  // ---------------------------------------------------------------- ponerse lo mejor y los conjuntos
+  // Dónde puede ir algo: un arma de una mano, en las dos manos; un anillo, en los dos dedos.
+  huecosDe(it) {
+    const clase = this.clase(it);
+    if (clase === 'arma') return this.dosManos(it) ? ['arma'] : ['arma', 'mano'];
+    if (clase === 'anillo') return ['anillo1', 'anillo2'];
+    return [this.huecoPara(it)];
+  },
+  // Prueba lo de la bolsa en cada hueco donde puede ir y se pone lo que más sube el poder; repite hasta que nada
+  // mejora. Devuelve cuántas cosas se ha puesto.
+  ponerseLoMejor() {
+    const J = this.J;
+    let puestas = 0;
+    for (let vuelta = 0; vuelta < HUECOS.length + 2; vuelta++) {
+      let mejor = null, pm = this.poder(J.s) * 1.005;
+      for (const it of J.bolsa) {
+        if (it.nivel > J.nivel) continue;
+        for (const h of this.huecosDe(it)) {
+          if (this.noSePuede(it, h)) continue;
+          const s = this.comoQuedaria(it, h), p = s ? this.poder(s) : 0;
+          if (p > pm) { pm = p; mejor = { it, h }; }
+        }
+      }
+      if (!mejor || this.equipar(mejor.it, mejor.h)) break;
+      puestas++;
+    }
+    if (this.oferta && !J.bolsa.includes(this.oferta.item)) this.oferta = null;
+    return puestas;
+  },
+  // Guarda lo que llevas puesto y las habilidades de la barra (hasta tres conjuntos).
+  guardarConjunto(i) {
+    const J = this.J, equipo = {};
+    for (const h of HUECOS) if (J.equipo[h]) equipo[h] = J.equipo[h].id;
+    J.conjuntos[i] = { equipo, barra: J.barra.slice() };
+    Sonido.sonar('equipar');
+    this.guardar();
+  },
+  // Se pone un conjunto guardado: lo que sigas teniendo (puesto o en la bolsa) va a su hueco y lo que ya no tengas
+  // se queda como está; lo que te quitas va a la bolsa. Devuelve un texto si no se puede, o null.
+  ponerConjunto(i) {
+    const J = this.J, c = J.conjuntos[i];
+    if (!c) return 'Ese conjunto está vacío';
+    const todos = new Map([...HUECOS.map(h => J.equipo[h]).filter(Boolean), ...J.bolsa].map(it => [it.id, it]));
+    const nuevo = {}, usados = new Set();
+    // primero, lo que el conjunto tiene y sigue en tus manos
+    for (const h of HUECOS) {
+      const id = c.equipo[h];
+      if (id === undefined) { nuevo[h] = null; continue; }
+      const it = todos.get(id);
+      if (it && !usados.has(it.id) && it.nivel <= J.nivel) { nuevo[h] = it; usados.add(it.id); } else nuevo[h] = undefined;
+    }
+    // lo que ya no está (vendido, tirado...): se queda lo que llevabas, si no lo usa otro hueco
+    for (const h of HUECOS) {
+      if (nuevo[h] !== undefined) continue;
+      const it = J.equipo[h];
+      nuevo[h] = it && !usados.has(it.id) ? it : null;
+      if (nuevo[h]) usados.add(it.id);
+    }
+    if (!nuevo.arma) nuevo.arma = J.equipo.arma;
+    if (this.dosManos(nuevo.arma)) nuevo.mano = null;
+    const puestos = new Set(HUECOS.map(h => nuevo[h]).filter(Boolean));
+    const bolsa = [...J.bolsa.filter(it => !puestos.has(it)), ...HUECOS.map(h => J.equipo[h]).filter(it => it && !puestos.has(it))];
+    if (bolsa.length > BOLSA_MAX) { Sonido.sonar('vacio'); return 'No te cabe en la bolsa lo que te quitas'; }
+    J.equipo = nuevo; J.bolsa = bolsa;
+    // las habilidades: las que sigas sabiendo (si la abuela te las descosió, esos huecos se quedan libres)
+    J.barra = c.barra.map(id => (id && J.habilidades[id] > 0 ? id : null));
+    J.manoGolpe = 0;
+    this.cambioEquipo();
+    if (this.oferta && !J.bolsa.includes(this.oferta.item)) this.oferta = null;
+    Sonido.sonar('equipar');
     this.guardar();
     return null;
   },

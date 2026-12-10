@@ -1,12 +1,15 @@
 'use strict';
-/* Arranque: ajusta el lienzo a la pantalla del móvil, genera el mapa y mueve el bucle del juego. */
+/* Arranque: ajusta el lienzo a la pantalla del móvil, genera el mapa y mueve el bucle del juego. También la portada
+   con las tres partidas (capítulo 17) y el modo foto. */
 
 const Principal = {
   cv: null, ctx: null, W: 0, H: 0, esc: 1, estado: 'cargando', vertical: false,
-  camX: 0, camY: 0, encuadrar: true, vineta: null, ultimo: 0, tituloT: 0, guardado: null, zonasTitulo: [],
-  pidePantalla: false, yaCompleta: false, pideNombre: false, cargarAlEmpezar: false,
+  camX: 0, camY: 0, encuadrar: true, vineta: null, ultimo: 0, tituloT: 0, partidas: [null, null, null], zonasTitulo: [],
+  pidePantalla: false, yaCompleta: false, pideNombre: false, cargarAlEmpezar: false, borrando: 0, tBorrar: 0, tRevisar: 0,
 
   iniciar() {
+    Opciones.cargar();
+    Logros.cargar();
     this.cv = document.getElementById('lienzo');
     this.ctx = this.cv.getContext('2d', { alpha: false });
     this.ajustar();
@@ -114,13 +117,14 @@ const Principal = {
         Sonido.suspender();
       } else Sonido.reanudar();
     });
-    window.addEventListener('pagehide', () => { if (this.estado === 'juego') Juego.guardar(); });
+    window.addEventListener('pagehide', () => { if (this.estado === 'juego') Juego.guardar(); if (Logros.sucio) Logros.guardar(); });
   },
 
   cargar() {
     Juego.prepararSprites();
-    Juego.empezar(false);  // genera Calanieve: la pantalla de título pasea por el pueblo
-    this.guardado = Juego.leerGuardado();
+    Juego.empezar(false);  // genera Calanieve mientras se ve la portada: así la partida empieza enseguida
+    Juego.migrarGuardado();
+    this.partidas = Juego.leerPartidas();
     this.estado = 'titulo';
     requestAnimationFrame(m => { this.ultimo = m; this.bucle(m); });
   },
@@ -136,16 +140,12 @@ const Principal = {
     UI.panel = null;
     Entrada.soltarTodo();
     Sonido.sonar('boton');
-  },
-  tocarTitulo(x, y) {
-    if (this.vertical) return;
-    if (!this.guardado) { this.elegir(false, true); return; }
-    const z = this.zonasTitulo.find(r => dentro(x, y, r));
-    if (z) this.elegir(z.id === 'seguir', true);
+    Juego.guardar();  // la partida nueva ya ocupa su hueco
   },
   // Continuar la partida guardada, o empezar una nueva: antes, el jugador escribe el nombre del nieto.
   elegir(seguir, tocando) {
-    if (seguir && this.guardado && this.guardado.nombre) { this.empezar(true); return; }
+    const g = this.partidas[Juego.hueco - 1];
+    if (seguir && g && g.nombre) { this.empezar(true); return; }
     this.cargarAlEmpezar = seguir;
     if (tocando) this.pideNombre = true; else this.pedirNombre(seguir);
   },
@@ -168,8 +168,8 @@ const Principal = {
   },
   volverAlTitulo() {
     this.estado = 'titulo';
-    this.guardado = Juego.leerGuardado();
-    UI.panel = null;
+    this.partidas = Juego.leerPartidas();
+    UI.panel = null; UI.pila = [];
     Entrada.soltarTodo();
   },
   // Solo letras (con tildes y eñe), espacios y guiones: lo que sabe escribir la fuente del juego.
@@ -195,27 +195,19 @@ const Principal = {
     const ctx = this.ctx, W = this.W, H = this.H;
     if (this.estado === 'titulo' || this.estado === 'nombre') {
       this.tituloT += dt;
-      Juego.tiempo += dt;
-      Mundo.actualizar(dt);
-      if (Mundo.humos.length) Juego.humear(dt);
-      for (const p of Juego.particulas) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz -= p.g * dt; }
-      Juego.particulas = Juego.particulas.filter(p => p.t < p.vida);
-      // del faro a la plaza, despacio, y vuelta
-      const k = 0.5 - 0.5 * Math.cos(this.tituloT * 0.06), u = -150 + 430 * k, v = 150 + 180 * k;
-      this.camX = Math.max(0, Math.min(MW - W, u + OX - W / 2));
-      this.camY = Math.max(0, Math.min(MH - H, v - H / 2));
-      Dibujo.mundo(ctx, W, H, this.camX, this.camY);
-      Mundo.dibujarBruma(ctx, Dibujo.cx, Dibujo.cy, W, H, Juego.tiempo);
-      ctx.drawImage(this.vineta, 0, 0);
       if (this.estado === 'titulo') this.dibujarTitulo(ctx, this.tituloT);
       else this.dibujarNombre(ctx, this.tituloT);
       if (this.vertical) this.dibujarGirar(ctx);
       return;
     }
     if (this.estado !== 'juego') return;
-    const ord = Entrada.ordenes();
+    const ord = Entrada.ordenes(), foto = UI.panel === 'foto';
     if (!UI.panel && !this.vertical) Juego.actualizar(dt, ord);
+    // en el modo foto la partida espera, pero el mar, la nieve y el faro siguen moviéndose
+    else if (foto) { Juego.tiempo += dt; Mundo.actualizar(dt); }
     UI.actualizar(dt);
+    Logros.actualizar(dt);
+    if ((this.tRevisar -= dt) <= 0) { this.tRevisar = 1; Logros.revisar(); }
     if (Juego.saltoCamara) { Juego.saltoCamara = false; this.encuadrar = true; }
     const J = Juego.J, [pu, pv] = proy(J.x, J.y);
     let tx = pu + OX - W / 2, ty = pv - H * 0.56;
@@ -244,6 +236,7 @@ const Principal = {
     const [jx, jy] = Dibujo.scr(J.x, J.y);
     ctx.drawImage(this.vineta, Math.round(jx - W / 2), Math.round(jy - 14 - H / 2));
     this.rellenarVineta(ctx, Math.round(jx - W / 2), Math.round(jy - 14 - H / 2));
+    if (foto) { UI.dibujarFoto(ctx); if (this.vertical) this.dibujarGirar(ctx); return; }
     Dibujo.etiquetas(ctx);
     UI.dibujar(ctx);
     if (Juego.viaje) this.dibujarFundido(ctx, Juego.viaje);
@@ -282,36 +275,77 @@ const Principal = {
     Fuente.dibujar(ctx, 'Calanieve', W / 2, Math.round(H * 0.4), '#e8c050', '#2a1606', 3, 'c');
     Fuente.dibujar(ctx, 'Preparando Calanieve...', W / 2, Math.round(H * 0.4) + 34, '#9aa6b6', null, 1, 'c');
   },
+  // La portada: el título y las tres partidas.
   dibujarTitulo(ctx, t) {
-    const W = this.W, H = this.H;
-    ctx.fillStyle = 'rgba(8,5,16,0.42)';
-    ctx.fillRect(0, 0, W, H);
-    const y0 = Math.round(H * 0.15);
-    Fuente.dibujar(ctx, 'Calanieve', W / 2, y0, '#e8c050', '#2a1606', 4, 'c');
-    Fuente.dibujar(ctx, 'El último faro', W / 2, y0 + 38, '#f2ece0', '#1a0e0a', 2, 'c');
-    Fuente.dibujar(ctx, 'Prototipo · fase 2', W / 2, y0 + 60, '#9aa6b6', '#100c14', 1, 'c');
+    const W = this.W, H = this.H, M = Portada.medidas(W, H), tx = Math.min(M.tx, W - 118);
+    Portada.dibujar(ctx, W, H, t);
+    const y0 = Math.round(H * 0.07);
+    Fuente.dibujar(ctx, 'Calanieve', tx, y0, '#e8c050', '#2a1606', 4, 'c');
+    Fuente.dibujar(ctx, 'El último faro', tx, y0 + 36, '#f2ece0', '#1a0e0a', 2, 'c');
+    Fuente.dibujar(ctx, 'Prototipo · fase 2', tx, y0 + 57, '#9aa6b6', '#100c14', 1, 'c');
     this.zonasTitulo = [];
-    const yb = Math.round(H * 0.56);
-    if (this.guardado) {
-      const g = this.guardado, seguir = g.nombre ? `Continuar · ${g.nombre} · nivel ${g.nivel}` : `Continuar · nivel ${g.nivel}`;
-      const bw = Math.max(200, Fuente.ancho(seguir) + 20), bh = 24, x = Math.round(W / 2 - bw / 2);
-      [['seguir', seguir, '#2a4a2a', '#7aff8a'], ['nueva', 'Nueva partida', '#2a2238', '#8a7aa0']].forEach(([id, txt, f, b], i) => {
-        const y = yb + i * (bh + 8);
-        caja(ctx, x, y, bw, bh, f, b);
-        Fuente.dibujar(ctx, txt, W / 2, y + 9, '#f2ece0', null, 1, 'c');
-        this.zonasTitulo.push({ id, x, y, w: bw, h: bh });
-      });
-    } else if (Math.floor(t * 1.6) % 2 === 0) {
-      Fuente.dibujar(ctx, UI.tactil ? 'Toca para empezar' : 'Haz clic para empezar', W / 2, yb + 6, '#ffd75e', '#1a0e0a', 2, 'c');
-    }
-    const ayuda = UI.tactil
-      ? ['Joystick a la izquierda: moverse', 'Botones a la derecha: hablar, atacar, habilidades y esquivar']
-      : ['WASD o flechas: moverse · J o espacio: atacar · 1 2 3 4: habilidades · E: hablar', 'K: esquivar · Q: poción · B: bolsa · C: atributos · P: pausa · M: sonido'];
-    ayuda.forEach((l, i) => Fuente.dibujar(ctx, l, W / 2, H - 26 + i * 11, '#c8bca8', '#100c14', 1, 'c'));
+    const cw = Math.min(228, W - tx - 6 + 114), ch = 30, gap = 5, x = Math.round(tx - cw / 2), yb = Math.max(y0 + 72, Math.round(H * 0.4));
+    const ahora = Juego.tiempoReal(), nombres = { calanieve: 'Calanieve', costa: 'La Costa', cuevas: 'Las cuevas marinas' };
+    this.partidas.forEach((g, i) => {
+      const h = i + 1, y = yb + i * (ch + gap), lleno = !!g;
+      caja(ctx, x, y, cw, ch, lleno ? 'rgba(26,36,24,0.92)' : 'rgba(20,16,30,0.88)', lleno ? '#7aa860' : '#6a5a80');
+      caja(ctx, x + 4, y + 7, 16, 16, '#2a2238', '#c8a050');
+      Fuente.dibujar(ctx, String(h), x + 12, y + 12, '#ffd75e', null, 1, 'c');
+      if (lleno) {
+        const quien = (g.nombre || 'Sin nombre') + ' · nivel ' + g.nivel;
+        Fuente.dibujar(ctx, quien, x + 26, y + 6, '#ffe9a0');
+        Fuente.dibujar(ctx, nombres[g.mapa] || 'Calanieve', x + 26, y + 17, '#a8c898');
+        const seguro = this.borrando === h && this.tBorrar > ahora;
+        const r = { x: x + cw - 62, y: y + 8, w: 56 };
+        caja(ctx, r.x, r.y, r.w, 14, seguro ? '#5a1a1a' : '#3a1a1a', '#c05050');
+        Fuente.dibujar(ctx, seguro ? '¿Seguro?' : 'Borrar', r.x + 28, r.y + 4, '#ffd0d0', null, 1, 'c');
+        this.zonasTitulo.push({ tipo: 'borrar', hueco: h, x: r.x - 3, y: y + 2, w: r.w + 6, h: ch - 4 });
+      } else {
+        Fuente.dibujar(ctx, 'Partida vacía', x + 26, y + 6, '#b8a8c8');
+        Fuente.dibujar(ctx, UI.tactil ? 'Toca para empezar una nueva' : 'Haz clic para empezar una nueva', x + 26, y + 17, '#7aff8a');
+      }
+      this.zonasTitulo.push({ tipo: 'hueco', hueco: h, x, y, w: cw, h: ch });
+    });
+    const zurdo = Opciones.v.zurdo, ayuda = UI.tactil
+      ? [`Joystick a la ${zurdo ? 'derecha' : 'izquierda'}: moverse`, `Botones a la ${zurdo ? 'izquierda' : 'derecha'}: hablar, atacar, habilidades y esquivar`]
+      : ['1 2 3: elegir partida · WASD o flechas: moverse · J o espacio: atacar · E: hablar', '1 2 3 4: habilidades · K: esquivar · Q y R: pociones · B: bolsa · M: mapa · P: pausa'];
+    ayuda.forEach((l, i) => Fuente.dibujar(ctx, l, W / 2, H - 25 + i * 11, '#c8bca8', '#100c14', 1, 'c'));
+  },
+  tocarTitulo(x, y) {
+    if (this.vertical) return;
+    const z = this.zonasTitulo.find(r => r.tipo === 'borrar' && dentro(x, y, r)) || this.zonasTitulo.find(r => dentro(x, y, r));
+    if (!z) return;
+    if (z.tipo === 'borrar') { this.borrarPartida(z.hueco); return; }
+    this.elegirHueco(z.hueco, true);
+  },
+  // Borrar pide dos toques.
+  borrarPartida(h) {
+    const ahora = Juego.tiempoReal();
+    if (this.borrando === h && this.tBorrar > ahora) {
+      Juego.borrarGuardado(h);
+      this.partidas = Juego.leerPartidas();
+      this.borrando = 0;
+      Sonido.sonar('vacio');
+    } else { this.borrando = h; this.tBorrar = ahora + 3; Sonido.sonar('boton'); }
+  },
+  // Elegir una partida: la guardada sigue donde la dejaste; en una vacía, antes se escribe el nombre.
+  elegirHueco(h, tocando) {
+    const g = this.partidas[h - 1];
+    Juego.hueco = h;
+    this.borrando = 0;
+    this.elegir(!!g, tocando);
+  },
+  // Con el teclado: Intro sigue la última partida jugada (o empieza en el primer hueco libre).
+  elegirUltima() {
+    let h = 0, fecha = -1;
+    this.partidas.forEach((g, i) => { if (g && (g.fecha || 0) > fecha) { fecha = g.fecha || 0; h = i + 1; } });
+    if (!h) h = this.partidas.findIndex(g => !g) + 1 || 1;
+    this.elegirHueco(h, false);
   },
   // Mientras se escribe el nombre: el héroe y Chispa en grande, debajo de la ficha.
   dibujarNombre(ctx, t) {
     const W = this.W, H = this.H, SP = Juego.SP;
+    Portada.dibujar(ctx, W, H, t);
     ctx.fillStyle = 'rgba(8,5,16,0.55)';
     ctx.fillRect(0, 0, W, H);
     const heroe = SP.frente.quieto[Math.floor(t * 1.5) % 2].n, perro = SP.chispa.sentada.v, e = H >= 250 ? 3 : 2;

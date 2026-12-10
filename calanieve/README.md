@@ -1,27 +1,30 @@
 # Calanieve: El último faro
 
-Juego de rol y acción en pixel art para móvil, con vista isométrica. Esta carpeta guarda el prototipo jugable (la fase 1 y los pasos 2a, 2b y 2c de la fase 2) y el arte del manual de creación.
+Juego de rol y acción en pixel art para móvil, con vista isométrica. Esta carpeta guarda el prototipo jugable (la fase 1 y los pasos 2a, 2b, 2c y 2d de la fase 2) y el arte del manual de creación.
 
 ## Jugar al prototipo
 
 - **En Claude:** https://claude.ai/artifact/8BGjCf8y53Uqo55W9FoSwU (es privado: solo lo ves tú hasta que lo compartas).
 - **En el ordenador:** abre `prototipo/index.html` con el navegador. Funciona sin instalar nada.
 
-Se juega con el móvil en horizontal. Al empezar una partida escribes el nombre del nieto de Miguel y despiertas en Calanieve, junto al faro. La partida se guarda sola en el navegador.
+Se juega con el móvil en horizontal. En la portada eliges una de las tres partidas. Al empezar una nueva escribes el nombre del nieto de Miguel y despiertas en Calanieve, junto al faro. Cada partida se guarda sola en el navegador.
 
 | Acción | Móvil | Teclado |
 |---|---|---|
 | Caminar | Arrastrar el pulgar por la mitad izquierda | WASD o flechas |
 | Atacar | Mantener pulsada la espada | J o espacio |
-| Usar las habilidades de tu barra | Los cuatro botones redondos alrededor de la espada (uno vacío abre las habilidades) | 1, 2, 3, 4 (o U, I, O, L) |
+| Usar las habilidades de tu barra | Los cuatro botones redondos alrededor de la espada: un toque apunta solo; arrastrar desde el botón apunta a mano y, si el dedo vuelve al botón, se cancela (uno vacío abre las habilidades) | 1, 2, 3, 4 (o U, I, O, L) |
 | Aprender habilidades y elegir las de la barra | La estrella, arriba a la derecha | H |
 | Esquivar | Botón azul | K o Mayús |
 | Poción | Botón rojo | Q |
+| Poción de Luz | Botón dorado, al lado de la roja | R |
 | Repartir atributos | Tocar el nivel, arriba a la izquierda | C |
 | Inventario | Icono de la bolsa, arriba a la derecha | B o Tab |
-| Pausa | Icono de pausa | P o Esc |
+| Pausa (con las opciones, las misiones, el mapa, los logros y el modo foto) | Icono de pausa | P o Esc |
+| Misiones | Tocar la misión, arriba a la izquierda | Desde la pausa |
+| Mapa de la zona | Tocar el minimapa | M |
 | Hablar, abrir el baúl, viajar desde una baliza, acariciar a Chispa | Botón grande (en el pueblo) o el letrero de abajo | E (en el pueblo, también J o espacio) |
-| Pasar la charla y elegir respuesta | Tocar la pantalla y tocar la respuesta | Enter, espacio o E, y 1 a 4 |
+| Pasar la charla y elegir respuesta | Tocar la pantalla y tocar la respuesta; «Saltar» va al final | Enter, espacio o E, y 1 a 5; Esc salta |
 
 En el pueblo no se lucha: el botón de la espada se convierte en el botón para hablar con los vecinos.
 
@@ -67,6 +70,19 @@ En el pueblo no se lucha: el botón de la espada se convierte en el botón para 
 - **La abuela recoloca las habilidades** por 10 doblones por nivel (el Remolino no se olvida).
 - **Las partidas anteriores se conservan**: reciben el Remolino, el Rayo de Luz, el Escudo de Luz y el Gancho, y los puntos de habilidad que les tocan por su nivel.
 
+## Qué añade la fase 2d: la interfaz completa
+
+- **Tres partidas** en la portada, cada una con su nombre, su nivel y dónde se quedó. Borrar pide un segundo toque. Una partida de antes se pasa sola al primer hueco libre.
+- **Menú de pausa nuevo**: seguir, opciones, misiones, mapa de la zona, logros, modo foto, pantalla completa y salir a la portada.
+- **Opciones**: sonido, vibración, flecha y exclamaciones, ataque automático, letra grande, colores para daltónicos, modo para zurdos (el joystick a la derecha), botones pequeños, normales o grandes, y mover cada botón arrastrándolo.
+- **En la pantalla de juego**: el número de **poder** (brilla en verde cuando sube), un **borde rojo que late** con el corazón cuando queda poca vida, la **poción de Luz** dorada y el minimapa, que al tocarlo abre el **mapa de la zona**.
+- **Apuntar arrastrando**: el Rayo, la Embestida, el Golpe Sísmico y el Gancho salen hacia donde arrastras; las Bengalas caen donde sueltas, con un aro en el suelo.
+- **Encargos de Anselmo**: seis encargos (cangrejos, ahogados, contrabandistas, élites, cuevas y cofres), dos a la vez, que paga en la taberna. Un **diario de misiones** deja elegir cuál sigue la flecha.
+- **Mapa de viaje dibujado**: la costa en pergamino con las balizas encendidas y las tierras que siguen bajo la Bruma.
+- **Charlas**: un botón «Saltar» y, con la letra grande, páginas más cortas.
+- **Equipo**: «Ponerse lo mejor» y tres **conjuntos guardados** con el equipo y la barra de habilidades.
+- **Dieciséis logros**, con su cartelito al conseguirlos, y un **modo foto** que esconde todos los botones.
+
 ## Cómo está hecho
 
 Código JavaScript sin librerías, dibujado en un lienzo de unos 270 píxeles de alto que se amplía por números enteros.
@@ -88,19 +104,28 @@ Código JavaScript sin librerías, dibujado en un lienzo de unos 270 píxeles de
 | `prototipo/js/equipo_arte.js` | Los dibujos del equipo: los iconos y las capas que se ven sobre el personaje |
 | `prototipo/js/habilidades.js` | Las habilidades: aprenderlas, la barra, lo que hace cada una, sus efectos y su panel |
 | `prototipo/js/dibujo.js` | Dibuja el mundo, los personajes y los efectos |
-| `prototipo/js/interfaz.js` | Controles táctiles y de teclado, pantalla de juego, atributos y pausa |
+| `prototipo/js/interfaz.js` | Controles táctiles y de teclado (también apuntar arrastrando), pantalla de juego y atributos |
 | `prototipo/js/inventario.js` | El inventario: el personaje con su equipo, la bolsa, la ficha de cada objeto y el baúl |
-| `prototipo/js/paneles.js` | Charlas con los vecinos, tiendas, baúl y viajes entre balizas |
-| `prototipo/js/principal.js` | Arranque, nombre del personaje, tamaño de pantalla, cámara y bucle del juego |
+| `prototipo/js/paneles.js` | Charlas con los vecinos (con «Saltar» y páginas para la letra grande), tiendas y baúl |
+| `prototipo/js/opciones.js` | El menú de pausa, las opciones, mover los botones y el modo foto |
+| `prototipo/js/misiones.js` | Los encargos de Anselmo y el diario de misiones |
+| `prototipo/js/logros.js` | Los dieciséis logros, su cartelito y su panel |
+| `prototipo/js/cartas.js` | Los mapas dibujados: el de la zona y el de viaje entre balizas |
+| `prototipo/js/portada.js` | El dibujo de la portada: el faro, el mar y Chispa |
+| `prototipo/js/principal.js` | Arranque, portada con las tres partidas, nombre del personaje, tamaño de pantalla, cámara y bucle del juego |
 
 ## Capturas
 
 | | |
 |---|---|
 | ![Calanieve al empezar, junto al faro](prototipo/capturas/pueblo.png) | ![Charla con la abuela](prototipo/capturas/dialogo.png) |
-| ![La herrería de Baldomero](prototipo/capturas/herreria.png) | ![Viajar entre balizas](prototipo/capturas/viaje.png) |
+| ![La herrería de Baldomero](prototipo/capturas/herreria.png) | ![El mapa de viaje entre balizas](prototipo/capturas/viaje.png) |
 | ![El inventario](prototipo/capturas/bolsa.png) | ![Las habilidades](prototipo/capturas/habilidades.png) |
 | ![Golpe Sísmico y bengalas en la Costa](prototipo/capturas/habilidades-costa.png) | ![El Capitán Ahogado llama a la marea](prototipo/capturas/capitan.png) |
+| ![La portada con las tres partidas](prototipo/capturas/titulo.png) | ![Las opciones](prototipo/capturas/opciones.png) |
+| ![Apuntar el Rayo arrastrando](prototipo/capturas/apuntar.png) | ![Poca vida: el borde late](prototipo/capturas/poca-vida.png) |
+| ![Anselmo ofrece un encargo](prototipo/capturas/encargo.png) | ![El diario de misiones](prototipo/capturas/misiones.png) |
+| ![Los conjuntos guardados](prototipo/capturas/conjuntos.png) | ![Los logros](prototipo/capturas/logros.png) |
 
 ## Arte del manual
 

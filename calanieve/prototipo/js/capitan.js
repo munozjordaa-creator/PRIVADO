@@ -311,6 +311,9 @@ Object.assign(Juego, {
     this.temblor = Math.max(this.temblor, 6);
     Sonido.sonar('derrumbe');
     Sonido.sonar('rugido');
+    // para el logro «A palo seco»: las pociones que bebes en esta pelea
+    this.pocionesJefe = 0;
+    Opciones.vibrar(60);
     this.anunciar('El Capitán Ahogado', 'Señor del barco fantasma', '#7affc8', 3);
     const q = Math.max(-3, Math.min(3, this.ladoArena(A, J.x, J.y)));
     const [lx, ly] = this.sitioLibre(...this.puntoArena(A, 0.6, q), e.r);
@@ -321,6 +324,7 @@ Object.assign(Juego, {
     Object.assign(e, { x: e.lx, y: e.ly, z: 0, estado: 'persiguiendo', t: 0, fase: 1 });
     e.cd = { sable: 0.8, embestida: 3, invocar: 6, ola: 99 };
     Sonido.sonar('salto');
+    Opciones.vibrar(60);
     this.temblor = Math.max(this.temblor, 6);
     this.rafaga(e.x, e.y, 30, ['#7ec8e8', '#e8f6fa', '#2f6d8c'], { vmin: 1, vmax: 4, vzmin: 30, vzmax: 100, g: 220, z: 4, tmin: 0.4, tmax: 0.9 });
     this.efectos.push({ tipo: 'ondaJefe', x: e.x, y: e.y, t: 0, dur: 0.5, luz: 70 });
@@ -334,7 +338,7 @@ Object.assign(Juego, {
     e.ataque = { tipo, dur, ux: dx / d, uy: dy / d, ang: Math.atan2(dy, dx), largo: 7.5, recorrido: 0, golpeo: false };
     if (tipo === 'sable' || tipo === 'embestida') Sonido.sonar('alzar');
     else if (tipo === 'invocar') Sonido.sonar('invocar');
-    else if (tipo === 'ola') { Sonido.sonar('marea'); this.prepararOlas(e, Mundo.mapa.arena, dur); }
+    else if (tipo === 'ola') { Sonido.sonar('marea'); this.prepararOlas(e, Mundo.mapa.arena, dur); Opciones.vibrar(60); }
   },
   soltarCapitan(e, A, fuerza, prisa) {
     const J = this.J, a = e.ataque, vivo = J.estado !== 'muerto';
@@ -411,6 +415,7 @@ Object.assign(Juego, {
     e.estado = 'rugiendo'; e.t = 0; e.inmune = 1.8; e.ataque = { tipo: 'rugido', fase, hecho: false };
     A.olas = A.olas.filter(o => o.espera <= 0);
     Sonido.sonar('rugido');
+    Opciones.vibrar([60, 40, 60]);
   },
   ondaCapitan(e) {
     const J = this.J, d = this.dist(J, e);
@@ -508,6 +513,8 @@ Object.assign(Juego, {
       this.botinCapitan(e);
       this.efectos.push({ tipo: 'brujula', x: e.x, y: e.y, t: 0, dur: 1.1, luz: 30 });
       this.jefes.capitan = true;
+      Logros.lograr('capitan');
+      if (!this.pocionesJefe) Logros.lograr('sinPociones');
       this.ganarXP(BAL.xpEnemigo(e.nivel) * TIPOS_ENEMIGO.capitan.xp);
       this.progresoMision('jefe', 'capitan');
       this.guardar();
@@ -531,6 +538,7 @@ Object.assign(Juego, {
     this.soltar('doblones', azarEntero(60, 90), e.x, e.y);
     this.soltar('pocion', 1, e.x, e.y);
     this.soltar('pocion', 1, e.x, e.y);
+    this.soltar('pocionLuz', 1, e.x, e.y);
     const objetos = [this.crearLegendario('ancla'), this.generarObjeto(e.nivel, { rareza: Math.random() < 0.25 ? 'epico' : 'raro' })];
     for (let n = azarEntero(4, 6); objetos.length < n;) objetos.push(this.generarObjeto(e.nivel, { rareza: Math.random() < 0.2 ? 'raro' : 'magico' }));
     for (const a of objetos) this.soltar('objeto', a, e.x, e.y);

@@ -41,19 +41,20 @@ Object.assign(UI, {
   },
   avisar(texto, color = '#f2ece0', t = 2.6) { this.nota = { texto, color, t }; },
 
-  // Toques en los paneles del pueblo; devuelve true si el toque era suyo.
+  // Toques en los paneles del pueblo y en los del menú (opciones, misiones, logros, mapa); devuelve true si el
+  // toque era suyo. Los botones que se mueven (en las opciones) se arrastran desde Entrada.
   tocarPaneles(x, y) {
-    if (this.panel === 'dialogo') { this.tocarDialogo(x, y); return true; }
-    if (this.panel === 'tienda') { this.tocarTienda(x, y); return true; }
-    if (this.panel === 'baul') { this.tocarBaul(x, y); return true; }
-    if (this.panel === 'viaje') { this.tocarViaje(x, y); return true; }
-    return false;
+    const T = { dialogo: 'tocarDialogo', tienda: 'tocarTienda', baul: 'tocarBaul', viaje: 'tocarViaje', opciones: 'tocarOpciones',
+      diario: 'tocarDiario', logros: 'tocarLogros', mapa: 'tocarMapa' };
+    if (this.panel === 'botones') return true;
+    if (!T[this.panel]) return false;
+    this[T[this.panel]](x, y);
+    return true;
   },
   dibujarPaneles(ctx) {
-    if (this.panel === 'dialogo') this.dibujarDialogo(ctx);
-    else if (this.panel === 'tienda') this.dibujarTienda(ctx);
-    else if (this.panel === 'baul') this.dibujarBaul(ctx);
-    else if (this.panel === 'viaje') this.dibujarViaje(ctx);
+    const D = { dialogo: 'dibujarDialogo', tienda: 'dibujarTienda', baul: 'dibujarBaul', viaje: 'dibujarViaje', opciones: 'dibujarOpciones',
+      botones: 'dibujarEditarBotones', diario: 'dibujarDiario', logros: 'dibujarLogros', mapa: 'dibujarMapa' };
+    if (D[this.panel]) this[D[this.panel]](ctx);
   },
   // Teclas dentro de los paneles: Enter, espacio o E siguen el diálogo; 1 a 4 eligen una opción.
   // En el inventario, E o Intro te ponen lo elegido.
@@ -62,6 +63,8 @@ Object.assign(UI, {
     if (this.panel === 'habilidades') return this.teclaHabilidades(k);
     if (this.panel !== 'dialogo') return false;
     if (k === 'enter' || k === ' ' || k === 'e' || k === 'j') { this.seguirDialogo(); return true; }
+    // Esc salta la charla (con preguntas al final, se despide)
+    if (k === 'escape') { if (this.opcionesVisibles()) this.cerrar(); else this.saltarDialogo(); return true; }
     const n = '1234'.indexOf(k);
     if (n >= 0 && this.opcionesVisibles()) {
       const op = this.dlg.opciones[n];
@@ -75,6 +78,7 @@ Object.assign(UI, {
   hablar(n) {
     this.abrir('dialogo');
     this.dlg = Object.assign({ id: n.id, npc: n, i: 0, escrito: 0, alFinal: null }, Vecinos.charla(n.id));
+    this.paginar();
     // el vecino se gira hacia el personaje
     const J = Juego.J;
     if (n.id !== 'herrero') n.volteado = (J.x - J.y) < (n.x - n.y);
@@ -82,6 +86,46 @@ Object.assign(UI, {
   opcionesVisibles() {
     const d = this.dlg;
     return d && d.opciones && d.i >= d.paginas.length - 1 && d.escrito >= d.paginas[d.i].length;
+  },
+  // Saltar: la charla se acaba de golpe (lo que tenga que pasar al final, pasa); si acaba con preguntas, va a ellas.
+  saltarDialogo() {
+    const d = this.dlg;
+    if (!d) return;
+    if (d.opciones) { d.i = d.paginas.length - 1; d.escrito = d.paginas[d.i].length; Sonido.sonar('boton'); return; }
+    const fin = d.alFinal;
+    this.cerrar();
+    if (fin) fin();
+  },
+  // Las filas de botones de las preguntas, según el ancho que haya.
+  filasPreguntas(opciones, tw) {
+    const gap = 6, filas = [[]];
+    let ancho = 0;
+    for (const [id, txt] of opciones) {
+      const b = { id, txt, w: Fuente.ancho(txt) + 14 };
+      if (ancho + b.w > tw && filas[filas.length - 1].length) { filas.push([]); ancho = 0; }
+      filas[filas.length - 1].push(b);
+      ancho += b.w + gap;
+    }
+    return filas;
+  },
+  // Con la letra grande, cada página se parte para que quepan cuatro líneas (menos en la última, si sus preguntas
+  // ocupan más de una fila).
+  paginar() {
+    const d = this.dlg;
+    if (!d || !Opciones.v.letra) return;
+    const tw = Math.min(this.W - 12, 520) - 86, ancho = Math.floor(tw / 2), nuevas = [];
+    d.paginas.forEach((pag, i) => {
+      const ls = Fuente.envolver(pag, ancho), trozos = [];
+      for (let k = 0; k < ls.length; k += 4) trozos.push(ls.slice(k, k + 4));
+      const ultima = i === d.paginas.length - 1, filas = ultima && d.opciones ? this.filasPreguntas(d.opciones, tw).length : 1;
+      const cabe = Math.max(1, 5 - filas), fin = trozos[trozos.length - 1];
+      if (ultima && fin && fin.length > cabe) {
+        const mitad = Math.max(fin.length - cabe, Math.ceil(fin.length / 2));
+        trozos.splice(trozos.length - 1, 1, fin.slice(0, mitad), fin.slice(mitad));
+      }
+      for (const t of trozos) nuevas.push(t.join(' '));
+    });
+    d.paginas = nuevas.length ? nuevas : d.paginas;
   },
   seguirDialogo() {
     const d = this.dlg, texto = d.paginas[d.i];
@@ -111,8 +155,10 @@ Object.assign(UI, {
       return;
     }
     Object.assign(d, r, { i: 0, escrito: 0 });
+    this.paginar();
   },
   tocarDialogo(x, y) {
+    if (dentro(x, y, this.zonas.saltar)) { this.saltarDialogo(); return; }
     const op = (this.zonas.opcionesDlg || []).find(r => dentro(x, y, r));
     if (op && this.opcionesVisibles()) { this.elegirDialogo(op.id); return; }
     this.seguirDialogo();
@@ -121,39 +167,41 @@ Object.assign(UI, {
     const d = this.dlg, W = this.W, H = this.H, V = VECINOS[d.id], z = this.zonas, t = Juego.tiempoReal();
     ctx.fillStyle = 'rgba(6,4,10,0.3)';
     ctx.fillRect(0, 0, W, H);
-    const bw = Math.min(W - 12, 520), bh = 100, bx = Math.round((W - bw) / 2), by = H - bh - 6;
+    const grande = Opciones.v.letra, e = grande ? 2 : 1;
+    const bw = Math.min(W - 12, 520), bh = grande ? 132 : 100, bx = Math.round((W - bw) / 2), by = H - bh - 6;
     caja(ctx, bx, by, bw, bh, 'rgba(18,13,26,0.97)', '#8a6a32');
     // retrato: el vecino en grande, iluminado por un farol
-    const S = Vecinos.sprites(d.id).marcos[0].n, e = 3, rw = 64, rh = bh - 12, rx = bx + 6, ry = by + 6;
+    const S = Vecinos.sprites(d.id).marcos[0].n, er = 3, rw = 64, rh = bh - 12, rx = bx + 6, ry = by + 6;
     caja(ctx, rx, ry, rw, rh, '#1c2234', '#3a3048');
     ctx.save();
     ctx.beginPath(); ctx.rect(rx + 1, ry + 1, rw - 2, rh - 2); ctx.clip();
     ctx.globalCompositeOperation = 'lighter';
     ctx.drawImage(brillo(40, '#ffc870'), rx + rw / 2 - 40, ry + 14);
     ctx.globalCompositeOperation = 'source-over';
-    ctx.drawImage(S, Math.round(rx + rw / 2 - S.width * e / 2), ry + 4, S.width * e, S.height * e);
+    ctx.drawImage(S, Math.round(rx + rw / 2 - S.width * er / 2), ry + 4 + (grande ? 14 : 0), S.width * er, S.height * er);
     ctx.restore();
     // nombre y texto, letra a letra
     const tx = rx + rw + 8, tw = bx + bw - tx - 8, texto = d.paginas[d.i];
     Fuente.dibujar(ctx, V.nombre, tx, by + 7, '#ffd75e', '#100c14');
-    if (d.paginas.length > 1) Mini.dibujar(ctx, `${d.i + 1}/${d.paginas.length}`, bx + bw - 8, by + 8, '#8a8098', '#100c14', 'd');
+    // «Saltar», arriba a la derecha, mientras quede más de una página; a su lado, por qué página vas
+    z.saltar = null;
+    let xd = bx + bw - 8;
+    if (d.i < d.paginas.length - 1) {
+      z.saltar = this.boton(ctx, bx + bw - 54, by + 4, 48, 'Saltar', 'neutro', 13);
+      z.saltar = { x: z.saltar.x - 4, y: z.saltar.y - 4, w: z.saltar.w + 8, h: z.saltar.h + 8 };
+      xd = bx + bw - 60;
+    }
+    if (d.paginas.length > 1) Mini.dibujar(ctx, `${d.i + 1}/${d.paginas.length}`, xd, by + 8, '#8a8098', '#100c14', 'd');
     let quedan = Math.floor(d.escrito);
-    Fuente.envolver(texto, tw).forEach((l, k) => {
+    Fuente.envolver(texto, Math.floor(tw / e)).forEach((l, k) => {
       if (quedan <= 0) return;
-      Fuente.dibujar(ctx, l.slice(0, quedan), tx, by + 21 + k * 10, '#f2ece0');
+      Fuente.dibujar(ctx, l.slice(0, quedan), tx, by + (grande ? 23 + k * 20 : 21 + k * 10), '#f2ece0', grande ? '#100c14' : null, e);
       quedan -= l.length + 1;
     });
     // opciones (en una o dos filas) o el aviso de que hay más
     z.opcionesDlg = [];
     if (this.opcionesVisibles()) {
-      const bh2 = 18, gap = 6, botones = d.opciones.map(([id, txt]) => ({ id, txt, w: Fuente.ancho(txt) + 14 }));
-      const filas = [[]];
-      let ancho = 0;
-      for (const b of botones) {
-        if (ancho + b.w > tw && filas[filas.length - 1].length) { filas.push([]); ancho = 0; }
-        filas[filas.length - 1].push(b);
-        ancho += b.w + gap;
-      }
+      const bh2 = 18, gap = 6, filas = this.filasPreguntas(d.opciones, tw);
       filas.forEach((fila, f) => {
         let x = tx;
         const y = by + bh - 8 - bh2 - (filas.length - 1 - f) * (bh2 + 4);
@@ -330,48 +378,11 @@ Object.assign(UI, {
       if (id !== Mundo.id) Juego.aplicarBalizas(m);
       return {
         id, nombre: m.nombre, seguro: m.seguro,
-        balizas: m.balizas.map((b, i) => ({ i, nombre: b.nombre, on: b.encendida, aqui: id === Mundo.id && Juego.dist(J, b) < 3 })),
+        balizas: m.balizas.map((b, i) => ({ i, nombre: b.nombre, on: b.encendida, aqui: id === Mundo.id && Juego.dist(J, b) < 3, u: proy(b.x, b.y)[0] })),
       };
     }).sort((a, b) => (b.seguro ? 1 : 0) - (a.seguro ? 1 : 0));
   },
-  dibujarViaje(ctx) {
-    const W = this.W, H = this.H, z = this.zonas;
-    ctx.fillStyle = 'rgba(6,4,10,0.6)';
-    ctx.fillRect(0, 0, W, H);
-    const alto = this.viajes.reduce((n, m) => n + 14 + m.balizas.length * 22, 0);
-    const pw = Math.min(W - 12, 300), ph = Math.min(H - 12, 36 + alto), px = Math.round((W - pw) / 2), py = Math.round((H - ph) / 2);
-    caja(ctx, px, py, pw, ph, 'rgba(18,13,26,0.97)', '#8a6a32');
-    Fuente.dibujar(ctx, 'Viajar', px + 8, py + 7, '#ffd75e', '#100c14');
-    this.cerrarX(ctx, px, py, pw);
-    Fuente.dibujar(ctx, 'La luz del faro une las balizas encendidas', px + 8, py + 19, '#8a8098');
-    z.viajes = [];
-    let y = py + 33;
-    for (const m of this.viajes) {
-      Fuente.dibujar(ctx, m.nombre, px + 8, y + 3, '#c8a050');
-      y += 14;
-      for (const b of m.balizas) {
-        const r = { x: px + 14, y, w: pw - 28, h: 18 }, puede = b.on && !b.aqui;
-        caja(ctx, r.x, r.y, r.w, r.h, puede ? '#2a3a26' : '#201a26', puede ? '#9ad07a' : '#3a3048');
-        const ic = IconosAccion.get('viajar');
-        ctx.globalAlpha = b.on ? 1 : 0.35;
-        ctx.drawImage(ic, r.x + 3, r.y + Math.round((r.h - ic.height) / 2));
-        ctx.globalAlpha = 1;
-        Fuente.dibujar(ctx, b.nombre, r.x + 18, r.y + 6, b.on ? '#f2ece0' : '#5a5068');
-        const estado = b.aqui ? 'Estás aquí' : b.on ? '' : 'Apagada';
-        if (estado) Fuente.dibujar(ctx, estado, r.x + r.w - 6, r.y + 6, '#8a8098', null, 1, 'd');
-        if (puede) z.viajes.push(Object.assign({ mapa: m.id, i: b.i }, r));
-        y += 22;
-      }
-    }
-  },
-  tocarViaje(x, y) {
-    const z = this.zonas;
-    if (dentro(x, y, z.cerrar)) { this.cerrar(); return; }
-    const v = (z.viajes || []).find(r => dentro(x, y, r));
-    if (!v) return;
-    this.cerrar();
-    Juego.viajar(v.mapa, Juego.junto(v));
-  },
+  // el mapa dibujado para viajar (dibujarViaje y tocarViaje) está en cartas.js
 
   // ---------------------------------------------------------------- piezas comunes
   cerrarX(ctx, px, py, pw) {
