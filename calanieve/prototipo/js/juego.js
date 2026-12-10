@@ -355,8 +355,9 @@ const Juego = {
       Sonido.sonar('vacio');
       return;
     }
+    // (las partidas de antes que ya iban más allá en la historia no tienen que volver por él)
     const pinzas = this.enemigos.find(e => e.unico === 'pinzas' && e.vida > 0);
-    if (s.destino === 'cuevas' && !this.jefes.pinzas && pinzas) {
+    if (s.destino === 'cuevas' && !this.jefes.pinzas && pinzas && this.mision <= MISIONES.findIndex(m => m.id === 'pinzas')) {
       if (pinzas.estado === 'enterrado') this.despertarNido(pinzas.nido);
       if (!this.avisos.some(a => a.texto.startsWith('Pinzas de Hierro'))) this.aviso('Pinzas de Hierro te cierra el paso: tendrás que vencerlo', '#e8b8ff', 3.5);
       Sonido.sonar('vacio');
