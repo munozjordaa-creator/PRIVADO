@@ -1,12 +1,15 @@
 'use strict';
 /* Las opciones (capítulo 11): el tamaño y el sitio de los botones, el modo para zurdos, la letra grande, los colores
-   para daltónicos, la vibración, la flecha de la misión, el ataque automático y el sonido. Se guardan aparte de las
+   para daltónicos, la vibración, la flecha de la misión, el ataque automático, la música y los efectos de sonido
+   (cada uno con su volumen) y los créditos. Se guardan aparte de las
    partidas, así que valen para las tres. Aquí están también el menú de pausa, la pantalla para mover los botones y
    el modo foto. Se suma a la interfaz (UI) de interfaz.js. */
 
 const CLAVE_OPCIONES = 'calanieve-opciones-v1';
 // El tamaño de los botones de lucha.
 const TAM_BOTONES = [0.85, 1, 1.2], NOMBRE_TAM = ['pequeños', 'normales', 'grandes'];
+// Los niveles de volumen de la música y de los efectos.
+const NOMBRE_MUSICA = ['no', 'baja', 'media', 'alta'], NOMBRE_EFECTOS = ['no', 'bajos', 'medios', 'altos'];
 // Los colores de las rarezas: los de siempre y, para daltónicos, los de la paleta de Okabe e Ito (un poco más claros,
 // para que se lean sobre el fondo oscuro). Con estos, cada hueco del inventario lleva además la inicial de su rareza.
 const COLORES_RAREZA = {
@@ -19,7 +22,7 @@ let COLOR_MEJOR = '#7aff8a', COLOR_PEOR = '#ff7a7a';
 const Opciones = {
   v: null,
   iniciales() {
-    return { sonido: true, vibracion: true, flecha: true, autoataque: false, letra: false, daltonico: false, zurdo: false, botones: 1, sitios: {} };
+    return { musica: 2, efectos: 3, vibracion: true, flecha: true, autoataque: false, letra: false, daltonico: false, zurdo: false, botones: 1, sitios: {} };
   },
   cargar() {
     let g = null;
@@ -27,6 +30,11 @@ const Opciones = {
     this.v = Object.assign(this.iniciales(), g && typeof g === 'object' ? g : {});
     if (!this.v.sitios || typeof this.v.sitios !== 'object') this.v.sitios = {};
     if (!TAM_BOTONES[this.v.botones]) this.v.botones = 1;
+    // antes había un solo «Sonido: sí o no»; quien lo tenía quitado, sigue sin música ni efectos
+    if (g && g.sonido === false && g.efectos === undefined) { this.v.musica = 0; this.v.efectos = 0; }
+    delete this.v.sonido;
+    if (!NOMBRE_MUSICA[this.v.musica]) this.v.musica = 2;
+    if (!NOMBRE_EFECTOS[this.v.efectos]) this.v.efectos = 3;
     this.aplicar();
   },
   guardar() { try { localStorage.setItem(CLAVE_OPCIONES, JSON.stringify(this.v)); } catch (e) { /* sin almacenamiento: valen hasta cerrar */ } },
@@ -35,7 +43,8 @@ const Opciones = {
     for (const k in c) if (RAREZAS[k]) RAREZAS[k].color = c[k];
     COLOR_MEJOR = this.v.daltonico ? '#56b4e9' : '#7aff8a';
     COLOR_PEOR = this.v.daltonico ? '#e69f00' : '#ff7a7a';
-    if (Sonido.activo !== this.v.sonido) Sonido.alternar();
+    if (Sonido.nivel !== this.v.efectos) Sonido.ponerNivel(this.v.efectos);
+    if (typeof Musica !== 'undefined' && Musica.nivel !== this.v.musica) Musica.ponerNivel(this.v.musica);
   },
   cambiar(k, valor) {
     this.v[k] = valor;
@@ -43,7 +52,6 @@ const Opciones = {
     this.aplicar();
     if (k === 'zurdo' || k === 'botones') UI.disponer(UI.W, UI.H);
   },
-  alternarSonido() { this.cambiar('sonido', !this.v.sonido); },
   // Lee una opción aunque aún no se hayan cargado (al arrancar).
   de(k) { return (this.v || this.iniciales())[k]; },
   puedeVibrar() { return UI.tactil && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function'; },
@@ -56,7 +64,8 @@ const Opciones = {
 
 // Lo que explica cada opción al tocarla.
 const AYUDA_OPCIONES = {
-  sonido: 'Los golpes, el mar, los ladridos de Chispa y las voces de los vecinos.',
+  musica: 'La música de cada sitio, que sube cuando empieza una pelea.',
+  efectos: 'Los golpes, el mar, el viento, los ladridos de Chispa y las voces de los vecinos.',
   vibracion: 'Un temblor suave con los golpes fuertes, los ataques de los jefes y los legendarios.',
   flecha: 'La flecha que señala adónde ir y las exclamaciones sobre los vecinos.',
   autoataque: 'Atacas sin pulsar nada al enemigo más cercano: se puede jugar con una mano.',
@@ -65,6 +74,7 @@ const AYUDA_OPCIONES = {
   zurdo: 'El joystick a la derecha y los botones de lucha a la izquierda.',
   botones: 'El tamaño de los botones de lucha: pequeños, normales o grandes.',
   mover: 'Arrastra cada botón adonde te venga mejor.',
+  creditos: 'Quién hizo cada tema de la música y con qué licencia.',
 };
 
 Object.assign(UI, {
@@ -111,7 +121,8 @@ Object.assign(UI, {
   filasOpciones() {
     const O = Opciones.v, si = b => (b ? 'sí' : 'no');
     return [
-      ['sonido', 'Sonido', si(O.sonido)],
+      ['musica', 'Música', NOMBRE_MUSICA[O.musica]],
+      ['efectos', 'Efectos de sonido', NOMBRE_EFECTOS[O.efectos]],
       ['vibracion', 'Vibración', Opciones.puedeVibrar() ? si(O.vibracion) : 'no hay'],
       ['flecha', 'Flecha y exclamaciones', si(O.flecha)],
       ['autoataque', 'Ataque automático', si(O.autoataque)],
@@ -120,6 +131,7 @@ Object.assign(UI, {
       ['zurdo', 'Modo para zurdos', si(O.zurdo)],
       ['botones', 'Botones', NOMBRE_TAM[O.botones]],
       ['mover', 'Mover los botones', ''],
+      ['creditos', 'Créditos', ''],
     ];
   },
   dibujarOpciones(ctx) {
@@ -151,6 +163,12 @@ Object.assign(UI, {
     if (!r) return;
     this.ayudaOpcion = r.id;
     if (r.id === 'mover') { this.abrir('botones', 'opciones'); return; }
+    if (r.id === 'creditos') { this.abrir('creditos', 'opciones'); Sonido.sonar('boton'); return; }
+    if (r.id === 'musica' || r.id === 'efectos') {
+      Opciones.cambiar(r.id, (O[r.id] + 1) % NOMBRE_MUSICA.length);
+      Sonido.sonar('boton');
+      return;
+    }
     if (r.id === 'vibracion') {
       if (!Opciones.puedeVibrar()) { Sonido.sonar('vacio'); return; }
       Opciones.cambiar('vibracion', !O.vibracion);

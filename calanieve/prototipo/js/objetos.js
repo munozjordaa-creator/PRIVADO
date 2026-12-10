@@ -169,7 +169,8 @@ Object.assign(Juego, {
       const i = this.suelo.findIndex(o => o.tipo !== 'objeto' || o.valor.rareza === 'comun');
       if (i >= 0) this.suelo.splice(i, 1);
     }
-    if (tipo === 'objeto') Sonido.sonar({ magico: 'magico', raro: 'raro', epico: 'epico', legendario: 'legendario' }[valor.rareza] || 'objeto');
+    // cada rareza suena distinta, en el sitio donde cae (fuera de la pantalla no se oye, salvo un legendario)
+    if (tipo === 'objeto') Sonido.sonar({ magico: 'magico', raro: 'raro', epico: 'epico', legendario: 'legendario' }[valor.rareza] || 'objeto', tx, ty);
     // un legendario se nota también en la mano
     if (tipo === 'objeto' && valor.rareza === 'legendario') Opciones.vibrar([30, 50, 30]);
   },

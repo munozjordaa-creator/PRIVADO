@@ -115,7 +115,11 @@ const Principal = {
       if (document.hidden) {
         if (this.estado === 'juego') { if (!UI.panel) UI.abrir('pausa'); Juego.guardar(); }
         Sonido.suspender();
-      } else Sonido.reanudar();
+        Musica.pausar();
+      } else {
+        Sonido.reanudar();
+        Musica.reanudar();
+      }
     });
     window.addEventListener('pagehide', () => { if (this.estado === 'juego') Juego.guardar(); if (Logros.sucio) Logros.guardar(); });
   },
@@ -192,6 +196,9 @@ const Principal = {
     requestAnimationFrame(m => this.bucle(m));
     const dt = Math.min(0.05, Math.max(0, (ms - this.ultimo) / 1000));
     this.ultimo = ms;
+    // la música y el ambiente (el mar, el viento, la Bruma) siguen también en la portada
+    Musica.actualizar(dt);
+    Sonido.actualizar();
     const ctx = this.ctx, W = this.W, H = this.H;
     if (this.estado === 'titulo' || this.estado === 'nombre') {
       this.tituloT += dt;
@@ -368,5 +375,5 @@ const Principal = {
   },
 };
 
-window.CALANIEVE = { Juego, Mundo, UI, Entrada, Principal, Dibujo, Sonido };
+window.CALANIEVE = { Juego, Mundo, UI, Entrada, Principal, Dibujo, Sonido, Musica, Opciones };
 Principal.iniciar();

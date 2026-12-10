@@ -523,6 +523,8 @@ Object.assign(Juego, {
       e.cerrado = true;
       e.borrar = true;
       for (const l of DESPEDIDA_CAPITAN) l.dicha = false;
+      // la música calla mientras suena la sirena del faro (y vuelve la de las cuevas)
+      Musica.callar(6.5);
       Sonido.sonar('sirena');
       Sonido.sonar('brujula');
       this.anunciar('La luz del faro crece', 'La Bruma se retira de la Costa', '#ffe07a', 4.5);

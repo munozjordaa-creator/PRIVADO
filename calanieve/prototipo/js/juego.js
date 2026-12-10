@@ -616,13 +616,13 @@ const Juego = {
   // Al salir del escondite: de la arena (cangrejo), del agua (ahogado) o se pone en pie (contrabandista).
   emerger(e) {
     if (e.tipo === 'ahogado') {
-      Sonido.sonar('chapoteo');
+      Sonido.sonar('chapoteo', e.x, e.y);
       this.rafaga(e.x, e.y, 12, ['#a9d4e2', '#e8f6fa', '#2f6d8c'], { vmin: 0.5, vmax: 2.2, vzmin: 40, vzmax: 90, g: 220, z: 2, tmin: 0.35, tmax: 0.65 });
     } else if (e.tipo === 'contrabandista') {
-      Sonido.sonar('levantarse');
+      Sonido.sonar('levantarse', e.x, e.y);
       this.rafaga(e.x, e.y, 8, ['#7a3fb0', '#c060f0', '#ffb0f4'], { aditivo: true, vmin: 0.3, vmax: 1, vzmin: 10, vzmax: 30, z: 10, tmin: 0.4, tmax: 0.8 });
     } else {
-      Sonido.sonar('emerger');
+      Sonido.sonar('emerger', e.x, e.y);
       const c = Mundo.mapa.colorPolvo || ['#d3ba86', '#bba06e', '#e2cf9f'];
       this.rafaga(e.x, e.y, 9, c, { vmin: 0.5, vmax: 2, vzmin: 30, vzmax: 70, g: 200, z: 2, tmin: 0.3, tmax: 0.55 });
     }
@@ -774,7 +774,7 @@ const Juego = {
     const J = this.J, adelanto = J.moviendo ? 0.6 : 0;
     this.proyectiles.push({ tipo: 'botella', x0: e.x, y0: e.y, x: e.x, y: e.y, z: 18, tx: J.x + J.dir[0] * adelanto, ty: J.y + J.dir[1] * adelanto,
       t: 0, dur: 0.75, dano: e.dano * (this.enBruma(e.x, e.y) ? 1.3 : 1), nivel: e.nivel, elite: e.elite });
-    Sonido.sonar('lanzar');
+    Sonido.sonar('lanzar', e.x, e.y);
   },
   separar() {
     const E = this.enemigos, J = this.J;
@@ -840,7 +840,7 @@ const Juego = {
     if (e.tipo === 'capitan') { this.caerCapitan(e); return; }
     e.vida = 0; e.estado = 'muriendo'; e.t = 0; e.vx *= 0.3; e.vy *= 0.3;
     e.nido.vivos--;
-    Sonido.sonar('muerte');
+    Sonido.sonar('muerte', e.x, e.y);
     // sin sangre: se deshace en jirones de bruma que suben
     this.rafaga(e.x, e.y, e.elite ? 16 : 9, ['#c0a0e0', '#8a62b0', '#e4d4f6'], { vmin: 0.15, vmax: 0.7, vzmin: 4, vzmax: 14, g: -16, tmin: 0.8, tmax: 1.4, z: e.tipo === 'cangrejo' ? 6 : 12, tam: 2 });
     let xp = BAL.xpEnemigo(e.nivel) * TIPOS_ENEMIGO[e.tipo].xp * (e.elite ? BAL.elite.xp : 1);
@@ -1542,7 +1542,7 @@ const Juego = {
         if (k >= 1) {
           // se rompe: llamas de Bruma (moradas y verdes) y cristales
           p.fin = true;
-          Sonido.sonar('botella');
+          Sonido.sonar('botella', p.tx, p.ty);
           this.rafaga(p.tx, p.ty, 16, ['#c060f0', '#7a3fb0', '#5aff8a', '#ffffff'], { aditivo: true, vmin: 1, vmax: 3.2, vzmin: 20, vzmax: 70, g: 120, z: 2, tmin: 0.3, tmax: 0.7, tam: 2 });
           this.rafaga(p.tx, p.ty, 6, ['#a9d4e2', '#e8f6fa'], { vmin: 1.5, vmax: 3, vzmin: 10, vzmax: 30, g: 200, z: 2, tmin: 0.2, tmax: 0.4 });
           if (Math.hypot(J.x - p.tx, J.y - p.ty) < 1.15) this.herirJugador(p.dano, p.nivel);

@@ -1,6 +1,6 @@
 # Calanieve: El último faro
 
-Juego de rol y acción en pixel art para móvil, con vista isométrica. Esta carpeta guarda el prototipo jugable (la fase 1 y los pasos 2a, 2b, 2c y 2d de la fase 2) y el arte del manual de creación.
+Juego de rol y acción en pixel art para móvil, con vista isométrica. Esta carpeta guarda el prototipo jugable (la fase 1 y los pasos 2a, 2b, 2c, 2d y 2e de la fase 2) y el arte del manual de creación.
 
 ## Jugar al prototipo
 
@@ -83,6 +83,17 @@ En el pueblo no se lucha: el botón de la espada se convierte en el botón para 
 - **Equipo**: «Ponerse lo mejor» y tres **conjuntos guardados** con el equipo y la barra de habilidades.
 - **Dieciséis logros**, con su cartelito al conseguirlos, y un **modo foto** que esconde todos los botones.
 
+## Qué añade la fase 2e: música y sonidos
+
+- **Música libre de derechos**, con gaita, acordeón y tambores: un tema tranquilo para Calanieve y la portada, otro para la Costa y otro para las cuevas. Son seis temas de OpenGameArt.org con licencia CC BY, que permite usarlos en un juego de pago citando a su autor (la lista está más abajo, en «Música»).
+- **La música sube con las peleas**: cuando un enemigo cercano viene a por ti, o das o recibes un golpe, entran los tambores en menos de un segundo. Unos segundos después de la pelea vuelve despacio la calma, por donde iba el tema.
+- **El Capitán Ahogado tiene su propio tema**. Cuando cae, la música calla mientras se despide; luego suena la sirena del faro y vuelve la música de las cuevas.
+- **El ambiente de cada sitio**: el mar con sus olas, el viento y las gaviotas; en el pueblo, más viento; en las cuevas, gotas con eco y un retumbo. **Fuera de la luz se oyen los susurros de la Bruma**: en la Costa al meterse en la Bruma, y en las cuevas lejos de las luces.
+- **Sonidos nuevos**: cada rareza suena distinta al caer (un legendario se oye aunque caiga fuera de la pantalla), el crítico y la esquiva suenan más marcados y la sirena del faro son dos bocinazos graves con eco. Lo que pasa en el mundo suena a su lado, a la izquierda o a la derecha.
+- **Volúmenes medidos para el altavoz del móvil**, que apenas da graves: los golpes se oyen por encima de la música, el mar se oye debajo y un limitador evita que el sonido se rompa cuando coinciden varios golpes.
+- **Opciones**: la música (no, baja, media o alta) y los efectos de sonido (no, bajos, medios o altos), por separado. Con el menú de pausa abierto la música baja a la mitad, y con el juego en segundo plano se para. Quien había quitado el sonido sigue sin música ni efectos.
+- **Créditos**, desde las opciones, con el autor y la licencia de cada tema.
+
 ## Cómo está hecho
 
 Código JavaScript sin librerías, dibujado en un lienzo de unos 270 píxeles de alto que se amplía por números enteros.
@@ -92,7 +103,7 @@ Código JavaScript sin librerías, dibujado en un lienzo de unos 270 píxeles de
 | `prototipo/js/arte.js` | Fuente de letras e iconos exportados del arte del manual (se genera, no se edita a mano) |
 | `prototipo/js/datos.js` | Dibujos de los personajes y de Chispa, colores, armas, piezas de equipo, bonificaciones, rarezas, misiones, las diez habilidades, atributos y las cuentas del juego |
 | `prototipo/js/pixel.js` | Herramientas para pintar píxeles, contornos y textos |
-| `prototipo/js/sonido.js` | Sonidos sintetizados en el momento |
+| `prototipo/js/sonido.js` | Los efectos de sonido, sintetizados en el momento, y el ambiente de cada sitio (mar, viento, gaviotas, gotas y susurros de la Bruma), con el volumen de cada efecto medido para el altavoz del móvil |
 | `prototipo/js/mundo.js` | Motor de mapas: suelo, decorado, nidos, balizas, la Bruma y el paso de un mapa a otro |
 | `prototipo/js/mapa_costa.js` | Genera la Costa: arena, mar, hierba, muelle, barco varado, nidos y balizas |
 | `prototipo/js/mapa_pueblo.js` | Genera Calanieve: casas, tiendas, faro, plaza, pantalán, farolas y humo |
@@ -107,12 +118,14 @@ Código JavaScript sin librerías, dibujado en un lienzo de unos 270 píxeles de
 | `prototipo/js/interfaz.js` | Controles táctiles y de teclado (también apuntar arrastrando), pantalla de juego y atributos |
 | `prototipo/js/inventario.js` | El inventario: el personaje con su equipo, la bolsa, la ficha de cada objeto y el baúl |
 | `prototipo/js/paneles.js` | Charlas con los vecinos (con «Saltar» y páginas para la letra grande), tiendas y baúl |
-| `prototipo/js/opciones.js` | El menú de pausa, las opciones, mover los botones y el modo foto |
+| `prototipo/js/opciones.js` | El menú de pausa, las opciones (con el volumen de la música y el de los efectos), mover los botones y el modo foto |
+| `prototipo/js/musica.js` | La música: el tema de cada zona, el paso al de pelea y al del jefe con fundidos, y la pantalla de créditos |
 | `prototipo/js/misiones.js` | Los encargos de Anselmo y el diario de misiones |
 | `prototipo/js/logros.js` | Los dieciséis logros, su cartelito y su panel |
 | `prototipo/js/cartas.js` | Los mapas dibujados: el de la zona y el de viaje entre balizas |
 | `prototipo/js/portada.js` | El dibujo de la portada: el faro, el mar y Chispa |
 | `prototipo/js/principal.js` | Arranque, portada con las tres partidas, nombre del personaje, tamaño de pantalla, cámara y bucle del juego |
+| `prototipo/musica/` | Los seis temas de música (MP3) y `CREDITOS.txt`, con el autor y la licencia de cada uno |
 
 ## Capturas
 
@@ -126,6 +139,22 @@ Código JavaScript sin librerías, dibujado en un lienzo de unos 270 píxeles de
 | ![Apuntar el Rayo arrastrando](prototipo/capturas/apuntar.png) | ![Poca vida: el borde late](prototipo/capturas/poca-vida.png) |
 | ![Anselmo ofrece un encargo](prototipo/capturas/encargo.png) | ![El diario de misiones](prototipo/capturas/misiones.png) |
 | ![Los conjuntos guardados](prototipo/capturas/conjuntos.png) | ![Los logros](prototipo/capturas/logros.png) |
+| ![En la Bruma se oyen sus susurros](prototipo/capturas/bruma.png) | ![Los créditos de la música](prototipo/capturas/creditos.png) |
+
+## Música
+
+Los temas son de [OpenGameArt.org](https://opengameart.org), con licencias Creative Commons de atribución. Para el juego se han recortado los silencios del principio y del final, se ha igualado su volumen y se han pasado a MP3; no se han cambiado de ninguna otra forma. La misma lista está en `prototipo/musica/CREDITOS.txt` y en la pantalla de créditos del juego.
+
+| Dónde suena | Tema | Autor | Licencia |
+|---|---|---|---|
+| Calanieve y la portada | [Farewell to Nova Scotia (feat. Akkordica)](https://opengameart.org/content/farewell-to-nova-scotia-feat-akkordica-virtual-anglo-german-concertina-vst-by-syntheway) | Syntheway | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| La Costa | [Peasant Kingdom](https://opengameart.org/content/peasant-kingdom) | Spring Spring | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| Peleas en la Costa | [Bagpipes](https://opengameart.org/content/bagpipes) | Spring Spring | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| Cuevas marinas | Siren's Call, del [Ocean music pack](https://opengameart.org/content/ocean-music-pack) | leohpaz | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Peleas en las cuevas | The Kraken, del [Ocean music pack](https://opengameart.org/content/ocean-music-pack) | leohpaz | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| El Capitán Ahogado | [Blackmoor Tides (Epic Pirate Battle Theme)](https://opengameart.org/content/blackmoor-tides-epic-pirate-battle-theme), sin coros | Matthew Pablo ([matthewpablo.com](http://www.matthewpablo.com)) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+
+Los efectos de sonido no son archivos: el juego los crea en el momento.
 
 ## Arte del manual
 

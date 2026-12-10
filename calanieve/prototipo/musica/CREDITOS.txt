@@ -1,0 +1,40 @@
+CALANIEVE: EL ÚLTIMO FARO · Créditos de la música
+==================================================
+
+La música del prototipo es libre de derechos: son temas ya hechos, publicados en OpenGameArt.org con licencias
+Creative Commons de atribución (CC BY), que permiten usarlos en un juego que se vende siempre que se cite a su autor.
+Para el juego se han recortado los silencios del principio y del final, se ha igualado su volumen (a unos -18 LUFS) y se han
+comprimido en MP3. Ninguno se ha cambiado de otra forma.
+
+Calanieve y la portada (calanieve.mp3)
+  "Farewell to Nova Scotia (feat. Akkordica)", de Syntheway
+  https://opengameart.org/content/farewell-to-nova-scotia-feat-akkordica-virtual-anglo-german-concertina-vst-by-syntheway
+  Licencia CC BY 3.0 · https://creativecommons.org/licenses/by/3.0/
+
+La Costa (costa.mp3)
+  "Peasant Kingdom", de Spring Spring
+  https://opengameart.org/content/peasant-kingdom
+  Licencia CC BY 3.0 · https://creativecommons.org/licenses/by/3.0/
+
+Peleas en la Costa (costa_pelea.mp3)
+  "Bagpipes", de Spring Spring
+  https://opengameart.org/content/bagpipes
+  Licencia CC BY 3.0 · https://creativecommons.org/licenses/by/3.0/
+
+Cuevas marinas (cuevas.mp3)
+  "Siren's Call", del "Ocean music pack" de leohpaz
+  https://opengameart.org/content/ocean-music-pack
+  Licencia CC BY 4.0 · https://creativecommons.org/licenses/by/4.0/
+
+Peleas en las cuevas (cuevas_pelea.mp3)
+  "The Kraken" (bucle), del "Ocean music pack" de leohpaz
+  https://opengameart.org/content/ocean-music-pack
+  Licencia CC BY 4.0 · https://creativecommons.org/licenses/by/4.0/
+
+El Capitán Ahogado (capitan.mp3)
+  "Blackmoor Tides (Epic Pirate Battle Theme)", bucle sin coros, de Matthew Pablo (www.matthewpablo.com)
+  https://opengameart.org/content/blackmoor-tides-epic-pirate-battle-theme
+  Licencia CC BY 3.0 · https://creativecommons.org/licenses/by/3.0/
+
+Los efectos de sonido (golpes, olas, viento, gaviotas, gotas, susurros de la Bruma, la sirena del faro...) no son
+archivos: el juego los crea en el momento.
