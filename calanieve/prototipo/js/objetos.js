@@ -15,14 +15,23 @@ const TIENDAS = {
     mats: new Set(['cuero', 'cueroLiso', 'cueroOscuro', 'hierro', 'madera']) },
   tendera: { nombre: 'El puesto de Remedios', clases: ['cabeza', 'pecho', 'capa', 'guantes', 'cinturon', 'pantalones', 'botas', 'amuleto', 'anillo', 'anillo', 'farol'],
     mats: new Set(['lana', 'lanaAzul', 'lona', 'faena', 'gastado', 'hule', 'cuerda', 'concha', 'hueso', 'cobre', 'laton', 'madera', undefined]) },
+  // las de Robledo (fase 3b): el hierro bueno de Fermín y la ropa de cazador de Leonor, siempre de nivel 10 o más
+  herreroRobledo: { nombre: 'Herrería de Fermín', nivelMin: 10,
+    clases: ['arma', 'arma', 'arma', 'arma', 'arma', 'escudo', 'cabeza', 'hombros', 'pecho', 'guantes', 'pantalones', 'botas'],
+    mats: new Set(['hierroForjado', 'cueroCurtido']) },
+  mercadoRobledo: { nombre: 'El mercado de Leonor', nivelMin: 10,
+    clases: ['cabeza', 'pecho', 'capa', 'guantes', 'cinturon', 'pantalones', 'botas', 'amuleto', 'anillo', 'anillo', 'farol'],
+    mats: new Set(['lanaVerde', 'cueroCurtido', 'hueso', undefined]) },
 };
+// Las tiendas vacías (se llenan al entrar en un pueblo).
+const tiendasVacias = () => Object.fromEntries(Object.keys(TIENDAS).map(id => [id, []]));
 const elegirDe = lista => lista[azarEntero(0, lista.length - 1)];
 // El farol de barco es el de aceite pintado de latón (cambia el hierro del dibujo por latón).
 const LATON = { '90,95,107': '#d0a040', '58,62,72': '#8a5a1a' };
 const MAPA_LATON = c => { const k = LATON[c.slice(0, 3).join()]; return k ? hex(k) : c; };
 
 Object.assign(Juego, {
-  tiendas: { herrero: [], tendera: [] },
+  tiendas: tiendasVacias(),
 
   // ---------------------------------------------------------------- qué es cada objeto
   esArma(it) { return !!(it && FAMILIAS[it.fam]); },
@@ -103,7 +112,7 @@ Object.assign(Juego, {
   },
   // La pieza: a menudo la mejor que permite el nivel (cuero, luego hierro viejo); si no, otra de las que caben.
   nuevaPieza(nivel, clase, filtro) {
-    const de = k => (PIEZAS[k].clase || PIEZAS[k].hueco) === clase;
+    const de = k => (PIEZAS[k].clase || PIEZAS[k].hueco) === clase && !PIEZAS[k].conjunto;
     let ids = Object.keys(PIEZAS).filter(k => de(k) && PIEZAS[k].nivel <= nivel && (!filtro || filtro(PIEZAS[k])));
     if (!ids.length) ids = Object.keys(PIEZAS).filter(k => de(k) && (!filtro || filtro(PIEZAS[k])));
     if (!ids.length) ids = Object.keys(PIEZAS).filter(de);
@@ -116,11 +125,13 @@ Object.assign(Juego, {
   nombrar(it, clase) {
     if (it.rareza === 'comun') return it.base;
     if (it.rareza === 'magico') return it.base + ' ' + AFIJOS[it.afijos[0].id].adj[GENERO[it.g || this.base(it).g] || 0];
+    // desde el nivel 10 (el bosque), los nombres casi siempre son de bosque; antes, de mar
+    const bosque = it.nivel >= 10 && Math.random() < 0.8;
     if (it.rareza === 'raro') {
       const lista = clase === 'arma' ? NOMBRES_RARO.arma : clase === 'amuleto' || clase === 'anillo' ? NOMBRES_RARO.joya : NOMBRES_RARO.armadura;
-      return elegirDe(lista) + ' ' + elegirDe(NOMBRES_RARO.final);
+      return elegirDe(lista) + ' ' + elegirDe(bosque ? NOMBRES_RARO.finalBosque : NOMBRES_RARO.final);
     }
-    return elegirDe(NOMBRES_EPICO);
+    return elegirDe(bosque ? NOMBRES_EPICO_BOSQUE : NOMBRES_EPICO);
   },
   // Un objeto legendario: siempre el mismo nombre, los mismos números y su poder único.
   crearLegendario(id) {
@@ -128,17 +139,39 @@ Object.assign(Juego, {
     const it = { fam: L.fam, nombre: L.nombre, base: L.nombre, rareza: 'legendario', leg: id, nivel: L.nivel,
       afijos: L.afijos.map(([a, v]) => ({ id: a, v })), id: idObjeto++ };
     if (FAMILIAS[L.fam]) it.dano = Math.round(BAL.danoArma(L.nivel) * L.mult);
-    else it.def = Math.round(BAL.defensa(L.nivel) * PIEZAS[L.fam].def * L.def);
+    else if (PIEZAS[L.fam].def) it.def = Math.round(BAL.defensa(L.nivel) * PIEZAS[L.fam].def * L.def);
     return it;
   },
-  // ¿Ya tienes ese legendario (puesto, en la bolsa, en el baúl o en el suelo)? Así no se repiten.
-  tieneLegendario(id) {
-    const J = this.J, en = it => it && it.leg === id;
-    return HUECOS.some(h => en(J.equipo[h])) || J.bolsa.some(en) || J.baul.some(en) || this.suelo.some(o => o.tipo === 'objeto' && en(o.valor));
+  // Una pieza de conjunto: su nombre, su nivel y sus bonificaciones son siempre los mismos; protege algo más que una
+  // pieza mágica de su nivel.
+  crearPiezaConjunto(fam) {
+    const P = PIEZAS[fam];
+    const it = { fam, nombre: P.nombre, base: P.nombre, rareza: 'conjunto', conjunto: P.conjunto, nivel: P.nivel,
+      afijos: P.afijos.map(([a, v]) => ({ id: a, v })), id: idObjeto++ };
+    if (P.def) it.def = Math.round(BAL.defensa(P.nivel) * P.def * 1.2);
+    return it;
   },
-  // Los legendarios que pueden caer a ese nivel (el Ancla no: solo la suelta el Capitán).
+  // Lo que regala un vecino al cumplir una misión: un legendario o una pieza de conjunto.
+  crearRegalo(id) { return LEGENDARIOS[id] ? this.crearLegendario(id) : this.crearPiezaConjunto(id); },
+  // ¿Tienes ya ese objeto (puesto, en la bolsa, en el baúl o en el suelo)? en: cómo reconocerlo.
+  tieneObjeto(en) {
+    const J = this.J;
+    return HUECOS.some(h => J.equipo[h] && en(J.equipo[h])) || J.bolsa.some(en) || J.baul.some(en) || this.suelo.some(o => o.tipo === 'objeto' && en(o.valor));
+  },
+  // Una pieza del conjunto que aún no tengas y que pueda caer de un enemigo (si ya las tienes todas, ninguna).
+  piezaConjuntoPosible(id) {
+    const fams = CONJUNTOS[id].piezas.filter(f => !PIEZAS[f].regalo && !this.tieneObjeto(it => it.fam === f && it.rareza === 'conjunto'));
+    return fams.length ? elegirDe(fams) : null;
+  },
+  // Cuántas piezas distintas de un conjunto llevas puestas.
+  piezasPuestas(id, eq = this.J.equipo) {
+    return new Set(HUECOS.map(h => eq[h]).filter(it => it && it.conjunto === id).map(it => it.fam)).size;
+  },
+  // ¿Ya tienes ese legendario (puesto, en la bolsa, en el baúl o en el suelo)? Así no se repiten.
+  tieneLegendario(id) { return this.tieneObjeto(it => it && it.leg === id); },
+  // Los legendarios que pueden caer a ese nivel (el Ancla no: solo la suelta el Capitán; ni los que regala un vecino).
   legendarioPosible(nivel) {
-    const ids = Object.keys(LEGENDARIOS).filter(id => id !== 'ancla' && LEGENDARIOS[id].nivel <= nivel + 1 && !this.tieneLegendario(id));
+    const ids = Object.keys(LEGENDARIOS).filter(id => id !== 'ancla' && !LEGENDARIOS[id].regalo && LEGENDARIOS[id].nivel <= nivel + 1 && !this.tieneLegendario(id));
     return ids.length ? elegirDe(ids) : null;
   },
   // Un objeto de botín: a veces, si la suerte acompaña, un legendario.
@@ -171,7 +204,7 @@ Object.assign(Juego, {
       if (i >= 0) this.suelo.splice(i, 1);
     }
     // cada rareza suena distinta, en el sitio donde cae (fuera de la pantalla no se oye, salvo un legendario)
-    if (tipo === 'objeto') Sonido.sonar({ magico: 'magico', raro: 'raro', epico: 'epico', legendario: 'legendario' }[valor.rareza] || 'objeto', tx, ty);
+    if (tipo === 'objeto') Sonido.sonar({ magico: 'magico', raro: 'raro', epico: 'epico', conjunto: 'epico', legendario: 'legendario' }[valor.rareza] || 'objeto', tx, ty);
     // un legendario se nota también en la mano
     if (tipo === 'objeto' && valor.rareza === 'legendario') Opciones.vibrar([30, 50, 30]);
   },
@@ -184,6 +217,12 @@ Object.assign(Juego, {
     const n = e.elite ? azarEntero(1, 3) : (Math.random() < BAL.probObjeto * (bruma ? 1.5 : 1) ? 1 : 0);
     const suerte = (e.elite ? 2 : 1) * (bruma ? 1.5 : 1);
     for (let k = 0; k < n; k++) this.soltar('objeto', this.botin(e.nivel, suerte), e.x, e.y);
+    // las piezas del Conjunto del Contrabandista las llevan encima los contrabandistas de la Costa y los bandidos del
+    // bosque (una de cada treinta; de un élite, una de cada ocho), y solo las que aún no tienes
+    if ((e.tipo === 'contrabandista' || e.tipo === 'bandido') && Math.random() < (e.elite ? 1 / 8 : 1 / 30)) {
+      const fam = this.piezaConjuntoPosible('contrabandista');
+      if (fam) this.soltar('objeto', this.crearPiezaConjunto(fam), e.x, e.y);
+    }
   },
   // Un monstruo único suelta mucho más que un élite: doblones, pociones, un objeto raro (a veces épico) y dos mágicos.
   // La primera vez, además, puede soltar un legendario que aún no tengas (las Botas del Fugitivo, en la Costa).
@@ -267,6 +306,11 @@ Object.assign(Juego, {
       if (it.luz) { luzFarol += it.luz; farol += PIEZAS[it.fam] ? PIEZAS[it.fam].luz : 1; }
       for (const a of it.afijos) if (a.id !== 'afilado') suma[a.id] = (suma[a.id] || 0) + a.v;
     }
+    // los conjuntos: con bastantes piezas puestas, sus bonificaciones de más
+    for (const [id, C] of Object.entries(CONJUNTOS)) {
+      const n = this.piezasPuestas(id, eq);
+      for (const b of C.bonos) if (n >= b.n) for (const [a, val] of b.afijos) suma[a] = (suma[a] || 0) + val;
+    }
     const v = id => suma[id] || 0;
     const ataque = A.ataque + v('fuerte'), vel = BAL.velBonus(A.velocidad), critMult = BAL.critMult + v('brutal') / 100;
     const manos = [eq.arma];
@@ -294,6 +338,7 @@ Object.assign(Juego, {
     J.s = this.calcular();
     J.vida = Math.min(J.vida, J.s.vidaMax);
     J.luz = Math.min(J.luz, J.s.luzMax);
+    if (this.piezasPuestas('contrabandista') >= CONJUNTOS.contrabandista.piezas.length) Logros.lograr('contrabandista');
   },
   // Un número para comparar equipos: el daño por la vida que aguantas (contra un enemigo de tu nivel), y un poco
   // de lo demás. Sirve para saber si algo es mejor que lo que llevas.
@@ -478,7 +523,7 @@ Object.assign(Juego, {
       const lista = [];
       for (let i = 0; i < 12; i++) {
         const r = Math.random(), rareza = r < 0.06 ? 'raro' : r < 0.36 ? 'magico' : 'comun';
-        lista.push(this.generarObjeto(Math.max(1, J.nivel + azarEntero(-1, 1)), { clase: elegirDe(T.clases), rareza, filtro: P => T.mats.has(P.mat) }));
+        lista.push(this.generarObjeto(Math.max(T.nivelMin || 1, J.nivel + azarEntero(-1, 1)), { clase: elegirDe(T.clases), rareza, filtro: P => T.mats.has(P.mat) }));
       }
       lista.sort((a, b) => this.ordenObjeto(a) - this.ordenObjeto(b));
       this.tiendas[id] = lista;

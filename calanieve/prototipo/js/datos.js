@@ -284,10 +284,33 @@ const PIEZAS = {
   cinturonCazador: { hueco: 'cinturon', nombre: 'Cinturón de cazador', g: 'm', nivel: 11, def: 0.5, capa: 'cinturon', mat: 'cueroCurtido', icono: 'cinturon' },
   grebasForjadas: { hueco: 'pantalones', nombre: 'Grebas de hierro', g: 'fp', nivel: 13, def: 1.15, capa: 'grebas', mat: 'hierroForjado', icono: 'grebas' },
   botasHierro: { hueco: 'botas', nombre: 'Botas de hierro', g: 'fp', nivel: 12, def: 0.8, capa: 'claveteadas', mat: 'hierroForjado', icono: 'botas' },
+  guantesCazador: { hueco: 'guantes', nombre: 'Guantes de cazador', g: 'mp', nivel: 11, def: 0.5, capa: 'guantes', mat: 'cueroCurtido', icono: 'guantes' },
+  calzas: { hueco: 'pantalones', nombre: 'Calzas de cazador', g: 'fp', nivel: 10, def: 0.85, capa: 'pantalon', mat: 'lanaVerde', icono: 'pantalon' },
+  botasCazador: { hueco: 'botas', nombre: 'Botas de cazador', g: 'fp', nivel: 10, def: 0.6, capa: 'botasAltas', mat: 'cueroCurtido', icono: 'botas' },
   colmilloLobo: { hueco: 'amuleto', nombre: 'Colmillo de lobo', g: 'm', nivel: 11, mat: 'hueso', icono: 'diente' },
   anilloHierro: { hueco: 'anillo', nombre: 'Anillo de hierro', g: 'm', nivel: 10, mat: 'hierroForjado', icono: 'anillo' },
   escudoForjado: { hueco: 'mano', clase: 'escudo', nombre: 'Escudo de hierro', g: 'm', nivel: 12, def: 1.9, capa: 'escudoHierro', mat: 'hierroForjado', icono: 'escudo', arte: true },
   farolHierro: { hueco: 'mano', clase: 'farol', nombre: 'Farol de hierro', g: 'm', nivel: 12, luz: 1.8, capa: 'farol', icono: 'farol', arte: true },
+  // el Conjunto del Contrabandista (fase 3b): no salen al azar ni en las tiendas, solo como piezas del conjunto.
+  // afijos: sus bonificaciones, siempre las mismas. regalo: no cae de los enemigos (te lo dan).
+  panuelo: { hueco: 'cabeza', nombre: 'Pañuelo del Contrabandista', g: 'm', nivel: 8, def: 0.7, capa: 'panuelo', mat: 'contrabandista',
+    icono: 'panuelo', conjunto: 'contrabandista', afijos: [['certero', 4], ['afortunado', 10]], regalo: true },
+  guantesContrabandista: { hueco: 'guantes', nombre: 'Guantes del Contrabandista', g: 'mp', nivel: 9, def: 0.5, capa: 'guantes',
+    mat: 'contrabandistaCuero', icono: 'guantes', conjunto: 'contrabandista', afijos: [['veloz', 6], ['afortunado', 10]] },
+  faja: { hueco: 'cinturon', nombre: 'Faja del Contrabandista', g: 'f', nivel: 10, def: 0.45, capa: 'cinto', mat: 'contrabandista',
+    icono: 'cinto', conjunto: 'contrabandista', afijos: [['robusto', 30], ['afortunado', 10]] },
+  botasContrabandista: { hueco: 'botas', nombre: 'Botas del Contrabandista', g: 'fp', nivel: 12, def: 0.7, capa: 'botasAltas',
+    mat: 'contrabandistaCuero', icono: 'botas', conjunto: 'contrabandista', afijos: [['ligero', 10], ['afortunado', 10]] },
+};
+// Los conjuntos: con varias de sus piezas puestas, bonificaciones de más (como si fueran bonificaciones de un objeto).
+const CONJUNTOS = {
+  contrabandista: {
+    nombre: 'Conjunto del Contrabandista', piezas: ['panuelo', 'guantesContrabandista', 'faja', 'botasContrabandista'],
+    bonos: [
+      { n: 2, afijos: [['afortunado', 15]], texto: '+15 % de doblones' },
+      { n: 4, afijos: [['ligero', 20], ['veloz', 20], ['afortunado', 15]], texto: '+20 % de velocidad al andar y de ataque, y otro +15 % de doblones' },
+    ],
+  },
 };
 // Desde el nivel 10, las armas ya son de hierro bueno (el material del Bosque de Robledo): nombre y género.
 const ARMAS_HIERRO = {
@@ -332,7 +355,9 @@ const RAREZAS = {
   magico: { nombre: 'Mágico', color: '#5f9bff', fondo: 'rgba(30,40,80,0.9)', precio: 2.2, orden: 1 },
   raro: { nombre: 'Raro', color: '#ecdf45', fondo: 'rgba(62,54,18,0.9)', precio: 4, orden: 2 },
   epico: { nombre: 'Épico', color: '#b070f8', fondo: 'rgba(54,26,82,0.9)', precio: 6, orden: 3 },
-  legendario: { nombre: 'Legendario', color: '#ff8a1f', fondo: 'rgba(74,36,10,0.9)', precio: 8, orden: 4 },
+  // las piezas de un conjunto (fase 3b): con nombre propio y bonificaciones fijas; juntas dan algo más
+  conjunto: { nombre: 'Conjunto', color: '#3ed86a', fondo: 'rgba(16,52,28,0.9)', precio: 6, orden: 4 },
+  legendario: { nombre: 'Legendario', color: '#ff8a1f', fondo: 'rgba(74,36,10,0.9)', precio: 8, orden: 5 },
 };
 // Con qué frecuencia sale cada rareza en dificultad Normal (capítulo 7): 1 de cada 4, 15, 60 y 300.
 const FRECUENCIA = { magico: 1 / 4, raro: 1 / 15, epico: 1 / 60, legendario: 1 / 300 };
@@ -343,16 +368,26 @@ const NOMBRES_RARO = {
   joya: ['Lágrima', 'Ojo', 'Perla', 'Estrella', 'Destello', 'Eco', 'Latido', 'Suspiro', 'Promesa', 'Recuerdo', 'Nudo', 'Corazón'],
   final: ['de la Marea', 'del Naufragio', 'de Sal', 'de la Tormenta', 'de Coral', 'del Abismo', 'de la Resaca', 'del Arrecife',
     'de Espuma', 'del Acantilado', 'de la Galerna', 'del Fondo'],
+  // los del Bosque de Robledo (desde el nivel 10, casi siempre): «Garra del Robledal», «Amparo de Hojarasca»...
+  finalBosque: ['del Robledal', 'de Hojarasca', 'del Lobo', 'de la Espesura', 'de Musgo', 'de la Bellota', 'del Cazador', 'de Corteza',
+    'de la Umbría', 'del Camino Real', 'de Resina', 'del Ciervo'],
 };
 // Los épicos traen cinco bonificaciones (una, el doble de fuerte) y un nombre de una sola palabra: «Rompeolas».
 const NOMBRES_EPICO = ['Rompeolas', 'Galerna', 'Marejada', 'Pleamar', 'Vendaval', 'Temporal', 'Rompiente', 'Mascarón', 'Cormorán',
   'Leviatán', 'Fanal', 'Bajamar', 'Aguavientos', 'Escollera', 'Centinela', 'Albatros'];
+// Y los del bosque (desde el nivel 10, casi siempre).
+const NOMBRES_EPICO_BOSQUE = ['Quebrantarramas', 'Aullido', 'Robledal', 'Matacabras', 'Cierzo', 'Ventisca', 'Espesura', 'Zarzamora',
+  'Montaraz', 'Hojaseca', 'Lucero', 'Atalaya'];
 // Los legendarios tienen nombre propio, números fijos y un poder único (capítulo 9).
 const LEGENDARIOS = {
   ancla: { nombre: 'Ancla del Capitán Ahogado', fam: 'hacha', icono: 'ancla', suelo: 'sueloAncla', capa: 'ancla', nivel: 10, mult: 1.6,
     afijos: [['afilado', 20], ['robusto', 40]], unico: 'ola', texto: 'Cada tercer golpe lanza una ola que aparta a los enemigos' },
   fugitivo: { nombre: 'Botas del Fugitivo', fam: 'botasCuero', icono: 'fugitivo', capa: 'fugitivo', mat: 'fugitivo', nivel: 8, def: 1.3,
     afijos: [['ligero', 12], ['robusto', 30]], unico: 'fugitivo', texto: 'Al esquivar te vuelves invisible un segundo' },
+  // el anillo que Gaspar, el cazador de Robledo, le compró a un náufrago que subió por el río (fase 3b); no cae al azar
+  naufrago: { nombre: 'Anillo del Náufrago', fam: 'anilloCobre', icono: 'perla', mat: 'naufrago', nivel: 13, regalo: true,
+    afijos: [['robusto', 45], ['vigoroso', 4]], unico: 'naufrago',
+    texto: 'Si te queda menos de un 30 % de vida, una burbuja de agua te protege 3 segundos (una vez cada 30)' },
 };
 
 // Los enemigos de la Costa (capítulo 9): cuánto aguantan, pegan y dan comparados con un cangrejo de su nivel.
@@ -414,12 +449,21 @@ const MISIONES = [
   { id: 'ochopatas', texto: 'Vence a Doña Ochopatas en las ruinas', meta: 1, tipo: 'unico', dato: 'ochopatas', mapa: 'bosque', xp: 2000, doblones: 300 },
   { id: 'cementerio', texto: 'Enciende la baliza del cementerio viejo y despeja la Bruma', meta: 1, tipo: 'despejar', dato: 'bosque', mapa: 'bosque', xp: 1200, doblones: 200 },
   { id: 'robledo', texto: 'Sigue el Camino Real hasta las puertas de Robledo', meta: 1, tipo: 'llegar', dato: 'robledo', mapa: 'bosque', xp: 600, doblones: 100 },
+  // Robledo, el pueblo del bosque (fase 3b): la alcaldesa cuenta adónde fue Miguel, Gaspar pone a prueba al nieto (y le
+  // da el Anillo del Náufrago), Bartolo le regala el Pañuelo del Contrabandista y el portón del este lleva al Robledal
+  // Negro. objeto: lo que te dan al cumplirla (un legendario o una pieza de conjunto).
+  { id: 'alcaldesa', texto: 'Habla con Doña Eulalia, la alcaldesa de Robledo', meta: 1, tipo: 'hablar', dato: 'alcaldesa', mapa: 'robledo', xp: 300, doblones: 60 },
+  { id: 'cazador', texto: 'Pregunta a Gaspar, el cazador, por el Robledal Negro', meta: 1, tipo: 'hablar', dato: 'cazador', mapa: 'robledo', xp: 300, doblones: 0 },
+  { id: 'elitesBosque', texto: 'Vence a enemigos élite del Bosque de Robledo', meta: 3, tipo: 'elite', dato: 'bosque', mapa: 'bosque', xp: 1500, doblones: 200, arma: true },
+  { id: 'gaspar', texto: 'Vuelve con Gaspar, en Robledo', meta: 1, tipo: 'hablar', dato: 'cazador', mapa: 'robledo', xp: 500, doblones: 0, objeto: 'naufrago' },
+  { id: 'panuelo', texto: 'Busca a Bartolo en la posada de Robledo', meta: 1, tipo: 'hablar', dato: 'bartolo', mapa: 'robledo', xp: 400, doblones: 0, objeto: 'panuelo' },
+  { id: 'robledal', texto: 'Cruza el portón del este hacia el Robledal Negro', meta: 1, tipo: 'llegar', dato: 'guarida', mapa: 'robledo', xp: 300, doblones: 50 },
 ];
 // Las misiones de las partidas guardadas hasta la versión 5 (se guardaba su número, no su nombre).
 const MISIONES_V5 = ['abuela', 'costa', 'cangrejos', 'balizas', 'elites', 'taberna', 'cuevas', 'capitan', 'brujula'];
 // Qué mapas se tocan, para saber por qué salida se va de uno a otro.
 const RUTA_MAPAS = {
-  calanieve: ['costa', 'bosque'], costa: ['calanieve', 'cuevas'], cuevas: ['costa'], bosque: ['calanieve', 'robledo'], robledo: ['bosque'],
+  calanieve: ['costa', 'bosque'], costa: ['calanieve', 'cuevas'], cuevas: ['costa'], bosque: ['calanieve', 'robledo'], robledo: ['bosque', 'guarida'],
 };
 
 // ---------------------------------------------------------------- habilidades (capítulo 5)

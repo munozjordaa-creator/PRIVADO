@@ -35,6 +35,11 @@ const MATERIAL = {
   hierroForjado: { 1: '#a4acb8', 2: '#666e7c', 3: '#e0e5ec', 4: '#3a3e48' },
   lanaVerde: { 1: '#3e6a3a', 2: '#2a4a28', 3: '#5a8a4a', 4: '#c8b080' },
   cueroCurtido: { 1: '#6a3a24', 2: '#442416', 3: '#8a5434', 4: '#c3c8d0' },
+  // el Conjunto del Contrabandista (fase 3b): tela roja con lunares y cuero negro con hebillas de latón
+  contrabandista: { 1: '#c23b2c', 2: '#8e2a20', 3: '#e06050', 4: '#f2ece0' },
+  contrabandistaCuero: { 1: '#3a2a22', 2: '#241812', 3: '#5a4232', 4: '#e8c050' },
+  // el Anillo del Náufrago: plata verdosa de mar con una perla
+  naufrago: { 1: '#3a8aa8', 2: '#22607a', 3: '#8ad8f0', 4: '#f2ece0' },
 };
 
 // El cuerpo (siempre debajo): pelo, cara y barba, la camiseta de tirantes y los calzones largos de lana.
@@ -145,6 +150,12 @@ const CAPAS = {
       '.....311111122', '.....211111122', '......2111112', '.......22222'],
   },
   casco: { y: 0, f: ['.......33112', '......3311112', '......3114112', '....33111111122'] },
+  // el pañuelo del contrabandista: atado a la cabeza, con el nudo y las puntas a un lado (detrás, en el centro)
+  panuelo: {
+    y: 0,
+    f: ['.......3311', '......314112', '......31111412', '......222222212', '.............12', '..............2'],
+    e: ['.......3311', '......311112', '......3111112', '......2214122', '........121', '.........2.2'],
+  },
 };
 
 // Las armas en la mano derecha (de frente, a la izquierda de la imagen) y lo que se lleva en la izquierda.
@@ -175,6 +186,16 @@ const CAPAS_ARMA = {
 
 // Iconos de 22×22 (el contorno los deja en 24×24, como los de las armas).
 const ICONOS_EQUIPO = {
+  // el Pañuelo del Contrabandista, extendido, con sus puntas para atarlo
+  panuelo: [
+    '', '', '..2..................2', '...22..............22', '....2333333333333332', '....3111411111141112', '.....31111111111112',
+    '......311141114112', '.......3111111112', '........31141112', '.........311112', '..........3412', '...........32', '............2',
+  ],
+  // el Anillo del Náufrago, con su perla
+  perla: [
+    '', '', '', '', '..........mw', '.........mwwm', '.........mwwm', '........3.mm.2', '.......3......2', '.......3......2',
+    '.......3......2', '.......3......2', '........2....2', '.........2222',
+  ],
   gorro: [
     '', '', '.........4444', '........444444', '.........4444', '.......3311112', '.....33111111112',
     '....3311111111112', '....3111111111112', '...331111111111112', '...311111111111112', '...311111111111122',

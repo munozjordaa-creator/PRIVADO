@@ -174,6 +174,8 @@ function pintarArana(e, pose, fase, pal, dama) {
 }
 
 // Copia blanca de un dibujo, para el destello del golpe (se guarda para no repetirla).
+// El portón de Robledo abierto (se dibuja la primera vez que hace falta).
+const SP_PORTON = {};
 const _blancos = new WeakMap();
 function blanco(cv) {
   let b = _blancos.get(cv);
@@ -229,12 +231,27 @@ Object.assign(Juego, {
     SP.telaSuelo = tela.lienzo();
   },
 
-  // Al entrar en el bosque: Bartolo está en su campamento hasta que cae Doña Ochopatas; luego se va a Robledo.
+  // Al entrar en el bosque: Bartolo está en su campamento hasta que cae Doña Ochopatas; luego se va a Robledo. Y el
+  // portón de Robledo se abre cuando la baliza del cementerio despeja la Bruma del camino.
   prepararBosque(m) {
-    if (!m.bartolo) { const n = m.npcs.find(q => q.id === 'bartolo'); m.bartolo = { npc: n, decor: m.decor.find(o => o.npc === n) }; }
-    const B = m.bartolo, fuera = !!this.jefes.ochopatas, esta = m.npcs.includes(B.npc);
-    if (fuera && esta) { m.npcs.splice(m.npcs.indexOf(B.npc), 1); m.decor.splice(m.decor.indexOf(B.decor), 1); }
-    if (!fuera && !esta) { m.npcs.push(B.npc); m.decor.push(B.decor); }
+    this.ponerVecino(m, 'bartolo', !this.jefes.ochopatas);
+    const P = m.decor.find(o => o.tipo === 'porton');
+    if (P) {
+      if (!P.cerrado) P.cerrado = [P.cv, P.ax, P.ay];
+      const [cv, ax, ay] = this.balizaDespejada('bosque') ? (SP_PORTON.abierto || (SP_PORTON.abierto = PropsBosque.portonAbierto())) : P.cerrado;
+      Object.assign(P, { cv, ax, ay });
+    }
+  },
+  // En Robledo, Bartolo aparece en la puerta de la posada cuando deja el bosque (tras caer Doña Ochopatas).
+  prepararRobledo(m) { this.ponerVecino(m, 'bartolo', !!this.jefes.ochopatas); },
+  // Pone o quita a un vecino del mapa (con su sitio en el decorado).
+  ponerVecino(m, id, esta) {
+    const k = 'vecino_' + id;
+    if (!m[k]) { const n = m.npcs.find(q => q.id === id); m[k] = { npc: n, decor: m.decor.find(o => o.npc === n) }; }
+    const B = m[k], ahora = m.npcs.includes(B.npc);
+    if (!B.npc) return;
+    if (!esta && ahora) { m.npcs.splice(m.npcs.indexOf(B.npc), 1); m.decor.splice(m.decor.indexOf(B.decor), 1); }
+    if (esta && !ahora) { m.npcs.push(B.npc); m.decor.push(B.decor); }
     if (Mundo.mapa === m) Mundo.solidos = m.decor.filter(o => o.radio);
   },
 

@@ -13,8 +13,8 @@ const NOMBRE_MUSICA = ['no', 'baja', 'media', 'alta'], NOMBRE_EFECTOS = ['no', '
 // Los colores de las rarezas: los de siempre y, para daltónicos, los de la paleta de Okabe e Ito (un poco más claros,
 // para que se lean sobre el fondo oscuro). Con estos, cada hueco del inventario lleva además la inicial de su rareza.
 const COLORES_RAREZA = {
-  normal: { comun: '#c8c8c8', magico: '#5f9bff', raro: '#ecdf45', epico: '#b070f8', legendario: '#ff8a1f' },
-  daltonico: { comun: '#d8d8d8', magico: '#56b4e9', raro: '#f0e442', epico: '#e08cc4', legendario: '#e69f00' },
+  normal: { comun: '#c8c8c8', magico: '#5f9bff', raro: '#ecdf45', epico: '#b070f8', conjunto: '#3ed86a', legendario: '#ff8a1f' },
+  daltonico: { comun: '#d8d8d8', magico: '#56b4e9', raro: '#f0e442', epico: '#e08cc4', conjunto: '#2cc59a', legendario: '#e69f00' },
 };
 // Lo que mejora y lo que empeora al cambiar de equipo: verde y rojo; para daltónicos, azul y naranja.
 let COLOR_MEJOR = '#7aff8a', COLOR_PEOR = '#ff7a7a';

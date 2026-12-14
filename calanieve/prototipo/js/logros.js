@@ -24,6 +24,8 @@ const LOGROS = [
   { id: 'bosque', nombre: 'Por el Camino Real', texto: 'Llega al Bosque de Robledo' },
   { id: 'lobos', nombre: 'Aúlla tú', texto: 'Derrota 30 lobos de sombra', meta: 30 },
   { id: 'ochopatas', nombre: 'Ni una pata', texto: 'Vence a Doña Ochopatas' },
+  { id: 'robledo', nombre: 'Ábranse las puertas', texto: 'Entra en Robledo' },
+  { id: 'contrabandista', nombre: 'Contrabando completo', texto: 'Ponte el Conjunto del Contrabandista entero' },
 ];
 // La copa: dorada si ya lo tienes, gris si no.
 const SPR_COPA = ['y.yyyyyy.y', 'y.yYYYYy.y', '.yyYYYYyy.', '...yYYy...', '....yy....', '....yy....', '...yyyy...', '..kkkkkk..'];

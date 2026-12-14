@@ -435,7 +435,7 @@ const GenBosque = {
       const [sx, sy] = desproy(-934, 838), [ex, ey] = desproy(-874, 816);
       this.salidas.push({ x: sx, y: sy, r: 1.2, destino: 'calanieve', entrada: 'bosque', nombre: 'Calanieve' });
       this.entradas.pueblo = { x: ex, y: ey, dir: [1, -0.4] };
-      // y la puerta de Robledo, al final (cerrada en este paso)
+      // y la puerta de Robledo, al final (se abre cuando la baliza del cementerio despeja la Bruma)
       const M = this.muro;
       this.salidas.push({ x: M.x, y: M.y + 0.9, r: 1.2, destino: 'robledo', entrada: 'bosque', nombre: 'Robledo' });
       this.entradas.robledo = { x: M.x - 0.6, y: M.y + 2.4, dir: [-0.5, 1] };
@@ -638,7 +638,8 @@ const GenBosque = {
     marcar(cx, cy, 3);
   },
 
-  // La empalizada de Robledo: troncos afilados a lo largo de x por la puerta, dos torres de guardia y el portón cerrado.
+  // La empalizada de Robledo: troncos afilados a lo largo de x por la puerta, dos torres de guardia y el portón (cerrado
+  // hasta que se despeja el camino; Juego.prepararBosque lo abre).
   empalizada(rng, poner, marcar, luz) {
     const M = this.muro;
     for (let t = -6; t <= 5.2; t += 0.42) {
@@ -1057,6 +1058,31 @@ const PropsBosque = {
     P.set(8, 27, c('#e8c050')); P.set(12, 29, c('#e8c050'));
     P.contorno(c('#1a1008'));
     return [P.lienzo(), 10, 50];
+  },
+  // El mismo portón, abierto hacia dentro: por el hueco se ve la calle de Robledo y sus faroles; las hojas, de canto.
+  portonAbierto() {
+    const P = new Px(30, 60), c = hex, b = 4;
+    // el hueco: la calle de tierra que entra en el pueblo y, al fondo, la penumbra con dos ventanas encendidas
+    for (let x = 2; x < 18; x++) {
+      const y0 = b + Math.round((x - 2) * 0.5);
+      for (let y = 0; y < 46; y++) {
+        const k = y / 45, calle = k > 0.55 && Math.abs(x - 10) < 2 + (k - 0.55) * 16;
+        P.set(x, y0 + y, c(calle ? (k > 0.8 ? '#7a5c3c' : '#5e4630') : k > 0.6 ? '#22302a' : '#18201e'));
+      }
+    }
+    P.rect(6, b + 20, 7, b + 21, c('#ffd79a')); P.rect(13, b + 24, 13, b + 25, c('#ffc870'));
+    // las hojas: la de la derecha queda tras la empalizada; la de la izquierda tapa un poco el hueco
+    const hoja = (x0, ancho, y0) => {
+      for (let i = 0; i < ancho; i++) {
+        const x = x0 + i, yt = y0 - Math.round(i * 0.5);
+        for (let y = 0; y < 46; y++) P.set(x, yt + y, c(i === 0 || i === ancho - 1 ? '#2e2014' : i % 3 === 1 ? '#3e2c1c' : '#4e3824'));
+        for (const yy of [12, 32]) { P.set(x, yt + yy, c('#2a2e36')); P.set(x, yt + yy + 1, c('#2a2e36')); }
+      }
+    };
+    hoja(17, 7, b + 8);
+    hoja(2, 6, b);
+    P.contorno(c('#1a1008'));
+    return [P.lienzo(), 10, 50 + b];
   },
   // Una torre de guardia: una plataforma de madera sobre cuatro patas, con tejadillo y un farol.
   torre() {

@@ -39,7 +39,7 @@ Object.assign(UI, {
     ctx.drawImage(Juego.iconoObjeto(it), x + d, y + d);
     if (it.nivel > Juego.J.nivel) { ctx.fillStyle = 'rgba(120,0,0,0.35)'; ctx.fillRect(x + 1, y + 1, tam - 2, tam - 2); }
     if (elegido) { ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 1, y + 1, tam - 2, 1); ctx.fillRect(x + 1, y + tam - 2, tam - 2, 1); }
-    // con los colores para daltónicos, la inicial de la rareza en una esquina (M, R, É, L)
+    // con los colores para daltónicos, la inicial de la rareza en una esquina (M, R, É, C, L)
     if (Opciones.v.daltonico && it.rareza !== 'comun') Fuente.dibujar(ctx, RAREZAS[it.rareza].nombre[0], x + tam - 7, y + tam - 9, RAREZAS[it.rareza].color, '#100c14');
   },
   // Una rejilla de huecos (8 de ancho); devuelve sus zonas para los toques.
@@ -101,6 +101,13 @@ Object.assign(UI, {
     for (const a of it.afijos) linea(AFIJOS[a.id].texto(a.v) + (a.doble ? ' (doble)' : ''), a.doble ? COLOR_DOBLE : COLOR_AFIJO);
     const L = Juego.legendario(it);
     if (L) for (const l of Fuente.envolver(L.texto, w - 12)) linea(l, RAREZAS.legendario.color);
+    // las piezas de un conjunto: cuántas llevas y lo que dan juntas (en gris, lo que aún no)
+    const C = it.conjunto && CONJUNTOS[it.conjunto];
+    if (C) {
+      const n = Juego.piezasPuestas(it.conjunto);
+      linea(`${C.nombre}: ${n} de ${C.piezas.length} puestas`, RAREZAS.conjunto.color);
+      for (const b of C.bonos) linea(`${b.n} piezas: ${b.texto}`, n >= b.n ? RAREZAS.conjunto.color : '#6a6478');
+    }
     if (it.nivel > J.nivel) linea(`Necesitas nivel ${it.nivel}`, '#ff7a7a');
     if (o.comparar && !o.puesto) this.comparacion(it, o.hueco, linea);
     return cy;

@@ -31,6 +31,7 @@ const Carta = {
     costa: { a: [0.365, 0.53], b: [0.43, 0.71], nombre: [0.47, 0.62] },
     cuevas: { a: [0.47, 0.785], b: [0.535, 0.80], nombre: [0.51, 0.74] },
     bosque: { a: [0.43, 0.355], b: [0.63, 0.25], nombre: [0.55, 0.19] },
+    robledo: { a: [0.67, 0.315], b: [0.67, 0.315], nombre: [0.67, 0.375] },
   },
   costaX(t) { return 0.27 + 0.045 * Math.sin(t * 6.5 + 1) + 0.02 * Math.sin(t * 17 + 3); },
   surY(s) { return 0.865 + 0.035 * Math.sin(s * 8 + 2) + 0.015 * Math.sin(s * 23); },

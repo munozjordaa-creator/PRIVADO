@@ -73,6 +73,14 @@ const Juego = {
       if (r < 1 && r > 0.8) escudo.set(x, y, dx < -0.3 && dy < -0.3 ? [255, 255, 240, 255] : [255, 215, 94, 230]);
       else if (r <= 0.8 && (x + y) % 4 === 0) escudo.set(x, y, [255, 233, 160, 80]);
     }
+    // la burbuja del Anillo del Náufrago: agua que tiembla alrededor del personaje
+    const agua = new Px(30, 38);
+    for (let y = 0; y < 38; y++) for (let x = 0; x < 30; x++) {
+      const dx = (x - 14.5) / 14.5, dy = (y - 18.5) / 18.5, r = dx * dx + dy * dy;
+      if (r < 1 && r > 0.78) agua.set(x, y, dx < -0.3 && dy < -0.3 ? [235, 250, 255, 255] : [110, 190, 230, 220]);
+      else if (r <= 0.78 && (x * 3 + y) % 7 === 0) agua.set(x, y, [170, 225, 245, 90]);
+      else if (r <= 0.78) agua.set(x, y, [60, 140, 200, 40]);
+    }
     const montoncito = new Px(15, 7);
     montoncito.elipse(7.5, 4, 7, 2.6, hex('#a88c5a'));
     montoncito.elipse(7.5, 3.4, 5, 1.8, hex('#c8b080'));
@@ -112,7 +120,7 @@ const Juego = {
         // al caer, la Bruma sale de ellos: los ojos vuelven a ser los suyos y huyen a casa
         libre: contrabandista(Object.assign({}, PAL.contrabandista, { e: '#2a1a14' })) },
       montoncito: montoncito.lienzo(), aura: aura.lienzo(), burbuja: burbuja.lienzo(), anilloRojo, anilloBotella: anillo(26),
-      escudo: escudo.lienzo(), suelo: {}, armas: {}, habilidades: {},
+      escudo: escudo.lienzo(), burbujaAgua: agua.lienzo(), suelo: {}, armas: {}, habilidades: {},
       chispa: { quieto: perro(SPR.chispa), pasoA: perro(SPR.chispaPasoA), pasoB: perro(SPR.chispaPasoB), sentada: perro(SPR.chispaSentada), ladra: perro(SPR.chispaLadra) },
     };
     for (const [k, f] of Object.entries(FAMILIAS)) this.SP.suelo[k] = sprite(SPR[f.suelo], PAL.suelo);
@@ -170,6 +178,7 @@ const Juego = {
       // los conjuntos guardados: equipo (por número de objeto) y barra de habilidades
       conjuntos: [null, null, null],
       estado: 'normal', t: 0, cdAtaque: 0, cdHab: {}, cdEsquiva: 0, cdPocion: 0, cdPocionLuz: 0, escudo: 0, escudoMax: 0, tEscudo: 0,
+      burbuja: 0, cdBurbuja: 0,
       invul: 0, flash: 0, paso: 0, moviendo: false, lento: 0, golpesAncla: 0, objetivo: null, balizaActual: { mapa: 'calanieve', i: 0 }, sinCombate: 10,
       dentroSalida: false,
       golpeHecho: false, impactos: 0, empujeLunge: 0,
@@ -179,7 +188,7 @@ const Juego = {
     this.enemigos = []; this.suelo = []; this.particulas = []; this.numeros = []; this.proyectiles = [];
     this.efectos = []; this.avisos = []; this.estelas = []; this.cartel = null; this.oferta = null; this.trampas = []; this.fuegos = [];
     this.mision = 0; this.progreso = 0; this.contador = { cangrejos: 0, elites: 0 };
-    this.viaje = null; this.accion = null; this.tiendas = { herrero: [], tendera: [] }; this.registroBalizas = {}; this.semillas = {}; this.jefes = {}; this.muerteUnico = {};
+    this.viaje = null; this.accion = null; this.tiendas = tiendasVacias(); this.registroBalizas = {}; this.semillas = {}; this.jefes = {}; this.muerteUnico = {};
     this.stats = { tiempo: 0, caidas: 0, legendarios: 0 }; this.finVisto = false; this.pendiente = null;
     this.encargos = []; this.seguir = 'historia'; this.encargosHechos = 0; this.latido = 0; this.tLatido = 0; this.pocionesJefe = 0;
     Mapas.reiniciar();
@@ -228,7 +237,6 @@ const Juego = {
       viejo.objetos = this.suelo.filter(o => !o.recogido);
     }
     const m = Mundo.usar(id);
-    if (id === 'bosque') this.prepararBosque(m);
     // lo que esperaba su momento en el mapa de antes (Tomás tras la sirena del faro) ya no sale
     this.pendiente = null;
     if (id === 'costa') this.despejarCosta(m);
@@ -243,6 +251,9 @@ const Juego = {
     this.particulas = []; this.numeros = []; this.proyectiles = []; this.efectos = []; this.estelas = [];
     this.trampas = []; this.fuegos = []; J.carga = null;
     this.aplicarBalizas(m);
+    // (después de las balizas: el portón de Robledo se abre si la del cementerio está encendida)
+    if (id === 'bosque') this.prepararBosque(m);
+    if (id === 'robledo') this.prepararRobledo(m);
     const E = (typeof entrada === 'string' ? m.entradas[entrada] : entrada) || m.entradas.inicio || m.inicio;
     J.x = E.x; J.y = E.y;
     if (E.dir) this.orientar(E.dir[0], E.dir[1]);
@@ -254,6 +265,7 @@ const Juego = {
     this.saltoCamara = true;
     if (id === 'costa') Logros.lograr('costa');
     if (id === 'bosque') Logros.lograr('bosque');
+    if (id === 'robledo') Logros.lograr('robledo');
     this.progresoMision('llegar', id);
   },
   // Un monstruo único en su sitio: Pinzas de Hierro duerme en la arena, junto a la boca de las cuevas, lo bastante lejos
@@ -302,10 +314,11 @@ const Juego = {
     e.x = e.hx; e.y = e.hy; e.estado = 'enterrado'; e.t = 0; e.vida = e.vidaMax;
     e.yaHuyo = false; e.vx = e.vy = 0; e.escudo = 0; e.olido = false;
   },
-  // Qué balizas están encendidas en cada mapa (se guarda aunque el mapa aún no se haya generado).
+  // Qué balizas están encendidas en cada mapa (se guarda aunque el mapa aún no se haya generado). Los pueblos, con su
+  // baliza siempre encendida, también se anotan: así, al volver a jugar, ya se puede viajar a ellos.
   anotarBalizas() {
     const m = Mundo.mapa;
-    if (m && m.balizas.some(b => !b.fija)) this.registroBalizas[m.id] = m.balizas.map(b => b.encendida);
+    if (m && m.balizas.length) this.registroBalizas[m.id] = m.balizas.map(b => b.encendida);
   },
   aplicarBalizas(m) {
     const r = this.registroBalizas[m.id];
@@ -363,8 +376,14 @@ const Juego = {
       Sonido.sonar('vacio');
       return;
     }
-    // las puertas de Robledo: el pueblo llega en el paso siguiente
-    if (s.destino === 'robledo' && !Mapas.gen.robledo) { this.llegarRobledo(); return; }
+    // Robledo abre su portón cuando la luz de la baliza del cementerio despeja el camino
+    if (s.destino === 'robledo' && !this.balizaDespejada('bosque')) {
+      if (!this.avisos.some(a => a.texto.startsWith('Robledo'))) this.aviso('Robledo tiene las puertas cerradas por miedo a la Bruma', '#ffd75e', 3.5);
+      Sonido.sonar('vacio');
+      return;
+    }
+    // la guarida de la Bestia, al otro lado del Robledal Negro, llega en el paso siguiente
+    if (s.destino === 'guarida' && !Mapas.gen.guarida) { this.llegarGuarida(); return; }
     if (s.destino === 'costa' && MISIONES[this.mision] && MISIONES[this.mision].id === 'abuela') {
       this.aviso('Antes de salir, habla con la abuela: te está buscando', '#ffd75e', 3);
       Sonido.sonar('vacio');
@@ -489,7 +508,7 @@ const Juego = {
     const J = this.J, Y = Mundo.mapa.yunque;
     for (const n of Mundo.npcs) {
       n.t += dt;
-      if (n.id === 'herrero') {
+      if (n.id === 'herrero' || n.id === 'herreroRobledo') {
         const golpe = n.t % 1.3 > 1.12;
         if (golpe && !n.golpeado && Y && this.dist(J, n) < 10) {
           Sonido.sonar('yunque');
@@ -539,13 +558,13 @@ const Juego = {
     const r = this.registroBalizas[id];
     return !!r && m.balizas.some((b, i) => b.despeja && r[i]);
   },
-  // Las puertas de Robledo: en este paso siguen cerradas (el pueblo llega en el siguiente).
-  llegarRobledo() {
-    if (this.avisos.some(a => a.texto.startsWith('Robledo'))) return;
-    this.progresoMision('llegar', 'robledo');
+  // El portón del este de Robledo, hacia el Robledal Negro: en este paso sigue cerrado (la guarida llega en el siguiente).
+  llegarGuarida() {
+    if (this.avisos.some(a => a.texto.startsWith('El portón'))) return;
+    this.progresoMision('llegar', 'guarida');
     Sonido.sonar('vacio');
-    this.aviso('Robledo tiene las puertas cerradas por miedo a la Bestia', '#ffd75e', 4);
-    this.aviso('El pueblo de Robledo llegará en el próximo paso del prototipo', '#c8f0c0', 4.5, 1.2);
+    this.aviso('El portón del Robledal Negro está atrancado: detrás ronda la Bestia', '#ffd75e', 4);
+    this.aviso('La guarida de la Bestia llegará en el próximo paso del prototipo', '#c8f0c0', 4.5, 1.2);
   },
   // Adónde apunta la flecha de la misión que sigues en este mapa (un vecino, una salida, una baliza apagada...).
   objetivoMision() {
@@ -1024,7 +1043,7 @@ const Juego = {
     if (e.elite) {
       this.contador.elites++;
       Logros.lograr('elite');
-      this.progresoMision('elite');
+      this.progresoMision('elite', Mundo.id);
       if (e.mods.includes('explosivo')) this.efectos.push({ tipo: 'explosion', x: e.x, y: e.y, t: 0, dur: 1.0, dano: e.dano, nivel: e.nivel });
     }
     if (e.unico) {
@@ -1059,12 +1078,24 @@ const Juego = {
     J.flash = 0.2;
     this.numero(J.x, J.y, d, '#ff5a5a', false, 30);
     Sonido.sonar('herido');
+    // el Anillo del Náufrago: con poca vida, una burbuja de agua te protege (una vez cada 30 segundos)
+    if (J.vida > 0 && J.vida < J.s.vidaMax * 0.3 && J.cdBurbuja <= 0 && this.llevaLegendario('naufrago')) this.burbujaNaufrago();
     this.temblor = Math.max(this.temblor, 2.5);
     // un golpe fuerte (más de una sexta parte de tu vida) se nota en la mano
     if (d >= J.s.vidaMax / 6) Opciones.vibrar(35);
     if (J.vida <= 0) this.morir();
     else if (J.vida < J.s.vidaMax * 0.35 && J.pociones > 0) this.consejo('pocion', 'Te queda poca vida: toca la poción roja de la izquierda', 'Te queda poca vida: pulsa Q para beber una poción');
     return true;
+  },
+
+  llevaLegendario(id) { const E = this.J.equipo; return HUECOS.some(h => E[h] && E[h].leg === id); },
+  burbujaNaufrago() {
+    const J = this.J;
+    J.burbuja = 3; J.cdBurbuja = 30;
+    J.invul = Math.max(J.invul, 3);
+    Sonido.sonar('burbuja');
+    this.numero(J.x, J.y, '¡Burbuja!', '#8ad8f8', false, 40);
+    this.rafaga(J.x, J.y, 18, ['#a9d4e2', '#e8f6fa', '#4a9ac8'], { vmin: 1, vmax: 3, vzmin: 20, vzmax: 70, tmin: 0.4, tmax: 0.8, z: 14, g: 120 });
   },
 
   romperEscudo() {
@@ -1081,6 +1112,7 @@ const Juego = {
     for (const k in J.cdHab) J.cdHab[k] -= dt;
     for (const k in J.cdHab) if (J.cdHab[k] <= 0) delete J.cdHab[k];
     if (J.tEscudo > 0 && (J.tEscudo -= dt) <= 0) J.escudo = 0;
+    J.cdBurbuja -= dt; J.burbuja -= dt;
     if (J.invisible > 0 && (J.invisible -= dt) <= 0) J.invisible = 0;
     J.t += dt;
     if (J.estado === 'muerto') {
@@ -1385,6 +1417,8 @@ const Juego = {
       this.anunciar('La Bruma retrocede', Mundo.id === 'bosque' ? 'La luz de la baliza despeja el cementerio y el camino a Robledo'
         : 'La luz de la baliza despeja el este de la playa', '#ffe07a');
       this.progresoMision('despejar', Mundo.id);
+      // en el bosque, la guardia de Robledo ve la luz y abre el portón
+      if (Mundo.id === 'bosque') this.prepararBosque(Mundo.mapa);
     } else this.anunciar('Baliza encendida', 'Aquí reaparecerás si caes', '#ffe07a');
     Logros.lograr('baliza');
     if (Mundo.id === 'costa' && Mundo.balizas.every(q => q.encendida)) Logros.lograr('balizas');
@@ -1435,6 +1469,9 @@ const Juego = {
       J.doblones += m.doblones;
       if (m.arma) this.soltar('objeto', this.generarObjeto(J.nivel, { clase: 'arma', rareza: m.tipo === 'elite' ? 'raro' : 'magico' }), J.x, J.y);
       if (m.pieza) this.soltar('objeto', this.generarObjeto(J.nivel, { clase: m.pieza, rareza: 'magico' }), J.x, J.y);
+      if (m.objeto && !this.tieneObjeto(it => it.leg === m.objeto || (it.fam === m.objeto && it.rareza === 'conjunto'))) {
+        this.soltar('objeto', this.crearRegalo(m.objeto), J.x, J.y);
+      }
       this.mision++;
       this.progreso = 0;
       const sig = MISIONES[this.mision];
@@ -1459,11 +1496,13 @@ const Juego = {
     this.anotarBalizas();
     try {
       localStorage.setItem(CLAVE_PARTIDA + this.hueco, JSON.stringify({
-        v: 7, fecha: Date.now(), nombre: J.nombre, nivel: J.nivel, xp: J.xp, attr: J.attr, puntos: J.puntos,
+        v: 8, fecha: Date.now(), nombre: J.nombre, nivel: J.nivel, xp: J.xp, attr: J.attr, puntos: J.puntos,
         habilidades: J.habilidades, puntosHab: J.puntosHab, barra: J.barra, conjuntos: J.conjuntos,
         doblones: J.doblones, pociones: J.pociones, pocionesLuz: J.pocionesLuz, equipo: J.equipo, bolsa: J.bolsa, baul: J.baul,
         mapa: Mundo.id, balizas: this.registroBalizas, balizaActual: J.balizaActual, semillas: this.semillas, jefes: this.jefes,
         mision: this.mision, misionId: MISIONES[this.mision] ? MISIONES[this.mision].id : 'fin', progreso: this.progreso, contador: this.contador, ayuda: this.ayuda,
+        // con todo hecho, la última misión que había: así, cuando lleguen más, se sigue por la primera nueva
+        ultimaMision: MISIONES[MISIONES.length - 1].id,
         encargos: this.encargos, seguir: this.seguir, encargosHechos: this.encargosHechos, stats: this.stats, finVisto: this.finVisto,
       }));
     } catch (e) { /* sin almacenamiento: se juega igual */ }
@@ -1471,7 +1510,7 @@ const Juego = {
   leerGuardado(h = this.hueco) {
     try {
       const g = JSON.parse(localStorage.getItem(CLAVE_PARTIDA + h));
-      if (!g || ![1, 2, 3, 4, 5, 6, 7].includes(g.v)) return null;
+      if (!g || ![1, 2, 3, 4, 5, 6, 7, 8].includes(g.v)) return null;
       return g.v < 3 ? this.convertirGuardado(g) : g;
     } catch (e) { return null; }
   },
@@ -1498,8 +1537,14 @@ const Juego = {
   // La misión de una partida guardada: por su nombre (desde la versión 6) o por su número en la lista de antes.
   indiceMision(g) {
     const id = g.misionId || (g.v < 6 ? MISIONES_V5[g.mision || 0] || 'fin' : null);
-    // hasta la versión 6, acabar era acabar la Costa: ahora sigue el Bosque de Robledo
-    if (id === 'fin') return g.v <= 6 ? MISIONES.findIndex(m => m.id === 'brujula') + 1 : MISIONES.length;
+    // con todo hecho, se sigue por la misión que venga después de la última que había: hasta la versión 6, la de la
+    // brújula (el final de la Costa); en la 7, la de las puertas de Robledo (el final del bosque); desde la 8, la que
+    // se guardó
+    if (id === 'fin') {
+      const ultima = g.v <= 6 ? 'brujula' : g.v === 7 ? 'robledo' : g.ultimaMision;
+      const i = MISIONES.findIndex(m => m.id === ultima);
+      return i >= 0 ? i + 1 : MISIONES.length;
+    }
     const i = id ? MISIONES.findIndex(m => m.id === id) : -1;
     return i >= 0 ? i : Math.min(g.mision || 0, MISIONES.length);
   },

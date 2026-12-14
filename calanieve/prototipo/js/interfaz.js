@@ -452,7 +452,7 @@ const UI = {
       const E = ENCARGOS[e.id];
       titulo = 'Encargo';
       texto = e.hecho ? 'Cumplido: Anselmo te lo paga en la taberna' : `${E.texto} ${e.progreso}/${E.meta}`;
-    } else texto = m ? (m.meta > 1 ? `${m.texto} ${Juego.progreso}/${m.meta}` : m.texto) : 'Hecho por ahora. Pronto: el Bosque de Robledo';
+    } else texto = m ? (m.meta > 1 ? `${m.texto} ${Juego.progreso}/${m.meta}` : m.texto) : 'Hecho por ahora. Pronto: la guarida de la Bestia';
     const lineas = Fuente.envolver(texto, 132);
     const h = 14 + lineas.length * 10;
     ctx.fillStyle = 'rgba(10,8,14,0.55)';
@@ -542,9 +542,12 @@ const UI = {
       const izq = (this.finHud || 160) + 8, der = this.W - 112;
       if (der - izq >= 200) { max = der - izq; cx = Math.round((izq + der) / 2); } else { max = this.W - 40; y = Math.max(y, 92); }
     }
+    // mientras se ve el letrero grande de un sitio, el aviso que no quepa por encima sigue por debajo de él
+    const C = !this.panel && Juego.cartel, yc = Math.round(this.H * 0.24), tope = C ? yc - 7 : Infinity, debajo = yc + (C && C.sub ? 41 : 27);
     for (const a of Juego.avisos.filter(a => a.espera <= 0).slice(e > 1 ? -2 : -3)) {
       const lineas = Fuente.ancho(a.texto) * e + 8 > max ? Fuente.envolver(a.texto, Math.floor((max - 8) / e)) : [a.texto];
       const w = Math.max(...lineas.map(l => Fuente.ancho(l))) * e + 8, h = 1 + lineas.length * 10 * e, x = Math.round(cx - w / 2);
+      if (y < debajo && y + h > tope) y = debajo;
       ctx.globalAlpha = Math.min(1, a.t * 3);
       ctx.fillStyle = 'rgba(10,8,14,0.8)';
       ctx.fillRect(x, y, w, h);

@@ -117,7 +117,7 @@ const Dibujo = {
       const cv = o.tipo === 'objeto' ? Juego.sueloObjeto(o.valor) : SP.suelo[o.tipo];
       const rar = o.tipo === 'objeto' ? o.valor.rareza : 'comun';
       if (rar !== 'comun') {
-        const r = { magico: 14, raro: 16, epico: 17, legendario: 18 }[rar];
+        const r = { magico: 14, raro: 16, epico: 17, conjunto: 17, legendario: 18 }[rar];
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = 0.6 + 0.3 * Math.sin(t * 4 + o.x);
         ctx.drawImage(brillo(r, RAREZAS[rar].color), sx - r, sy - Math.round(r * 0.65) - z);
@@ -303,7 +303,27 @@ const Dibujo = {
     const J = Juego.J;
     if (!J || Escena.sinHeroe() || J.x + J.y >= o.x + o.y) return false;
     const [jx, jy] = this.scr(J.x, J.y), x0 = sx - o.ax, y0 = sy - o.ay;
-    return jx > x0 + 3 && jx < x0 + o.cv.width - 3 && jy - 10 > y0 + 2 && jy - 22 < y0 + o.cv.height - 8;
+    if (!(jx > x0 + 3 && jx < x0 + o.cv.width - 3 && jy - 10 > y0 + 2 && jy - 22 < y0 + o.cv.height - 8)) return false;
+    // solo si lo que tapa es el dibujo de verdad (no las esquinas vacías de su rectángulo), y si tapa la cabeza o el
+    // pecho (si solo tapa los pies, el personaje se ve igual)
+    return [[0, -25], [0, -19], [0, -14], [-5, -18], [5, -18]].some(([dx, dy]) => this.opaco(o.cv, jx + dx - x0, jy + dy - y0));
+  },
+  // ¿Hay algo pintado en ese punto de un dibujo? (la máscara de cada dibujo se saca una vez y se guarda)
+  _mascaras: new WeakMap(),
+  opaco(cv, x, y) {
+    let m = this._mascaras.get(cv);
+    if (!m) {
+      try {
+        const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, a = new Uint8Array(cv.width * cv.height);
+        for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3] > 60 ? 1 : 0;
+        m = { a, w: cv.width, h: cv.height };
+      } catch (e) { m = null; }
+      this._mascaras.set(cv, m || { todo: true });
+      m = this._mascaras.get(cv);
+    }
+    if (m.todo) return true;
+    x = Math.round(x); y = Math.round(y);
+    return x >= 0 && y >= 0 && x < m.w && y < m.h && m.a[y * m.w + x] === 1;
   },
   // En las cuevas todo está a oscuras: se tapa con negro y se abren agujeros de luz alrededor del personaje, de las
   // balizas encendidas, de los faroles y los cristales, de las botellas en vuelo y de los avisos de ataque en el suelo.
@@ -332,7 +352,7 @@ const Dibujo = {
     for (const o of Juego.suelo) {
       if (o.tipo !== 'objeto' || o.valor.rareza === 'comun') continue;
       const [sx, sy] = this.scr(o.x, o.y);
-      luz(sx, sy - 6, { magico: 24, raro: 32, epico: 36, legendario: 40 }[o.valor.rareza], 0.6);
+      luz(sx, sy - 6, { magico: 24, raro: 32, epico: 36, conjunto: 36, legendario: 40 }[o.valor.rareza], 0.6);
     }
     for (const p of Juego.proyectiles) {
       const [sx, sy] = this.scr(p.x, p.y);
@@ -428,6 +448,13 @@ const Dibujo = {
       ctx.drawImage(SP.herido[vista][volteado ? 'v' : 'n'], x, y);
     }
     ctx.globalAlpha = 1;
+    // la burbuja del Anillo del Náufrago: agua que tiembla y parpadea al acabarse
+    if (J.burbuja > 0 && !(J.burbuja < 0.8 && Math.floor(t * 8) % 2)) {
+      ctx.globalAlpha = 0.65 + 0.2 * Math.sin(t * 7);
+      const e = Math.round(Math.sin(t * 9));
+      ctx.drawImage(SP.burbujaAgua, sx - 15 - e, sy - 34 + e, 30 + 2 * e, 38 - 2 * e);
+      ctx.globalAlpha = 1;
+    }
     // Escudo de Luz: burbuja dorada que parpadea cuando está a punto de apagarse
     if (J.escudo > 0 && !(J.tEscudo < 1.5 && Math.floor(t * 8) % 2)) {
       ctx.globalAlpha = 0.6 + 0.2 * Math.sin(t * 6);
@@ -708,7 +735,7 @@ const Dibujo = {
       if (o.tipo !== 'objeto' || RAREZAS[o.valor.rareza].orden < 2 || o.t < 0.4) continue;
       const [sx, sy] = this.scr(o.x, o.y);
       if (!this.visible(sx, sy, 90)) continue;
-      const leg = o.valor.rareza !== 'raro', alto = { raro: 44, epico: 58, legendario: 72 }[o.valor.rareza], col = RAREZAS[o.valor.rareza].color;
+      const leg = o.valor.rareza !== 'raro', alto = { raro: 44, epico: 58, conjunto: 58, legendario: 72 }[o.valor.rareza], col = RAREZAS[o.valor.rareza].color;
       const k = Math.min(1, (o.t - 0.4) / 0.4) * (0.75 + 0.25 * Math.sin(t * 3 + o.x * 2));
       const [cv, hilo] = this.hazLuz(alto, col);
       ctx.globalCompositeOperation = 'lighter';

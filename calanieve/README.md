@@ -1,6 +1,6 @@
 # Calanieve: El último faro
 
-Juego de rol y acción en pixel art para móvil, con vista isométrica. Esta carpeta guarda el prototipo jugable (la fase 1, la fase 2 entera, de la 2a a la 2f, y el primer paso de la fase 3, el Bosque de Robledo) y el arte del manual de creación.
+Juego de rol y acción en pixel art para móvil, con vista isométrica. Esta carpeta guarda el prototipo jugable (la fase 1, la fase 2 entera, de la 2a a la 2f, y los dos primeros pasos de la fase 3: el Bosque de Robledo y el pueblo de Robledo) y el arte del manual de creación.
 
 ## Jugar al prototipo
 
@@ -120,6 +120,18 @@ La fase 3 trae el resto de la historia, región a región. Este primer paso abre
 - **Sonido**: en el bosque no se oye el mar sino las hojas, el viento y los pájaros (y los susurros en la Bruma del cementerio); aullidos, gruñidos, mordiscos, garrotazos, ballestas, telarañas y el chillido de Doña Ochopatas. La música propia del bosque aún falta: de momento, en las peleas suenan los tambores de las cuevas.
 - **Y además**: el bosque sale en el mapa de viaje con sus balizas, hay tres logros nuevos (diecinueve en total) y las partidas se guardan en la versión 7.
 
+## Qué añade la fase 3b: Robledo, el pueblo del bosque
+
+- **El pueblo de Robledo**, dentro de su empalizada: la plaza empedrada con el pozo, el roble viejo y la baliza, la casa del concejo, la herrería, la posada, la cabaña de los cazadores, el mercado, un huerto con su espantapájaros y troncos para el invierno. Aquí no hay combates. El portón del bosque se abre cuando la baliza del cementerio despeja la Bruma del camino; el del este, hacia el Robledal Negro, sigue atrancado.
+- **Cinco vecinos nuevos**, con su dibujo y sus frases: **Doña Eulalia**, la alcaldesa, con su vara; **Fermín**, el herrero pelirrojo, que martillea su yunque; **Leonor**, la del mercado, con su cesta de manzanas; **Gaspar**, el viejo cazador, con su arco largo; y **Ruperto**, el guardia del portón, que no tiene miedo, solo precaución. Y **Bartolo**, que llega a la posada cuando cae Doña Ochopatas.
+- **Dos tiendas nuevas**: la herrería de Fermín vende armas y piezas de hierro forjado; el mercado de Leonor, pociones y ropa de cazador (capuchas, capas, guantes, calzas, botas y cinturones), colmillos, anillos y faroles. Todo es de nivel 10 o más.
+- **Seis misiones nuevas**: la alcaldesa cuenta que Miguel pasó por Robledo hace tres noches, tras un hombre de capa negra, camino del Robledal Negro; Gaspar no deja ir allí a nadie sin probarlo y pide vencer a tres enemigos élite del bosque; luego regala el **Anillo del Náufrago**; Bartolo regala el **Pañuelo del Contrabandista**; y la última lleva al portón del este, donde acaba lo que hay por ahora.
+- **El primer conjunto: el Contrabandista** (capítulo 7). Cuatro piezas con nombre propio y bonificaciones fijas, en verde: el pañuelo, los guantes, la faja y las botas. Cada una da más doblones; con dos puestas, un 15 % más; con las cuatro, un 20 % más de velocidad al andar y de ataque y otro 15 % de doblones. El pañuelo lo regala Bartolo; las otras tres las llevan encima los contrabandistas de la Costa y los bandidos del bosque (una vez de cada treinta; un élite, una de cada ocho), y solo caen las que aún no tienes. El pañuelo se ve en la cabeza, con su nudo.
+- **El Anillo del Náufrago**, un legendario nuevo: si te queda menos de un 30 % de vida, una burbuja de agua te protege tres segundos (una vez cada treinta).
+- **El viaje**: Robledo sale en el mapa de viaje con su baliza, y al volver a jugar ya se puede viajar a los pueblos que conoces.
+- **Más detalles**: los objetos raros y épicos del bosque tienen nombres de bosque («Garra del Robledal», «Cierzo»); una casa o un árbol solo se ve a través cuando tapa de verdad la cabeza o el pecho del personaje; y los avisos ya no pisan el letrero grande de cada sitio. En Robledo se oyen los pájaros y las hojas, y suena la melodía de aldea de la Costa (la música propia del bosque llegará con la guarida de la Bestia).
+- **Y además**: dos logros nuevos (veintiuno en total) y las partidas se guardan en la versión 8; las que habían acabado el bosque siguen por la alcaldesa.
+
 ## Cómo está hecho
 
 Código JavaScript sin librerías, dibujado en un lienzo de unos 270 píxeles de alto que se amplía por números enteros.
@@ -135,6 +147,7 @@ Código JavaScript sin librerías, dibujado en un lienzo de unos 270 píxeles de
 | `prototipo/js/mapa_pueblo.js` | Genera Calanieve: casas, tiendas, faro, plaza, pantalán, farolas y humo |
 | `prototipo/js/mapa_cuevas.js` | Genera las cuevas marinas: salas hechas a mano unidas al azar por pasillos, a oscuras |
 | `prototipo/js/mapa_bosque.js` | Genera el Bosque de Robledo: la espesura, los robles, el Camino Real, el arroyo y su puente, el aserradero, las ruinas, el cementerio, el campamento de Bartolo y la empalizada de Robledo |
+| `prototipo/js/mapa_robledo.js` | Genera Robledo: la empalizada y sus portones, las casas, la plaza con el pozo y la baliza, el mercado, el huerto y los vecinos |
 | `prototipo/js/bosque.js` | Los enemigos del bosque (lobos de sombra, bandidos poseídos, arañas gigantes y Doña Ochopatas): sus dibujos, cómo atacan, las saetas, la tela y el veneno |
 | `prototipo/js/capitan.js` | El Capitán Ahogado: su dibujo, sus tres fases, las olas y la marea |
 | `prototipo/js/vecinos.js` | Los vecinos: dibujos, voces, frases, charlas de las misiones y lo que ofrece cada uno |
@@ -150,7 +163,7 @@ Código JavaScript sin librerías, dibujado en un lienzo de unos 270 píxeles de
 | `prototipo/js/musica.js` | La música: el tema de cada zona, el paso al de pelea y al del jefe con fundidos, y la pantalla de créditos |
 | `prototipo/js/escena.js` | Las escenas hechas con el juego (la noche de la tormenta, Tomás, la luz de la isla y Bartolo tras Doña Ochopatas), los dibujos de Miguel y de Tomás, y la pantalla del final de la Costa |
 | `prototipo/js/misiones.js` | Los encargos de Anselmo y el diario de misiones |
-| `prototipo/js/logros.js` | Los diecinueve logros, su cartelito y su panel |
+| `prototipo/js/logros.js` | Los veintiún logros, su cartelito y su panel |
 | `prototipo/js/cartas.js` | Los mapas dibujados: el de la zona y el de viaje entre balizas |
 | `prototipo/js/portada.js` | El dibujo de la portada: el faro, el mar y Chispa |
 | `prototipo/js/principal.js` | Arranque, portada con las tres partidas, nombre del personaje, tamaño de pantalla, cámara y bucle del juego |
@@ -173,6 +186,9 @@ Código JavaScript sin librerías, dibujado en un lienzo de unos 270 píxeles de
 | ![Tomás, el Farero Negro, en la cubierta del barco](prototipo/capturas/tomas.png) | ![La luz de la isla: la señal de Miguel](prototipo/capturas/isla.png) |
 | ![Lobos de sombra en el Bosque de Robledo](prototipo/capturas/bosque.png) | ![Bandidos poseídos en el aserradero abandonado](prototipo/capturas/aserradero.png) |
 | ![Doña Ochopatas en las ruinas de la capilla](prototipo/capturas/ochopatas.png) | ![Bartolo llega tarde al tesoro de los monjes](prototipo/capturas/bartolo.png) |
+| ![Robledo: la plaza, el mercado y la herrería](prototipo/capturas/robledo.png) | ![Doña Eulalia, la alcaldesa de Robledo](prototipo/capturas/eulalia.png) |
+| ![La herrería de Fermín](prototipo/capturas/fermin.png) | ![El Conjunto del Contrabandista, puesto entero](prototipo/capturas/conjunto.png) |
+| ![El portón del este, hacia el Robledal Negro](prototipo/capturas/porton-este.png) | ![La burbuja del Anillo del Náufrago](prototipo/capturas/burbuja.png) |
 
 ## Música
 
@@ -181,7 +197,7 @@ Los temas son de [OpenGameArt.org](https://opengameart.org), con licencias Creat
 | Dónde suena | Tema | Autor | Licencia |
 |---|---|---|---|
 | Calanieve y la portada | [Farewell to Nova Scotia (feat. Akkordica)](https://opengameart.org/content/farewell-to-nova-scotia-feat-akkordica-virtual-anglo-german-concertina-vst-by-syntheway) | Syntheway | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
-| La Costa | [Peasant Kingdom](https://opengameart.org/content/peasant-kingdom) | Spring Spring | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| La Costa y Robledo | [Peasant Kingdom](https://opengameart.org/content/peasant-kingdom) | Spring Spring | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
 | Peleas en la Costa | [Bagpipes](https://opengameart.org/content/bagpipes) | Spring Spring | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
 | Cuevas marinas | Siren's Call, del [Ocean music pack](https://opengameart.org/content/ocean-music-pack) | leohpaz | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Peleas en las cuevas y en el Bosque de Robledo | The Kraken, del [Ocean music pack](https://opengameart.org/content/ocean-music-pack) | leohpaz | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |

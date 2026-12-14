@@ -9,7 +9,7 @@ const TEMAS = {
   calanieve: { archivo: 'musica/calanieve.mp3', titulo: 'Farewell to Nova Scotia', autor: 'Syntheway', licencia: 'CC BY 3.0',
     donde: 'Calanieve y la portada', pagina: 'opengameart.org/content/farewell-to-nova-scotia-feat-akkordica-virtual-anglo-german-concertina-vst-by-syntheway' },
   costa: { archivo: 'musica/costa.mp3', titulo: 'Peasant Kingdom', autor: 'Spring Spring', licencia: 'CC BY 3.0',
-    donde: 'La Costa', pagina: 'opengameart.org/content/peasant-kingdom' },
+    donde: 'La Costa y Robledo', pagina: 'opengameart.org/content/peasant-kingdom' },
   costa_pelea: { archivo: 'musica/costa_pelea.mp3', titulo: 'Bagpipes', autor: 'Spring Spring', licencia: 'CC BY 3.0',
     donde: 'Peleas en la Costa', pagina: 'opengameart.org/content/bagpipes' },
   cuevas: { archivo: 'musica/cuevas.mp3', titulo: "Siren's Call", autor: 'leohpaz', licencia: 'CC BY 4.0',
@@ -19,8 +19,10 @@ const TEMAS = {
   capitan: { archivo: 'musica/capitan.mp3', titulo: 'Blackmoor Tides', autor: 'Matthew Pablo', web: 'matthewpablo.com', licencia: 'CC BY 3.0',
     donde: 'El Capitán Ahogado', pagina: 'opengameart.org/content/blackmoor-tides-epic-pirate-battle-theme' },
 };
-// Los sitios sin música propia todavía y el tema de pelea que toman prestado.
+// Los sitios sin música propia todavía y el tema que toman prestado: de pelea (el bosque) o tranquilo (Robledo, el
+// pueblo del bosque, con la melodía de aldea de la Costa).
 const PELEA_PRESTADA = { bosque: 'cuevas_pelea' };
+const TEMA_PRESTADO = { robledo: 'costa' };
 // El volumen de la música en cada nivel de las opciones: no, baja, media y alta.
 const NIVEL_MUSICA = [0, 0.18, 0.33, 0.52];
 // Lo que hacen los enemigos cuando hay pelea: despertar, venir a por ti, apuntar o atacar.
@@ -77,11 +79,12 @@ const Musica = {
     const capitan = Juego.enemigos.find(e => e.tipo === 'capitan');
     if (capitan && capitan.estado === 'muriendo' && !capitan.cerrado) return null;
     if (Juego.jefeActivo()) return 'capitan';
-    const z = Mundo.id;
+    const z = Mundo.id, tema = TEMA_PRESTADO[z] || z;
     // el bosque aún no tiene temas propios: de paseo se oyen las hojas y los pájaros, y en las peleas, los tambores
     // de las cuevas
-    if (!TEMAS[z]) return PELEA_PRESTADA[z] && this.hayPelea() ? PELEA_PRESTADA[z] : null;
-    return TEMAS[z + '_pelea'] && this.hayPelea() ? z + '_pelea' : z;
+    if (!TEMAS[tema]) return PELEA_PRESTADA[z] && this.hayPelea() ? PELEA_PRESTADA[z] : null;
+    // en los pueblos no hay peleas (aunque llegues de una)
+    return TEMAS[tema + '_pelea'] && !Mundo.seguro && this.hayPelea() ? tema + '_pelea' : tema;
   },
   // Hay pelea si acabas de golpear o de recibir un golpe, o si algún enemigo cercano viene a por ti. Dura unos
   // segundos más, para que la música no suba y baje con cada cangrejo.

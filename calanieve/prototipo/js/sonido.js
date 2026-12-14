@@ -235,7 +235,9 @@ const Sonido = {
     const t = c.currentTime, F = { mar: 0.8, viento: 0.4, rumor: 0, gaviotas: 0.5, gotas: 0, susurro: 0, lluvia: 0, hojas: 0, pajaros: 0 };
     if (typeof Principal !== 'undefined' && Principal.estado === 'juego' && Mundo.mapa && Juego.J) {
       const J = Juego.J;
-      if (Mundo.seguro) Object.assign(F, { mar: 0.6, viento: 0.7, gaviotas: 0.6 });
+      // Robledo: el pueblo del bosque, sin mar ni gaviotas; hojas y muchos pájaros
+      if (Mundo.seguro && Mundo.mapa.ambiente === 'bosque') Object.assign(F, { mar: 0, viento: 0.35, gaviotas: 0, hojas: 0.75, pajaros: 1 });
+      else if (Mundo.seguro) Object.assign(F, { mar: 0.6, viento: 0.7, gaviotas: 0.6 });
       else if (Mundo.mapa.oscuro) Object.assign(F, { mar: 0.3, viento: 0.15, rumor: 1, gaviotas: 0, gotas: 1, susurro: this.oscuridad(J) });
       else if (Mundo.mapa.ambiente === 'bosque') {
         // en el bosque no se oye el mar: hojas, pájaros y, en la Bruma del cementerio, susurros
@@ -503,6 +505,11 @@ const Sonido = {
         case 'yunque': this.tono(1760 * r, 1700, 0.1, 'square', 0.018); this.tono(2637 * r, 2600, 0.22, 'triangle', 0.03); this.soplo(0.04, 6000, 4000, 4, 0.03); break;
         // ahogados: salen del agua con un chapoteo, gimen antes de agarrar y el agarrón suena a agua
         case 'chapoteo': this.soplo(0.35, 500 * r, 1500, 0.9, 0.14); this.soplo(0.2, 1800, 600, 1.2, 0.08, 0.12); break;
+        // la burbuja del Anillo del Náufrago: un borboteo que sube y un golpe de agua
+        case 'burbuja':
+          this.soplo(0.3, 400 * r, 1400, 0.9, 0.12);
+          for (let k = 0; k < 4; k++) this.tono((500 + k * 160) * r, (900 + k * 220) * r, 0.07, 'sine', 0.07, 0.05 + k * 0.07);
+          break;
         case 'gemido': this.tono(150 * r, 110, 0.45, 'sawtooth', 0.05); this.tono(152 * r, 108, 0.45, 'triangle', 0.05); break;
         case 'agarre': this.soplo(0.18, 900 * r, 300, 1, 0.16); this.tono(120, 70, 0.15, 'sine', 0.16); this.toc(0.14, 900 * r); break;
         // contrabandistas: se levantan, lanzan, la botella se rompe en llamas de Bruma, el cuchillo silba

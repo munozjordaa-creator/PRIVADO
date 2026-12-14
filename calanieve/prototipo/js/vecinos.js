@@ -222,6 +222,203 @@ SPR_VECINOS.bartolo = {
   ]],
 };
 
+// Los vecinos de Robledo, el pueblo del bosque (fase 3b).
+Object.assign(SPR_VECINOS, {
+  // Doña Eulalia, la alcaldesa: moño blanco, anteojos, chal de lana verde y la vara del concejo.
+  alcaldesa: {
+    pal: { G: '#d8d8e0', g: '#a8a8b8', s: '#e2b494', S: '#bc8c6c', o: '#2a2430', e: '#a8c4d4', m: '#9a4a4a', w: '#ece4d4',
+      y: '#e8c050', Y: '#b08a28', v: '#3e6a3a', V: '#284a26', d: '#6a2e3a', D: '#4a1e28', k: '#6a4a2a', K: '#2a1a14' },
+    marcos: [[
+      '......gGGg......',
+      '.....gGGGGg.....',
+      '....gGGGGGGg....',
+      '...gGGgGGgGGg...',
+      '...GssssssssG...',
+      '...GeoeSSeoeG...',
+      '...gsssSSsssg...',
+      '....sssmmsss.yy.',
+      '.....ssssss..yY.',
+      '....wwwyywww..Y.',
+      '...vvvwyywvvv.k.',
+      '..vVvvvvyvvvVvk.',
+      '..vVvvvvvvvvVvk.',
+      '..vVVvvvvvvVVsk.',
+      '..vVVVVVVVVVVss.',
+      '..sdDdddddddDdk.',
+      '...dDdddddddDdk.',
+      '...dDddddddddDk.',
+      '...dDdddddddDdk.',
+      '..ddDdddddddDdk.',
+      '..dDdddddddddDk.',
+      '..dDDdddddddDDk.',
+      '.dDDDDDDDDDDDDk.',
+      '....KKK..KKK..k.',
+    ]],
+  },
+  // Fermín, el herrero de Robledo: pelirrojo, con mandil de cuero y pañuelo rojo. Golpea el yunque como Baldomero.
+  herreroRobledo: {
+    pal: { r: '#c8642e', R: '#9a4620', s: '#e0a47a', S: '#b07a54', w: '#f0c8a0', e: '#1a1010', n: '#b83a2a', c: '#6a7a5a', C: '#4a5a3e',
+      a: '#4a3a30', A: '#33281f', y: '#c8c8d0', m: '#8d939f', M: '#5a5f6b', k: '#5a3a22', p: '#5a4a3a', P: '#3e3228', K: '#24160e' },
+    marcos: [[
+      '................mm..',
+      '...............mMMm.',
+      '.......rrrrrr..mMMm.',
+      '......rrrrrrrR..kk..',
+      '......rwssssRR..k...',
+      '......rsssssSR..k...',
+      '......seesseeS..k...',
+      '.....ssssSSssss.k...',
+      '......rssSSssr..sk..',
+      '......rrreerrr.sss..',
+      '......Rrrrrrrr.sSs..',
+      '.......RrrrrR..sS...',
+      '....ssccnnnnccsss...',
+      '...sssccnnnnccsS....',
+      '..sSsaccaaaaccaS....',
+      '..sSsaaaaaaaaaa.....',
+      '..sSsaaaaaaaaaa.....',
+      '..sSsaaaAaaAaaa.....',
+      '..ssSaaaaaaaaaa.....',
+      '..ss.aaaaaaaaaa.....',
+      '.....aaaayyaaaa.....',
+      '.....aaaAaaAaaa.....',
+      '.....aAaaaaaaAa.....',
+      '.....ppppPPpppp.....',
+      '.....pppP..pppP.....',
+      '.....pppP..pppP.....',
+      '.....pppP..pppP.....',
+      '....KKKKK..KKKKK....',
+      '....KKKKK..KKKKK....',
+    ], [
+      '....................',
+      '....................',
+      '.......rrrrrr.......',
+      '......rrrrrrrR......',
+      '......rwssssRR......',
+      '......rsssssSR......',
+      '......seesseeS......',
+      '.....ssssSSssss.....',
+      '......rssSSssr......',
+      '......rrreerrr......',
+      '......Rrrrrrrr......',
+      '.......RrrrrR.......',
+      '....ssccnnnnccss....',
+      '...sssccnnnnccsss...',
+      '..sSsaccaaaaccaSss..',
+      '..sSsaaaaaaaaaa.Ss..',
+      '..sSsaaaaaaaaaa..ss.',
+      '..sSsaaaAaaAaaa..sk.',
+      '..ssSaaaaaaaaaa...k.',
+      '..ss.aaaaaaaaaa..mMm',
+      '.....aaaayyaaaa..MMm',
+      '.....aaaAaaAaaa...m.',
+      '.....aAaaaaaaAa.....',
+      '.....ppppPPpppp.....',
+      '.....pppP..pppP.....',
+      '.....pppP..pppP.....',
+      '.....pppP..pppP.....',
+      '....KKKKK..KKKKK....',
+      '....KKKKK..KKKKK....',
+    ]],
+  },
+  // Leonor, la del mercado: pañuelo amarillo, trenza y una cesta de manzanas.
+  mercader: {
+    pal: { y: '#d8a030', Y: '#a87420', w: '#f2ece0', h: '#6a4228', H: '#4a2c18', s: '#e2aa84', S: '#ba8260', p: '#e47a7a', e: '#1a1010', m: '#8e2a20',
+      g: '#4e7a3a', G: '#365a28', a: '#ece4d2', A: '#c4bca8', k: '#a87a44', K: '#7a5228', r: '#d0402e', R: '#8e2a20', l: '#6a9a4a', z: '#3a2618' },
+    marcos: [[
+      '......yyyyyy......',
+      '.....yywyyywyy....',
+      '....yyyyywyyyyy...',
+      '....ywyhhhhhywy...',
+      '....yyhssssshyy...',
+      '....yYseesseSYy...',
+      '.....YpssssspY....',
+      '......ssmmss......',
+      '.......ssssHh.....',
+      '.....gggggggHh....',
+      '....gGgggggggGh...',
+      '...gGggaaaaaggGH..',
+      '...gGgaaaaaaagGh..',
+      '...gGs.kkkkkk.sGH.',
+      '..gGgskrlrRrrksGg.',
+      '...gGskKkKkKkksGg.',
+      '...gGgaKkKkKkagGg.',
+      '...gGgaaaaaaagGg..',
+      '...gGgaaaAaaagGg..',
+      '...gGgAaaaaaAgGg..',
+      '...ggGAaaaaaAGgg..',
+      '..ggGgAAAAAAAgGgg.',
+      '..gGGGGGGGGGGGGGg.',
+      '.....zzz...zzz....',
+    ]],
+  },
+  // Gaspar, el viejo cazador: gorro de piel, barba gris, capa verde y su arco largo.
+  cazador: {
+    pal: { f: '#7a5a3a', F: '#5a3e26', o: '#a88a6a', s: '#d9a27a', S: '#b07a56', e: '#1a1010', b: '#c8c8c8', B: '#9a9aa0', v: '#3e5a34', V: '#2a4024',
+      c: '#8a6440', C: '#6a4a2e', k: '#8a6a44', K: '#5a4028', w: '#e8e0d0', r: '#c23b2c', p: '#4a4a36', P: '#34342a', z: '#2a1a10', y: '#c8a040' },
+    marcos: [[
+      '.......ffff.......',
+      '.....ffoffffF.....',
+      '....fFffffofFf....',
+      '...oFFFFFFFFFo.K..',
+      '....FsssssssF..wk.',
+      '....sseessesS..wk.',
+      '....sssssSsss..w.k',
+      '....bsssSSssb..w.k',
+      '....bbbbsbbbb..w.k',
+      '....obbbbbbbbo.w.k',
+      '...vobbbbbbbov.wss',
+      '..vVoocccccoovVw.K',
+      '..vVvcccCcccvVvw.k',
+      '..vVvcCcccCcvV.w.k',
+      '..vVscccccccsV.w.k',
+      '..vVsyyyyyyysV.w.k',
+      '..vVvcccyccccV.wk.',
+      '..vVvcCcccCcvV.wk.',
+      '..vVvcccccccvV.K..',
+      '..vVVpppPpppVV....',
+      '..vVVpppPpppV.....',
+      '...VVppP.ppPV.....',
+      '.....ppP.ppP......',
+      '.....ppP.ppP......',
+      '....zzzz.zzzz.....',
+    ]],
+  },
+  // Ruperto, el guardia del portón: casco de hierro, bigotazo y una bellota (el escudo de Robledo) en el sayo.
+  guardia: {
+    pal: { m: '#8d939f', M: '#5a5f6b', l: '#c8ccd4', s: '#e2aa84', S: '#ba8260', e: '#1a1010', w: '#f2ece0', b: '#2a1a14', t: '#8e3a2a', T: '#6a2a1e',
+      y: '#e8c050', Y: '#b08a28', c: '#7a7e88', C: '#5a5e68', k: '#6a4a2a', K: '#4a3020', p: '#4a3a2e', P: '#33281f', z: '#24160e' },
+    marcos: [[
+      '...............l..',
+      '..............lml.',
+      '..............lml.',
+      '...............M..',
+      '.....mmmmmmm...k..',
+      '....mlmmmmmMm..k..',
+      '..MmmmmmmmmmmmMk..',
+      '....SsssssssS..k..',
+      '....swesswesS..k..',
+      '....sssssSsss..k..',
+      '...bbbbsSsbbbb.k..',
+      '..bb..ssmss..bbk..',
+      '.......sss.....k..',
+      '....ccttttttcc.k..',
+      '...cCcttYYttcCcsk.',
+      '..cCcCtYYYYtCcCsk.',
+      '..cCc.tyyyyt.cCck.',
+      '..sS..tyyyyt..ssk.',
+      '..ss..ttyytt...Kk.',
+      '......kKkkKk...k..',
+      '......tttttt...k..',
+      '......tTttTt...k..',
+      '......pppPpp...k..',
+      '......ppPppP...k..',
+      '......ppPppP...k..',
+      '.....zzzzzzzz..k..',
+    ]],
+  },
+});
+
 const VECINOS = {
   abuela: {
     nombre: 'La abuela', corto: 'la abuela', tono: 1.25, cabeza: 12,
@@ -294,6 +491,71 @@ const VECINOS = {
   },
 };
 
+// Los de Robledo. tienda: qué tienda abren al comprar o vender (si no, la de Calanieve); vendePociones: venden pociones
+// (y ropa, con el nombre de ropa); frases: lo que dicen al venderte pociones, si no es lo de Remedios.
+Object.assign(VECINOS, {
+  alcaldesa: {
+    nombre: 'Doña Eulalia, la alcaldesa', corto: 'Doña Eulalia', tono: 1.2, cabeza: 9,
+    saludos: [
+      'Perdona el portón cerrado: desde que ronda la Bestia, aquí no se abre ni a los vendedores de peines.',
+      'Robledo tiene tres cosas buenas: la madera, el hierro y la paciencia. La paciencia se nos está acabando.',
+      'El concejo se reúne los martes. Los miércoles discutimos lo que se dijo los martes.',
+      'Mientras la baliza de la plaza siga encendida, la Bruma no pasa de la empalizada.',
+      'Tu abuelo arregló la veleta del concejo hace treinta años. Sigue señalando al faro, sople el viento que sople.',
+    ],
+    opciones: [['rumor', '¿Qué se cuenta?'], ['adios', 'Adiós']],
+  },
+  herreroRobledo: {
+    nombre: 'Fermín, el herrero de Robledo', corto: 'Fermín', tono: 0.8, cabeza: 0, tienda: 'herreroRobledo',
+    saludos: [
+      '¿Vienes de Calanieve? Entonces conoces a Baldomero. Dile que su hierro huele a sardina. Él ya sabe.',
+      'Aquí el hierro se forja con carbón de roble. Por eso corta más y se oxida menos.',
+      'Los bandidos se llevaron mis mejores herraduras. Para qué las querrán, si no tienen caballos.',
+      'Una espada buena es como un buen vecino: no hace ruido hasta que la necesitas.',
+      'Compro lo que traigas del bosque. Menos telarañas: esas se pegan hasta al yunque.',
+    ],
+    opciones: [['comprar', 'Comprar'], ['vender', 'Vender'], ['adios', 'Adiós']],
+  },
+  mercader: {
+    nombre: 'Leonor, la del mercado', corto: 'Leonor', tono: 1.15, cabeza: 9, tienda: 'mercadoRobledo', vendePociones: true,
+    ropa: 'Ropa del bosque',
+    saludos: [
+      '¡Manzanas, setas y pociones! Las setas, mejor no mezclarlas con las pociones.',
+      'Las pociones de aquí saben a setas. Las de la costa, a algas. Elige tu desgracia.',
+      'Tengo capas de lana verde: en el bosque no te ven ni los lobos. Bueno, los lobos sí.',
+      'Desde que cerraron el portón solo vendo a los vecinos. Y los vecinos ya tienen de todo.',
+      'Lleva pociones, que el Robledal Negro no perdona. Y una manzana, que no te veo comer.',
+    ],
+    opciones: [['adios', 'Adiós']],
+    frases: {
+      sinDoblones: 'Sin doblones no hay pociones. Desde que ronda la Bestia, aquí no se fía ni a la alcaldesa.',
+      llenar: 'Las rojas saben a setas; las doradas, a faro.',
+    },
+  },
+  cazador: {
+    nombre: 'Gaspar, el cazador', corto: 'Gaspar', tono: 0.75, cabeza: 9,
+    saludos: [
+      'Cuarenta inviernos cazando en este bosque y nunca vi lobos así. Es la Bruma: los vuelve sombra.',
+      'La Bestia de Robledo no deja huellas. Deja árboles partidos. Eso es peor.',
+      'Si un lobo se agacha, apártate. Si se agachan todos, corre.',
+      'Las arañas grandes odian la luz. Llévate un buen farol y verás cómo se apartan.',
+      'Mi arco tiene más años que tú. Y mejor puntería que yo, últimamente.',
+    ],
+    opciones: [['historia', 'Cuéntame del bosque'], ['adios', 'Adiós']],
+  },
+  guardia: {
+    nombre: 'Ruperto, el guardia del portón', corto: 'Ruperto', tono: 0.9, cabeza: 12,
+    saludos: [
+      '¡Alto! ¿Quién va? Ah, eres tú. Perdona: desde lo de la Bestia, salto hasta con las ardillas.',
+      'Yo no tengo miedo. Tengo... precaución. Mucha precaución.',
+      'El portón del este no se abre. Lo dice la alcaldesa. Y lo digo yo, que soy el que se queda detrás.',
+      'Anoche oí rugir algo en el Robledal Negro. Sería el viento. Un viento muy grande, con dientes.',
+      'Este casco era de mi abuelo. Le quedaba pequeño. A mí también, pero no se lo digas a nadie.',
+    ],
+    opciones: [['rumor', 'Otro rumor'], ['adios', 'Adiós']],
+  },
+});
+
 // Lo que cuentan los vecinos cuando la misión pasa por ellos.
 const CHARLAS_MISION = {
   abuela: [
@@ -333,6 +595,33 @@ CHARLAS_MISION.bartolo = [
   'Échalos de allí y yo... yo te guardo el campamento. Que alguien tiene que hacerlo, ¿no?',
 ];
 
+// Robledo (fase 3b): la alcaldesa cuenta adónde fue Miguel; Gaspar, el cazador, pone a prueba al nieto antes de hablarle
+// del Robledal Negro; y Bartolo, en la posada, le regala el Pañuelo del Contrabandista.
+Object.assign(CHARLAS_MISION, {
+  alcaldesa: [
+    '¡Alguien con luz de faro! Hacía semanas que nadie cruzaba el bosque. Soy Eulalia, la alcaldesa de Robledo.',
+    '¿El nieto de Miguel? Tu abuelo pasó por aquí hace tres noches. Venía calado hasta los huesos y con mucha prisa.',
+    'Iba tras un hombre de capa negra que cruzó el pueblo sin hablar con nadie. Los dos tomaron el camino del Robledal Negro, donde vive la Bestia.',
+    'Desde entonces tenemos el portón del este atrancado. Si quieres ir tras él, habla antes con Gaspar, el cazador: nadie conoce el Robledal como él.',
+  ],
+  cazador: [
+    '¿Al Robledal Negro? ¿Tú? Tu abuelo dijo lo mismo, con la misma cara. Y aún no ha vuelto.',
+    'La Bestia de Robledo era un oso viejo, el rey del bosque. Desde que llegó la Bruma es otra cosa: más grande, más negra, con los ojos como brasas.',
+    'Antes de dejarte ir, demuéstrame que sabes cazar. Por el bosque rondan bichos que la Bruma ha vuelto más fuertes: los élite.',
+    'Vence a tres y vuelve a contármelo. Y si alguno brilla mucho, no te acerques por delante. Ni por detrás, pensándolo bien.',
+  ],
+  gaspar: [
+    '¿Tres? ¿Y sin un rasguño? Bueno, con alguno. Está bien: tienes la mano de tu abuelo.',
+    'Escucha: la Bestia duerme de día en su guarida, al fondo del Robledal. Tu abuelo llevaba una antorcha y una idea. La antorcha, al menos, era buena.',
+    'Ah, y ese cazatesoros fanfarrón anda preguntando por ti en la posada. Dice que tiene algo tuyo. O algo que quiere venderte.',
+  ],
+  panuelo: [
+    '¡Mi socio favorito! Bueno, mi único socio. Mira lo que encontré en el aserradero cuando tú... cuando yo... cuando echamos a los bandidos.',
+    'Un pañuelo de contrabandista, de los de la Costa. Dicen que hay más piezas: unos guantes, una faja y unas botas. Quien las junta todas corre como el viento.',
+    'Y encuentra doblones hasta debajo de las piedras. ¡Como yo! Bueno, yo encuentro piedras. Quédatelo: a mí no me pega con el sombrero.',
+  ],
+});
+
 // Mientras no hayas hablado con la abuela, los demás te mandan con ella.
 const PISTAS_ABUELA = {
   herrero: '¡Clang! Tu abuela te anda buscando. Yo que tú iría, que tiene la zapatilla cerca.',
@@ -360,18 +649,21 @@ const Vecinos = {
     V.ultimo = ((V.ultimo ?? Math.floor(Math.random() * V.saludos.length)) + 1 + Math.floor(Math.random() * (V.saludos.length - 1))) % V.saludos.length;
     return V.saludos[V.ultimo];
   },
-  // Lo que se puede pedir a cada vecino (las pociones de Remedios dependen de cuántas llevas; los encargos de
-  // Anselmo, de que hayas salido a la Costa).
+  // Lo que se puede pedir a cada vecino (las pociones de Remedios y de Leonor dependen de cuántas llevas; los encargos
+  // de Anselmo, de que hayas salido a la Costa).
   opciones(id) {
     if (id === 'tabernero') return [...(Juego.tabernaAbierta() ? [['encargo', 'Encargos']] : []), ['rumor', 'Otro rumor'], ['adios', 'Adiós']];
-    if (id !== 'tendera') return VECINOS[id].opciones;
+    const V = VECINOS[id];
+    if (id !== 'tendera' && !V.vendePociones) return V.opciones;
     const J = Juego.J, falta = POCIONES_MAX - J.pociones, faltaLuz = POCIONES_MAX - J.pocionesLuz, op = [];
     if (falta > 0) op.push(['pocion', 'Una poción · ' + textoDoblones(PRECIO_POCION)]);
     if (faltaLuz > 0) op.push(['pocionLuz', 'Una de Luz · ' + textoDoblones(PRECIO_POCION_LUZ)]);
     if (falta + faltaLuz > 1) op.push(['llenar', `Llenar (${falta + faltaLuz}) · ${textoDoblones(falta * PRECIO_POCION + faltaLuz * PRECIO_POCION_LUZ)}`]);
-    op.push(['ropa', 'Ropa y abalorios'], ['adios', 'Adiós']);
+    op.push(['ropa', V.ropa || 'Ropa y abalorios'], ['adios', 'Adiós']);
     return op;
   },
+  // Lo que dice un vecino en un momento dado (si no tiene frase propia, la de Remedios).
+  frase(id, clave, def) { const F = VECINOS[id].frases; return (F && F[clave]) || def; },
   // Lo que dice Anselmo al pagarte los encargos cumplidos.
   textoPago(p) {
     const cuantos = p.n === 1 ? '¡Encargo cumplido!' : `¡${p.n === 2 ? 'Dos' : p.n} encargos cumplidos!`;
@@ -403,29 +695,30 @@ const Vecinos = {
   },
   // Responde a una opción: devuelve una charla nueva, o lo que hay que abrir ({ panel }, { atributos }, { cerrar }).
   elegir(id, op) {
-    const J = Juego.J, sigue = texto => ({ paginas: [texto], opciones: this.opciones(id) });
+    const J = Juego.J, sigue = texto => ({ paginas: [texto], opciones: this.opciones(id) }), tienda = VECINOS[id].tienda;
+    const sinDoblones = () => sigue(this.frase(id, 'sinDoblones', 'Sin doblones no hay pociones, cariño. Ni fiado, que conozco a tu abuelo.'));
     switch (op) {
       case 'adios': return { cerrar: true };
-      case 'comprar': return { panel: 'tienda', pestana: 'comprar', tienda: 'herrero' };
-      case 'vender': return { panel: 'tienda', pestana: 'vender', tienda: 'herrero' };
-      case 'ropa': return { panel: 'tienda', pestana: 'comprar', tienda: 'tendera' };
+      case 'comprar': return { panel: 'tienda', pestana: 'comprar', tienda: tienda || 'herrero' };
+      case 'vender': return { panel: 'tienda', pestana: 'vender', tienda: tienda || 'herrero' };
+      case 'ropa': return { panel: 'tienda', pestana: 'comprar', tienda: tienda || 'tendera' };
       case 'rumor': case 'historia': return sigue(this.saludo(id));
       case 'pocion': {
         if (Juego.comprarPociones(1)) return sigue('¡Aquí tienes! Que no te pille la Bruma.');
         if (J.pociones >= POCIONES_MAX) return sigue('Ya llevas cinco. Más no te caben, que se rompen.');
-        return sigue('Sin doblones no hay pociones, cariño. Ni fiado, que conozco a tu abuelo.');
+        return sinDoblones();
       }
       case 'pocionLuz': {
         if (Juego.comprarPociones(1, true)) return sigue('La dorada lleva dentro un rayito del faro. Bébela cuando te falte Luz.');
         if (J.pocionesLuz >= POCIONES_MAX) return sigue('Ya llevas cinco de Luz. Más no te caben, que se rompen.');
-        return sigue('Sin doblones no hay pociones, cariño. Ni fiado, que conozco a tu abuelo.');
+        return sinDoblones();
       }
       case 'llenar': {
         // primero las rojas y luego las doradas, hasta donde lleguen los doblones
         const n = Juego.comprarPociones(POCIONES_MAX) + Juego.comprarPociones(POCIONES_MAX, true);
-        if (n > 1) return sigue(`${n} pociones, bien tapaditas. Las rojas saben a algas; las doradas, a faro.`);
+        if (n > 1) return sigue(`${n} pociones, bien tapaditas. ${this.frase(id, 'llenar', 'Las rojas saben a algas; las doradas, a faro.')}`);
         if (n === 1) return sigue('Solo te llega para una. ¡Aquí tienes!');
-        return sigue('Sin doblones no hay pociones, cariño. Ni fiado, que conozco a tu abuelo.');
+        return sinDoblones();
       }
       case 'encargo': return this.proponerEncargo(Juego.siguienteEncargo());
       case 'otroEncargo': return this.proponerEncargo(Juego.siguienteEncargo(this.propuesto));
