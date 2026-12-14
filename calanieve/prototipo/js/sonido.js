@@ -480,6 +480,27 @@ const Sonido = {
           this.soplo(0.05, 6000 * r, 4500, 4, 0.16); this.soplo(0.05, 7000 * r, 5000, 5, 0.12, 0.04);
           this.soplo(0.4, 600, 200, 0.7, 0.14, 0.03); this.tono(220, 90, 0.3, 'sine', 0.12, 0.02); break;
         case 'cuchillo': this.soplo(0.09, 3000 * r, 6000, 3, 0.1); this.tono(1800 * r, 1400, 0.05, 'square', 0.03); break;
+        // el Bosque de Robledo: el aullido de los lobos (sube y se alarga), su gruñido, el salto y el mordisco
+        case 'aullido':
+          this.nota(320 * r, 540 * r, 0.55, 'triangle', 0.05, 0, 0.2); this.nota(540 * r, 300 * r, 1.0, 'triangle', 0.05, 0.5, 0.05);
+          this.nota(326 * r, 548 * r, 0.55, 'sine', 0.035, 0.02, 0.2); this.nota(548 * r, 296 * r, 1.0, 'sine', 0.035, 0.52, 0.05);
+          this.soplo(1.3, 500, 1400, 1.5, 0.025, 0.1);
+          break;
+        case 'grunido': this.tono(92 * r, 70, 0.35, 'sawtooth', 0.04); this.soplo(0.3, 220 * r, 420, 1.5, 0.05); break;
+        case 'lanzarse': this.soplo(0.22, 600 * r, 2200, 1, 0.08); this.tono(170 * r, 110, 0.18, 'sawtooth', 0.03); break;
+        case 'mordisco': this.soplo(0.06, 2500 * r, 1200, 2, 0.12); this.toc(0.12, 900 * r); this.toc(0.1, 1400 * r, 0.05); break;
+        // los bandidos: el garrotazo, la ballesta al tensarse y al disparar
+        case 'garrotazo': this.tono(140 * r, 50, 0.2, 'sine', 0.22); this.soplo(0.15, 900, 300, 0.8, 0.14); this.toc(0.16, 600 * r); break;
+        case 'tensar': for (let i = 0; i < 3; i++) this.toc(0.05, (2200 + i * 200) * r, i * 0.09); break;
+        case 'ballesta': this.tono(420 * r, 380, 0.25, 'triangle', 0.06); this.soplo(0.1, 3000, 5000, 3, 0.07); this.toc(0.08, 1800); break;
+        // las arañas: escupen tela, la tela se pega, caen al suelo; y el chillido de Doña Ochopatas
+        case 'tela': this.soplo(0.18, 1200 * r, 3500, 4, 0.06); this.tono(900 * r, 1600, 0.12, 'triangle', 0.02); break;
+        case 'pegote': this.soplo(0.14, 700 * r, 300, 1.5, 0.1); this.toc(0.06, 500 * r); break;
+        case 'pisada': this.soplo(0.1, 400 * r, 200, 1, 0.08); this.toc(0.06, 700 * r); break;
+        case 'chillido':
+          this.nota(1200 * r, 1700 * r, 0.25, 'sawtooth', 0.035); this.nota(1650 * r, 1100 * r, 0.45, 'square', 0.025, 0.2);
+          this.soplo(0.55, 3000, 6000, 2, 0.05);
+          break;
         // un cofre de las cuevas: chirrido de la tapa y tintineo de monedas
         case 'cofre':
           this.tono(170, 120, 0.3, 'sawtooth', 0.025); this.soplo(0.25, 350, 800, 3, 0.05);

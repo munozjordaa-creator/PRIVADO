@@ -6,7 +6,7 @@
 // La partida única de antes; ahora hay tres huecos (calanieve-partida-1, -2 y -3) y esa pasa al primero libre.
 const CLAVE_GUARDADO = 'calanieve-prototipo-v1', CLAVE_PARTIDA = 'calanieve-partida-';
 const DESPIERTOS = new Set(['persiguiendo', 'preparando', 'apuntando', 'atacando', 'huyendo', 'aturdido', 'volviendo', 'enganchado',
-  'cargando', 'rugiendo', 'recuperando']);
+  'cargando', 'rugiendo', 'recuperando', 'llamando']);
 const ORDEN_QUIETO = { mover: [0, 0], atacar: false, habilidad: [false, false, false, false], apunte: [null, null, null, null], esquivar: false,
   pocion: false, pocionLuz: false, accion: false };
 // la bolsa: 8 × 6 huecos; el baúl del abuelo: dos páginas de 8 × 6. Pociones: de vida (rojas) y de Luz (doradas).
@@ -108,7 +108,9 @@ const Juego = {
           asoma: sprite(P.c.slice(0, 11), pal), monton: monton.lienzo() };
       })(),
       ahogado: { normal: ahogado(PAL.ahogado), elite: ahogado(PAL.ahogadoElite) },
-      contrabandista: { normal: contrabandista(PAL.contrabandista), elite: contrabandista(PAL.contrabandistaElite) },
+      contrabandista: { normal: contrabandista(PAL.contrabandista), elite: contrabandista(PAL.contrabandistaElite),
+        // al caer, la Bruma sale de ellos: los ojos vuelven a ser los suyos y huyen a casa
+        libre: contrabandista(Object.assign({}, PAL.contrabandista, { e: '#2a1a14' })) },
       montoncito: montoncito.lienzo(), aura: aura.lienzo(), burbuja: burbuja.lienzo(), anilloRojo, anilloBotella: anillo(26),
       escudo: escudo.lienzo(), suelo: {}, armas: {}, habilidades: {},
       chispa: { quieto: perro(SPR.chispa), pasoA: perro(SPR.chispaPasoA), pasoB: perro(SPR.chispaPasoB), sentada: perro(SPR.chispaSentada), ladra: perro(SPR.chispaLadra) },
@@ -130,6 +132,7 @@ const Juego = {
     for (const [k, ic] of Object.entries(ICONOS_HAB)) this.SP.habilidades[k] = sprite(ic.filas, ic.pal);
     this.SP.bolsa = sprite(SPR.iconoBolsa, PAL.icono);
     this.SP.pausa = sprite(SPR.iconoPausa, PAL.icono);
+    this.prepararSpritesBosque();
     this.vestir();
   },
   // Sin sangre: al caer, el cangrejo se vuelve una silueta de bruma que se deshace con un tramado.
@@ -225,6 +228,7 @@ const Juego = {
       viejo.objetos = this.suelo.filter(o => !o.recogido);
     }
     const m = Mundo.usar(id);
+    if (id === 'bosque') this.prepararBosque(m);
     // lo que esperaba su momento en el mapa de antes (Tomás tras la sirena del faro) ya no sale
     this.pendiente = null;
     if (id === 'costa') this.despejarCosta(m);
@@ -235,7 +239,7 @@ const Juego = {
     if (primera) for (const n of m.nidos) { n.vivos = 0; n.espera = 0; this.poblarNido(n); }
     // el Capitán Ahogado espera en la cubierta de su barco, al fondo de la gruta (hasta que lo derrotas)
     if (primera && m.arena && !this.jefes.capitan) this.enemigos.push(this.crearCapitan(m.arena));
-    if (id === 'costa') this.ponerUnico('pinzas', m);
+    for (const [u, U] of Object.entries(UNICOS)) if (U.mapa === id) this.ponerUnico(u, m);
     this.particulas = []; this.numeros = []; this.proyectiles = []; this.efectos = []; this.estelas = [];
     this.trampas = []; this.fuegos = []; J.carga = null;
     this.aplicarBalizas(m);
@@ -255,12 +259,27 @@ const Juego = {
   // de la Baliza de la Bruma para que se pueda encender sin despertarlo. Si ya lo venciste, vuelve a estar ahí al entrar
   // en la Costa, pero solo si han pasado diez minutos.
   ponerUnico(id, m) {
-    const U = UNICOS[id], B = m.boca;
-    if (!B || this.enemigos.some(e => e.unico === id)) return;
+    const U = UNICOS[id];
+    if (this.enemigos.some(e => e.unico === id)) return;
     if (this.muerteUnico[id] !== undefined && this.tiempo - this.muerteUnico[id] < 600) return;
+    // Doña Ochopatas, en el patio de la capilla en ruinas; Pinzas de Hierro, delante de la boca de las cuevas
+    const sitio = id === 'pinzas' ? this.sitioPinzas(m, U) : m.ruina ? [m.ruina.x, m.ruina.y] : null;
+    if (!sitio) return;
+    const [x, y] = sitio, T = TIPOS_ENEMIGO[U.tipo], nido = { x, y, zona: 2, nivel: [U.nivel, U.nivel], vivos: 0, unico: id };
+    const e = this.crearEnemigo(U.tipo, nido, x, y, true);
+    Object.assign(e, { unico: id, nombre: U.nombre, mods: [], r: U.r, peso: 0.12,
+      vidaMax: Math.round(BAL.vidaEnemigo(U.nivel) * T.vida * U.vida), dano: BAL.golpeEnemigo(U.nivel) * T.dano * U.dano });
+    e.vida = e.vidaMax;
+    nido.vivos = 1;
+    this.enemigos.push(e);
+  },
+  // Pinzas de Hierro duerme en la arena, junto a la boca de las cuevas, lo bastante lejos de la Baliza de la Bruma para
+  // que se pueda encender sin despertarlo: delante de la boca (no en el arco oscuro), lo más cerca posible de ella y
+  // lejos de los otros nidos (para que no se despierten todos a la vez).
+  sitioPinzas(m, U) {
+    const B = m.boca;
+    if (!B) return null;
     const baliza = m.balizas.find(b => b.despeja);
-    // delante de la boca (en la arena, no en el arco oscuro), lo más cerca posible de ella y lejos de los otros nidos
-    // (para que no se despierten todos a la vez)
     let mejor = null, md = Infinity;
     const nidos = m.nidos.filter(n => !n.unico);
     for (const separacion of [6.5, 5, 0]) {
@@ -276,14 +295,7 @@ const Juego = {
       }
       if (mejor) break;
     }
-    const [x, y] = mejor || [B.x + 2.5, B.y + 2];
-    const T = TIPOS_ENEMIGO[U.tipo], nido = { x, y, zona: 2, nivel: [U.nivel, U.nivel], vivos: 0, unico: id };
-    const e = this.crearEnemigo(U.tipo, nido, x, y, true);
-    Object.assign(e, { unico: id, nombre: U.nombre, mods: [], r: U.r, peso: 0.12,
-      vidaMax: Math.round(BAL.vidaEnemigo(U.nivel) * T.vida * U.vida), dano: BAL.golpeEnemigo(U.nivel) * T.dano * U.dano });
-    e.vida = e.vidaMax;
-    nido.vivos = 1;
-    this.enemigos.push(e);
+    return mejor || [B.x + 2.5, B.y + 2];
   },
   enterrar(e) {
     e.x = e.hx; e.y = e.hy; e.estado = 'enterrado'; e.t = 0; e.vida = e.vidaMax;
@@ -344,6 +356,14 @@ const Juego = {
   },
   // Al pisar la salida de un mapa. Antes de hablar con la abuela, el camino de la Costa espera.
   salir(s) {
+    // el Camino Real sigue tapado por la Bruma hasta que cae el Capitán Ahogado y el faro recupera fuerza
+    if (s.destino === 'bosque' && !this.caminoAbierto('bosque')) {
+      if (!this.avisos.some(a => a.texto.startsWith('La Bruma cierra'))) this.aviso('La Bruma cierra el Camino Real. Antes hay que salvar la Costa', '#c8a0f0', 3.5);
+      Sonido.sonar('vacio');
+      return;
+    }
+    // las puertas de Robledo: el pueblo llega en el paso siguiente
+    if (s.destino === 'robledo' && !Mapas.gen.robledo) { this.llegarRobledo(); return; }
     if (s.destino === 'costa' && MISIONES[this.mision] && MISIONES[this.mision].id === 'abuela') {
       this.aviso('Antes de salir, habla con la abuela: te está buscando', '#ffd75e', 3);
       Sonido.sonar('vacio');
@@ -496,9 +516,35 @@ const Juego = {
   },
   // La salida que acerca a un mapa (los mapas van en fila: Calanieve, la Costa y las cuevas).
   haciaMapa(id) {
-    const a = RUTA_MAPAS.indexOf(Mundo.id), b = RUTA_MAPAS.indexOf(id);
-    if (a < 0 || b < 0 || a === b) return null;
-    return Mundo.salidas.find(s => s.destino === RUTA_MAPAS[a + Math.sign(b - a)]) || null;
+    if (!id || id === Mundo.id) return null;
+    // el primer paso del camino más corto entre los mapas (van unidos como dice RUTA_MAPAS)
+    const previo = { [Mundo.id]: null }, cola = [Mundo.id];
+    while (cola.length && !(id in previo)) {
+      const a = cola.shift();
+      for (const b of RUTA_MAPAS[a] || []) if (!(b in previo)) { previo[b] = a; cola.push(b); }
+    }
+    if (!(id in previo)) return null;
+    let paso = id;
+    while (previo[paso] !== Mundo.id) paso = previo[paso];
+    return Mundo.salidas.find(s => s.destino === paso) || null;
+  },
+  // Si el camino a un mapa está abierto: el del bosque se abre cuando cae el Capitán Ahogado.
+  caminoAbierto(id) { return id !== 'bosque' || !!this.jefes.capitan; },
+  // Si la baliza que despeja la Bruma de un mapa está encendida (o lo estaba al salir de él).
+  balizaDespejada(id) {
+    const m = Mapas.hechos[id];
+    if (!m) return false;
+    if (Mundo.id === id) return m.balizas.some(b => b.despeja && b.encendida);
+    const r = this.registroBalizas[id];
+    return !!r && m.balizas.some((b, i) => b.despeja && r[i]);
+  },
+  // Las puertas de Robledo: en este paso siguen cerradas (el pueblo llega en el siguiente).
+  llegarRobledo() {
+    if (this.avisos.some(a => a.texto.startsWith('Robledo'))) return;
+    this.progresoMision('llegar', 'robledo');
+    Sonido.sonar('vacio');
+    this.aviso('Robledo tiene las puertas cerradas por miedo a la Bestia', '#ffd75e', 4);
+    this.aviso('El pueblo de Robledo llegará en el próximo paso del prototipo', '#c8f0c0', 4.5, 1.2);
   },
   // Adónde apunta la flecha de la misión que sigues en este mapa (un vecino, una salida, una baliza apagada...).
   objetivoMision() {
@@ -506,19 +552,18 @@ const Juego = {
     if (e) return this.objetivoEncargo(e);
     const m = MISIONES[this.mision];
     if (!m) return null;
-    const hacia = id => this.haciaMapa(id);
-    if (m.tipo === 'hablar') return Mundo.npcs.find(n => n.id === m.dato) || hacia('calanieve');
-    if (m.tipo === 'llegar') return hacia(m.dato);
+    const hacia = id => this.haciaMapa(id), donde = m.mapa || 'costa';
+    if (m.tipo === 'hablar') return Mundo.npcs.find(n => n.id === m.dato) || hacia(m.mapa || 'calanieve');
+    if (m.tipo === 'llegar') return Mundo.id === m.mapa || !m.mapa ? hacia(m.dato) : hacia(m.mapa);
     if (m.tipo === 'jefe') return Mundo.id === 'cuevas' ? this.objetivoJefe() : hacia('cuevas');
-    if (Mundo.seguro) return hacia('costa');
-    if (m.tipo === 'baliza') {
+    if (Mundo.id !== donde) return hacia(donde);
+    if (m.tipo === 'baliza' || m.tipo === 'despejar') {
       const J = this.J;
       let mejor = null, md = Infinity;
-      for (const b of Mundo.balizas) if (!b.encendida && this.dist(J, b) < md) { md = this.dist(J, b); mejor = b; }
+      for (const b of Mundo.balizas) if (!b.encendida && (m.tipo === 'baliza' || b.despeja) && this.dist(J, b) < md) { md = this.dist(J, b); mejor = b; }
       return mejor;
     }
     if (m.tipo === 'matar' || m.tipo === 'elite' || m.tipo === 'unico') {
-      if (Mundo.id !== 'costa') return hacia('costa');
       // el más cercano de los que son de tu nivel (o menos); si no queda ninguno, el más cercano de todos
       const J = this.J;
       let mejor = null, md = Infinity;
@@ -653,7 +698,10 @@ const Juego = {
         const a = Math.random() * 6.283, r = 0.6 + Math.random() * 1.6, cx = n.x + Math.cos(a) * r, cy = n.y + Math.sin(a) * r;
         if (Mundo.libre(cx, cy, 0.35) && sirve(Mundo.terreno(cx, cy))) { x = cx; y = cy; break; }
       }
-      this.enemigos.push(this.crearEnemigo(tipo, n, x, y, conElite && i === 0));
+      const e = this.crearEnemigo(tipo, n, x, y, conElite && i === 0);
+      // en cada grupo de bandidos, el último lleva ballesta
+      if (tipo === 'bandido' && cantidad >= 2 && i === cantidad - 1) e.arco = true;
+      this.enemigos.push(e);
       n.vivos++;
     }
     n.espera = 0;
@@ -690,7 +738,7 @@ const Juego = {
   // Si una misión (o un encargo) pide élites y en la Costa no queda ninguno, uno de los nidos dormidos de la zona media
   // o de la Bruma, lejos de ti, tendrá su élite (y la flecha lo señala): así nadie se queda dando vueltas sin pista.
   asegurarElite() {
-    if (Mundo.id !== 'costa') return;
+    if (Mundo.id !== 'costa' && Mundo.id !== 'bosque') return;
     const m = MISIONES[this.mision];
     const pide = (m && m.tipo === 'elite') || this.encargos.some(x => !x.hecho && ENCARGOS[x.id] && ENCARGOS[x.id].tipo === 'elite');
     if (!pide || this.enemigos.some(e => e.elite && !e.unico && e.vida > 0 && e.estado !== 'muriendo')) return;
@@ -708,6 +756,7 @@ const Juego = {
   },
   // Al salir del escondite: de la arena (cangrejo), del agua (ahogado) o se pone en pie (contrabandista).
   emerger(e) {
+    if (TIPOS_ENEMIGO[e.tipo].bosque) { this.emergerBosque(e); return; }
     if (e.tipo === 'ahogado') {
       Sonido.sonar('chapoteo', e.x, e.y);
       this.rafaga(e.x, e.y, 12, ['#a9d4e2', '#e8f6fa', '#2f6d8c'], { vmin: 0.5, vmax: 2.2, vzmin: 40, vzmax: 90, g: 220, z: 2, tmin: 0.35, tmax: 0.65 });
@@ -766,6 +815,8 @@ const Juego = {
     };
     // el golpe acierta si sigues a su alcance (dentro de la Bruma pega un 30 % más)
     const golpe = (alcance, mult) => vivo && d <= alcance && this.herirJugador(e.dano * mult * (this.enBruma(e.x, e.y) ? 1.3 : 1), e.nivel);
+    // los del bosque llevan su propio hilo (bosque.js); lo que no hacen ellos (huir, volver, aturdirse...), lo de siempre
+    if (TIPOS_ENEMIGO[e.tipo].bosque && this.actualizarBosque(e, dt, { andar, golpe, lejos, mirar, vivo, d, dx, dy, rapido })) return;
     switch (e.estado) {
       case 'enterrado':
         if (vivo && d < (e.unico ? 2.6 : e.tipo === 'contrabandista' ? 5.4 : 4.6)) this.despertarNido(e.nido);
@@ -871,7 +922,11 @@ const Juego = {
         if (Math.hypot(e.x - e.hx, e.y - e.hy) < 0.3) { e.estado = 'enterrado'; e.vida = e.vidaMax; e.yaHuyo = false; e.t = 0; }
         break;
       case 'muriendo':
-        if (e.t > 0.75) e.borrar = true;
+        // los poseídos se quedan un momento aturdidos y luego huyen a casa, lejos de ti
+        if (e.liberado) {
+          if (e.t > 0.7) andar(e.x - dx / d * 3, e.y - dy / d * 3, 3.6);
+          if (e.t > 2.6) e.borrar = true;
+        } else if (e.t > 0.75) e.borrar = true;
         break;
     }
   },
@@ -947,8 +1002,10 @@ const Juego = {
     e.vida = 0; e.estado = 'muriendo'; e.t = 0; e.vx *= 0.3; e.vy *= 0.3;
     e.nido.vivos--;
     Sonido.sonar('muerte', e.x, e.y);
-    // sin sangre: se deshace en jirones de bruma que suben
-    this.rafaga(e.x, e.y, e.elite ? 16 : 9, ['#c0a0e0', '#8a62b0', '#e4d4f6'], { vmin: 0.15, vmax: 0.7, vzmin: 4, vzmax: 14, g: -16, tmin: 0.8, tmax: 1.4, z: e.tipo === 'cangrejo' ? 6 : 12, tam: 2 });
+    // sin sangre: se deshace en jirones de bruma que suben; a los poseídos, la Bruma se les sale del cuerpo
+    e.liberado = (e.tipo === 'contrabandista' || e.tipo === 'bandido') && !e.unico;
+    this.rafaga(e.x, e.y, e.elite ? 16 : 9, ['#c0a0e0', '#8a62b0', '#e4d4f6'], { vmin: 0.15, vmax: 0.7, vzmin: 4, vzmax: 14, g: -16, tmin: 0.8, tmax: 1.4, z: e.tipo === 'cangrejo' || e.tipo === 'arana' || e.tipo === 'lobo' ? 6 : 12, tam: 2 });
+    if (e.liberado) this.rafaga(e.x, e.y, 10, ['#7a3fb0', '#c060f0', '#ffb0f4'], { aditivo: true, vmin: 0.1, vmax: 0.5, vzmin: 20, vzmax: 40, g: -10, tmin: 0.8, tmax: 1.3, z: 18 });
     let xp = BAL.xpEnemigo(e.nivel) * TIPOS_ENEMIGO[e.tipo].xp * (e.unico ? UNICOS[e.unico].xp : e.elite ? BAL.elite.xp : 1);
     if (J.nivel - e.nivel >= 5) xp *= 0.1;
     this.ganarXP(xp);
@@ -972,8 +1029,10 @@ const Juego = {
       const primera = !this.jefes[e.unico];
       this.jefes[e.unico] = true;
       this.soltarUnico(e, primera);
-      this.anunciar(e.nombre + ' cae', primera ? 'El camino a las cuevas queda libre' : 'Volverá dentro de un rato', '#e8b8ff', 2.6);
+      this.anunciar(e.nombre + ' cae', primera ? UNICOS[e.unico].cae : 'Volverá dentro de un rato', '#e8b8ff', 2.6);
       this.progresoMision('unico', e.unico);
+      // tras Doña Ochopatas, Bartolo llega corriendo... tarde, como siempre
+      if (e.unico === 'ochopatas' && primera) this.pendiente = { escena: 'bartolo', en: this.tiempo + 3 };
       return;
     }
     // los ahogados que llama el Capitán no sueltan nada (si no, se podría sacar botín sin fin)
@@ -1206,9 +1265,11 @@ const Juego = {
   beberPocion() {
     const J = this.J;
     if (J.pociones <= 0) { Sonido.sonar('vacio'); this.aviso('No te quedan pociones', '#ff7a7a', 1.4); return; }
-    if (J.cdPocion > 0 || J.vida >= J.s.vidaMax) return;
+    if (J.cdPocion > 0 || (J.vida >= J.s.vidaMax && !J.veneno)) return;
     J.pociones--;
     J.cdPocion = 1;
+    // también quita el veneno de las arañas
+    J.veneno = null;
     if (this.jefeActivo()) this.pocionesJefe++;
     const cura = Math.round(J.s.vidaMax * 0.4);
     J.vida = Math.min(J.s.vidaMax, J.vida + cura);
@@ -1317,7 +1378,9 @@ const Juego = {
     this.numero(J.x, J.y, '+' + xp + ' XP', '#ffe07a', false, 36);
     if (b.despeja) {
       Mundo.limiteBrumaObjetivo = 1000;
-      this.anunciar('La Bruma retrocede', 'La luz de la baliza despeja el este de la playa', '#ffe07a');
+      this.anunciar('La Bruma retrocede', Mundo.id === 'bosque' ? 'La luz de la baliza despeja el cementerio y el camino a Robledo'
+        : 'La luz de la baliza despeja el este de la playa', '#ffe07a');
+      this.progresoMision('despejar', Mundo.id);
     } else this.anunciar('Baliza encendida', 'Aquí reaparecerás si caes', '#ffe07a');
     Logros.lograr('baliza');
     if (Mundo.id === 'costa' && Mundo.balizas.every(q => q.encendida)) Logros.lograr('balizas');
@@ -1372,7 +1435,8 @@ const Juego = {
       this.progreso = 0;
       const sig = MISIONES[this.mision];
       this.anotarBalizas();
-      if (sig && sig.tipo === 'baliza') this.progreso = (this.registroBalizas.costa || []).filter((on, i) => i > 0 && on).length;
+      if (sig && sig.tipo === 'baliza') this.progreso = (this.registroBalizas[sig.dato] || []).filter((on, i) => i > 0 && on).length;
+      if (sig && sig.tipo === 'despejar' && this.balizaDespejada(sig.dato)) this.progreso = sig.meta;
       if (sig && sig.tipo === 'llegar' && Mundo.id === sig.dato) this.progreso = sig.meta;
       // un monstruo único que ya habías vencido antes de que te lo pidieran
       if (sig && sig.tipo === 'unico' && this.jefes[sig.dato]) this.progreso = sig.meta;
@@ -1391,7 +1455,7 @@ const Juego = {
     this.anotarBalizas();
     try {
       localStorage.setItem(CLAVE_PARTIDA + this.hueco, JSON.stringify({
-        v: 6, fecha: Date.now(), nombre: J.nombre, nivel: J.nivel, xp: J.xp, attr: J.attr, puntos: J.puntos,
+        v: 7, fecha: Date.now(), nombre: J.nombre, nivel: J.nivel, xp: J.xp, attr: J.attr, puntos: J.puntos,
         habilidades: J.habilidades, puntosHab: J.puntosHab, barra: J.barra, conjuntos: J.conjuntos,
         doblones: J.doblones, pociones: J.pociones, pocionesLuz: J.pocionesLuz, equipo: J.equipo, bolsa: J.bolsa, baul: J.baul,
         mapa: Mundo.id, balizas: this.registroBalizas, balizaActual: J.balizaActual, semillas: this.semillas, jefes: this.jefes,
@@ -1403,7 +1467,7 @@ const Juego = {
   leerGuardado(h = this.hueco) {
     try {
       const g = JSON.parse(localStorage.getItem(CLAVE_PARTIDA + h));
-      if (!g || ![1, 2, 3, 4, 5, 6].includes(g.v)) return null;
+      if (!g || ![1, 2, 3, 4, 5, 6, 7].includes(g.v)) return null;
       return g.v < 3 ? this.convertirGuardado(g) : g;
     } catch (e) { return null; }
   },
@@ -1430,7 +1494,8 @@ const Juego = {
   // La misión de una partida guardada: por su nombre (desde la versión 6) o por su número en la lista de antes.
   indiceMision(g) {
     const id = g.misionId || (g.v < 6 ? MISIONES_V5[g.mision || 0] || 'fin' : null);
-    if (id === 'fin') return MISIONES.length;
+    // hasta la versión 6, acabar era acabar la Costa: ahora sigue el Bosque de Robledo
+    if (id === 'fin') return g.v <= 6 ? MISIONES.findIndex(m => m.id === 'brujula') + 1 : MISIONES.length;
     const i = id ? MISIONES.findIndex(m => m.id === id) : -1;
     return i >= 0 ? i : Math.min(g.mision || 0, MISIONES.length);
   },
@@ -1504,6 +1569,7 @@ const Juego = {
     if (this.pausaGolpe > 0) { this.pausaGolpe -= dt; dt *= 0.1; }
     Mundo.actualizar(dt);
     this.actualizarJugador(dt, ord);
+    this.estadosBosque(dt);
     if (Mundo.mapa.revelar) Mundo.mapa.revelar(this.J.x, this.J.y);
     this.actualizarChispa(dt);
     if (Mundo.npcs.length) this.actualizarVecinos(dt);
@@ -1743,7 +1809,8 @@ const Juego = {
             p.x = nx; p.y = ny;
           }
         }
-      } else this.moverProyectilHab(p, dt);
+      } else if (p.tipo === 'saeta' || p.tipo === 'tela') this.moverProyectilBosque(p, dt);
+      else this.moverProyectilHab(p, dt);
     }
     this.proyectiles = this.proyectiles.filter(p => !p.fin);
   },

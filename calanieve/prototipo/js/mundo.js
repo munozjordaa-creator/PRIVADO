@@ -79,7 +79,7 @@ const CAMPOS_MAPA = ['nombre', 'suelo', 'minimapa', 'rejilla', 'RW', 'RH', 'oril
 
 const Mundo = {
   id: null, mapa: null, nombre: '', suelo: null, minimapa: null, rejilla: null, RW: 0, RH: 0, orillaU: null,
-  decor: [], balizas: [], nidos: [], chispas: [], jirones: [], npcs: [], luces: [], humos: [], salidas: [], entradas: {},
+  decor: [], solidos: [], balizas: [], nidos: [], chispas: [], jirones: [], npcs: [], luces: [], humos: [], salidas: [], entradas: {},
   inicio: null, carteles: [], seguro: false, bruma: false, nieve: false, faro: null, baul: null, muelle: null, oscuro: false, cofres: [],
   // Hasta dónde llega la Bruma: lo guarda cada mapa (en Calanieve no hay).
   get limiteBruma() { return this.mapa && this.mapa.bruma ? this.mapa.limiteBruma : 1e9; },
@@ -93,6 +93,8 @@ const Mundo = {
     MW = m.MW; MH = m.MH; OX = m.OX;
     // lo que un mapa no trae (los cofres, fuera de las cuevas) se queda vacío
     for (const k of CAMPOS_MAPA) this[k] = m[k] !== undefined ? m[k] : Array.isArray(this[k]) ? [] : null;
+    // lo que choca, aparte (en el bosque hay cientos de árboles que no chocan)
+    this.solidos = m.decor.filter(o => o.radio);
     return m;
   },
 
@@ -105,8 +107,8 @@ const Mundo = {
   },
   libre(x, y, r, ignorar) {
     if (!this.terreno(x, y)) return false;
-    for (const o of this.decor) {
-      if (!o.radio || o === ignorar) continue;
+    for (const o of this.solidos) {
+      if (o === ignorar) continue;
       const dx = x - o.x, dy = y - o.y, rr = r + o.radio;
       if (dx * dx + dy * dy < rr * rr) return false;
     }
@@ -197,7 +199,11 @@ const Mundo = {
     if (X(u0 + b - 10) > 0) niebla(X(u0), 0, X(u0 + b), H, 0.95, 0, false);
     if (X(u1 - b + 10) < W) niebla(X(u1 - b), 0, X(u1), H, 0, 0.95, false);
     if (Y(MH - b + 10) < H) niebla(0, Y(MH - b), W, Y(MH), 0, 0.95, true);
+    // en el bosque, también arriba (en la Costa, arriba está el mar)
+    const arriba = this.mapa && this.mapa.arriba;
+    if (arriba && Y(b - 10) > 0) niebla(0, Y(0), W, Y(b), 0.95, 0, true);
     ctx.fillStyle = 'rgb(16,8,28)';
+    if (arriba && Y(0) > 0) ctx.fillRect(0, 0, W, Math.ceil(Y(0)));
     if (X(u0) > 0) ctx.fillRect(0, 0, Math.ceil(X(u0)), H);
     if (X(u1) < W) ctx.fillRect(Math.floor(X(u1)), 0, W, H);
     if (Y(MH) < H) ctx.fillRect(0, Math.floor(Y(MH)), W, H);
@@ -214,6 +220,8 @@ const Mundo = {
     const tex = Props.jirones();
     for (const j of this.jirones) {
       if (j.este && j.u < lb - 20) continue;
+      // los que tapan un camino cerrado (el del bosque, en Calanieve) se van al abrirse
+      if (j.cierre && Juego.caminoAbierto(j.cierre)) continue;
       const tx = tex[j.tex], x = X(j.u) - tx.width / 2, y = Y(j.v) - tx.height / 2;
       if (x > W || y > H || x + tx.width < 0 || y + tx.height < 0) continue;
       ctx.globalAlpha = (0.55 + 0.25 * Math.sin(t * 0.5 + j.fase)) * (this.oscuro ? 0.5 : 1) * (this.mapa && this.mapa.despejada ? 0.45 : 1);

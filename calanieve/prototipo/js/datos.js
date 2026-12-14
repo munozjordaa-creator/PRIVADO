@@ -339,17 +339,26 @@ const TIPOS_ENEMIGO = {
   ahogado: { nombre: 'Ahogado', vida: 1.5, dano: 1.25, xp: 1.4, r: 0.34, rElite: 0.4 },
   contrabandista: { nombre: 'Contrabandista poseído', vida: 0.9, dano: 1, xp: 1.3, r: 0.3, rElite: 0.34 },
   capitan: { nombre: 'El Capitán Ahogado', vida: 50, dano: 2.2, xp: 20, r: 0.72, rElite: 0.72 },
+  // los del Bosque de Robledo (fase 3a): se mueven y atacan a su manera (bosque.js)
+  lobo: { nombre: 'Lobo de sombra', vida: 0.85, dano: 0.95, xp: 1, r: 0.34, rElite: 0.4, bosque: true },
+  bandido: { nombre: 'Bandido poseído', vida: 1.1, dano: 1.15, xp: 1.2, r: 0.3, rElite: 0.34, bosque: true },
+  arana: { nombre: 'Araña gigante', vida: 0.75, dano: 0.85, xp: 1, r: 0.3, rElite: 0.36, bosque: true },
 };
 const ELITES = {
   cangrejo: ['Pinzas Negras', 'Caparazón de Niebla', 'Tenaza Vieja', 'Ojos de Bruma', 'el Rompecascos', 'Garra Sombría'],
   ahogado: ['Barbas de Alga', 'el Sin Ancla', 'Manos de Sal', 'el Grumete Perdido', 'Ojos de Marea', 'el Marinero Gris'],
   contrabandista: ['Botella Rota', 'el Tuerto', 'Mechas', 'Garfio de Plata', 'la Ratera del Puerto', 'Bolsillos Hondos'],
+  lobo: ['Colmillo Gris', 'Aullanoches', 'Pata Negra', 'la Sombra del Robledal', 'Ojos de Ascua', 'Rabo Mocho'],
+  bandido: ['Mano Larga', 'Bolsa Llena', 'Ojo de Halcón', 'Garrote Fino', 'el Barón de las Zarzas', 'Doce Dedos'],
+  arana: ['Patas Largas', 'la Tejedora', 'Seda Negra', 'Ocho Ojos', 'Hilo de Plata', 'Tía Telaraña'],
 };
 // Los monstruos únicos (capítulo 3): tienen nombre propio, esperan siempre en el mismo sitio, son más fuertes que un
 // élite y sueltan mejor botín. vida, dano y xp: cuántas veces los de un enemigo normal de su tipo y nivel.
 const UNICOS = {
   pinzas: { nombre: 'Pinzas de Hierro', tipo: 'cangrejo', nivel: 7, vida: 12, dano: 2.4, xp: 8, r: 0.62,
-    lema: 'Monstruo único' },
+    lema: 'Monstruo único', mapa: 'costa', cae: 'El camino a las cuevas queda libre' },
+  ochopatas: { nombre: 'Doña Ochopatas', tipo: 'arana', nivel: 14, vida: 13, dano: 2.2, xp: 8, r: 0.66,
+    lema: 'Monstruo único', mapa: 'bosque', cae: 'Las ruinas quedan libres' },
 };
 const MODS_ELITE = {
   rapido: { nombre: 'rápido' },
@@ -374,11 +383,22 @@ const MISIONES = [
   { id: 'cuevas', texto: 'Entra en las cuevas marinas, al este de la playa', meta: 1, tipo: 'llegar', dato: 'cuevas', xp: 200, doblones: 50 },
   { id: 'capitan', texto: 'Derrota al Capitán Ahogado en su barco', meta: 1, tipo: 'jefe', dato: 'capitan', xp: 1000, doblones: 300 },
   { id: 'brujula', texto: 'Lleva la brújula de Miguel a la abuela', meta: 1, tipo: 'hablar', dato: 'abuela', xp: 300, doblones: 150 },
+  // El Bosque de Robledo (fase 3a). mapa: dónde se cumple (si no lo dice, en la Costa).
+  { id: 'bosque', texto: 'Sigue la brújula por el Camino Real hasta el Bosque de Robledo', meta: 1, tipo: 'llegar', dato: 'bosque', xp: 400, doblones: 60 },
+  { id: 'lobos', texto: 'Caza lobos de sombra junto al Camino Real', meta: 12, tipo: 'matar', dato: 'lobo', mapa: 'bosque', xp: 1500, doblones: 120, arma: true },
+  { id: 'bartolo', texto: 'Habla con el cazatesoros del campamento', meta: 1, tipo: 'hablar', dato: 'bartolo', mapa: 'bosque', xp: 300, doblones: 0 },
+  { id: 'aserradero', texto: 'Echa a los bandidos del aserradero abandonado', meta: 10, tipo: 'matar', dato: 'bandido', mapa: 'bosque', xp: 2000, doblones: 180, pieza: 'pecho' },
+  { id: 'balizasBosque', texto: 'Enciende las balizas del aserradero y de las ruinas', meta: 2, tipo: 'baliza', dato: 'bosque', mapa: 'bosque', xp: 1500, doblones: 150 },
+  { id: 'ochopatas', texto: 'Vence a Doña Ochopatas en las ruinas', meta: 1, tipo: 'unico', dato: 'ochopatas', mapa: 'bosque', xp: 3000, doblones: 300 },
+  { id: 'cementerio', texto: 'Enciende la baliza del cementerio viejo y despeja la Bruma', meta: 1, tipo: 'despejar', dato: 'bosque', mapa: 'bosque', xp: 2000, doblones: 200 },
+  { id: 'robledo', texto: 'Sigue el Camino Real hasta las puertas de Robledo', meta: 1, tipo: 'llegar', dato: 'robledo', mapa: 'bosque', xp: 1000, doblones: 100 },
 ];
 // Las misiones de las partidas guardadas hasta la versión 5 (se guardaba su número, no su nombre).
 const MISIONES_V5 = ['abuela', 'costa', 'cangrejos', 'balizas', 'elites', 'taberna', 'cuevas', 'capitan', 'brujula'];
-// El orden de los mapas, para saber por qué salida se va de uno a otro.
-const RUTA_MAPAS = ['calanieve', 'costa', 'cuevas'];
+// Qué mapas se tocan, para saber por qué salida se va de uno a otro.
+const RUTA_MAPAS = {
+  calanieve: ['costa', 'bosque'], costa: ['calanieve', 'cuevas'], cuevas: ['costa'], bosque: ['calanieve', 'robledo'], robledo: ['bosque'],
+};
 
 // ---------------------------------------------------------------- habilidades (capítulo 5)
 // Diez habilidades en tres ramas. Se aprenden con los puntos de habilidad (uno por nivel) y cada una sube hasta el

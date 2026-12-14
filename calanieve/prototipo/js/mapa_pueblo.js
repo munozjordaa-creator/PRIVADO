@@ -23,6 +23,9 @@ const PUEBLO = {
     [[[180, 424], [300, 444], [390, 436]], 16],
   ],
   camino: [[380, 438], [470, 432], [560, 410], [640, 386], [720, 366]],
+  // el Camino Real, que sale entre los pinos hacia el Bosque de Robledo (tapado por la Bruma hasta salvar la Costa)
+  caminoBosque: [[420, 436], [470, 492], [532, 556], [600, 616], [660, 664], [720, 700]],
+  salidaBosque: { u: 708, v: 696 },
   edificios: [
     { id: 'herreria', u: -250, v: 362, lado: 4, alto: 32, techo: 30, cumbrera: 'x', muro: 'piedra', tejas: '#4a3e46', semilla: 3,
       forja: { pared: 'der', s: 1.6 }, ventanas: [{ pared: 'izq', s: 1.1 }, { pared: 'izq', s: 2.9 }, { pared: 'der', s: 3.25 }],
@@ -126,6 +129,8 @@ const GenPueblo = {
     for (const [pts, ancho] of PUEBLO.calles) for (let i = 1; i < pts.length; i++) tramo(pts[i - 1], pts[i], ancho, 'calle');
     const C = PUEBLO.camino;
     for (let i = 1; i < C.length; i++) tramo(C[i - 1], C[i], 14, 'tierra');
+    const CB = PUEBLO.caminoBosque;
+    for (let i = 1; i < CB.length; i++) tramo(CB[i - 1], CB[i], 13, 'tierra');
   },
   // La calle más cercana a un punto: [distancia, tramo] (o null si no hay ninguna cerca).
   calle(u, v) {
@@ -314,7 +319,7 @@ const GenPueblo = {
       for (let cx = 0; cx < RW; cx++) {
         const u = cx * REJ + 2 - OX, gx = cx * REJ + 2;
         let c = 3;
-        const salida = Math.abs(v - S.v) < 30 && u > 600;
+        const salida = (Math.abs(v - S.v) < 30 && u > 600) || (Math.abs(v - PUEBLO.salidaBosque.v) < 26 && u > 600);
         if ((Math.abs(u) > 690 && !salida) || u > 716 || v > 776) c = 0;
         else if (v < this.pieU[gx] + 8) c = 0;
         else if (v < this.orU[gx] + 4) c = 0;
@@ -440,6 +445,19 @@ const GenPueblo = {
       this.salidas.push({ x: sx, y: sy, r: 1.5, destino: 'costa', entrada: 'pueblo', nombre: 'La Costa' });
       this.entradas.costa = { x: ex, y: ey, dir: [-1, 0.2] };
     }
+    // cartel y salida del Camino Real, con jirones de Bruma que lo tapan hasta que el faro recupera fuerza
+    {
+      const S = PUEBLO.salidaBosque, cv = sprite(SPR.cartel, PAL.cartel);
+      const o = poner('cartel', 600, 650, [cv, Math.floor(cv.width / 2), cv.height - 2], 0.3);
+      this.carteles.push({ x: o.x, y: o.y, texto: 'Bosque de Robledo' });
+      const [sx, sy] = desproy(S.u, S.v), [ex, ey] = desproy(S.u - 66, S.v - 34);
+      this.salidas.push({ x: sx, y: sy, r: 1.4, destino: 'bosque', entrada: 'pueblo', nombre: 'Bosque de Robledo' });
+      this.entradas.bosque = { x: ex, y: ey, dir: [-1, -0.6] };
+      for (let n = 0; n < 9; n++) {
+        const u = S.u - 60 + rng() * 90, v = S.v - 40 + rng() * 70;
+        this.jirones.push({ u, v, tex: Math.floor(rng() * 3), vel: 4, fase: rng() * 6, modo: 'mece', u0: u, v0: v, amp: 14, cierre: 'bosque' });
+      }
+    }
 
     // vecinos: cada uno junto a su sitio
     const vecino = (id, u, v) => {
@@ -537,9 +555,10 @@ function crearCasa(o) {
       if (px > ancho + 1 || z < hq.h0 - 1 || z > hq.h1 + 1) continue;
       const marco = px > ancho - 1 || z > hq.h1 - 1 || (hq.tipo === 'ventana' && z < hq.h0 + 1);
       if (hq.tipo === 'ventana') {
-        if (z < hq.h0) return hex('#c8d2e0');                       // nieve en el alféizar
+        if (z < hq.h0) return hex(o.sinNieve ? '#4a3020' : '#c8d2e0');   // nieve en el alféizar (o el alféizar de madera)
         if (marco) return hex('#3a2618');
         if (Math.abs(px) < 0.6 || Math.abs(z - (hq.h0 + hq.h1) / 2) < 0.6) return hex('#4a3020');
+        if (o.oscuras) return hex(rng() > 0.8 ? '#2a2018' : '#141010');   // abandonada: sin luz dentro
         return z > (hq.h0 + hq.h1) / 2 + 2 && s < hq.s ? hex('#fff0b0') : hex(rng() > 0.85 ? '#ffe07a' : '#f2c050');
       }
       if (hq.tipo === 'puerta') {
@@ -556,7 +575,7 @@ function crearCasa(o) {
         return hex(z > 14 ? '#1a0e0a' : '#2e140c');
       }
     }
-    if (z < 1.5 + 2 * hash2(Math.floor(s * 16), 3, o.semilla)) return sombra(hex('#c4cede'), luz);  // nieve al pie
+    if (z < 1.5 + 2 * hash2(Math.floor(s * 16), 3, o.semilla)) return sombra(hex(o.sinNieve ? '#3e5a2c' : '#c4cede'), luz);  // nieve (o hierba) al pie
     const B = M.base.map(hex), J = hex(M.junta);
     let c;
     if (o.muro === 'piedra') {
@@ -583,7 +602,17 @@ function crearCasa(o) {
   const fIzq = (x, y) => { const s = (x - ax) / 16 + L, z = ay + 8 * s - y; return paredIzq(s, z); };
   const fDer = (x, y) => { const s = (x - ax) / 16, z = ay + 8 * (L - s) - y; return paredDer(s, z); };
   // tejado nevado: t va de 0 en el alero a 1 en la cumbrera
-  const nieveTejado = (luz, tejas) => (x, y, t, s) => {
+  // tejado sin nieve (en el bosque): hileras de tablillas; si la casa está abandonada, con agujeros
+  const tejasMadera = (luz, tejas) => (x, y, t, s) => {
+    const fila = Math.floor(t * 10), base = hex(tejas), k = Math.floor(s * 5 + (fila & 1) * 0.5);
+    if (o.roto && ruido2(s * 1.6, t * 2.4, o.semilla + 5) > 0.72 && t > 0.15 && t < 0.9) {
+      return hash2(x, y, 33) > 0.8 ? hex('#4a3420') : hex('#140e0c');
+    }
+    if (Math.floor(t * 100) % 10 === 0) return sombra(mezcla(base, [0, 0, 0], 0.45), luz);
+    const v = hash2(k, fila, 34);
+    return sombra(mezcla(base, v > 0.5 ? [120, 90, 60] : [20, 14, 10], v > 0.5 ? 0.18 * (v - 0.5) * 2 : 0.25 * (0.5 - v) * 2), luz);
+  };
+  const nieveTejado = (luz, tejas) => o.sinNieve ? tejasMadera(luz, tejas) : (x, y, t, s) => {
     const r = hash2(x, y, 31), n = ruido2(s * 2.2, t * 3, o.semilla);
     if (n > 0.8 && t > 0.3 && t < 0.78) {
       const fila = Math.floor(t * 9);
@@ -600,11 +629,11 @@ function crearCasa(o) {
     return f(x, y, t, dy); }; };
 
   if (rx) {
-    P.poligono([G(-D, 0, A + T), G(D, 0, A + T), G(D, -D, A), G(-D, -D, A)], hex('#8a96ac'));
+    P.poligono([G(-D, 0, A + T), G(D, 0, A + T), G(D, -D, A), G(-D, -D, A)], hex(o.sinNieve ? '#3a2c22' : '#8a96ac'));
     P.relleno([G(L2, L2), G(L2, -L2), G(L2, -L2, A), G(L2, 0, A + T), G(L2, L2, A)], fDer);
     P.relleno([G(-L2, L2), G(L2, L2), G(L2, L2, A), G(-L2, L2, A)], fIzq);
   } else {
-    P.poligono([G(0, -D, A + T), G(0, D, A + T), G(-D, D, A), G(-D, -D, A)], hex('#dfe6ef'));
+    P.poligono([G(0, -D, A + T), G(0, D, A + T), G(-D, D, A), G(-D, -D, A)], hex(o.sinNieve ? '#5a4434' : '#dfe6ef'));
     P.relleno([G(L2, L2), G(L2, -L2), G(L2, -L2, A), G(L2, L2, A)], fDer);
     P.relleno([G(-L2, L2), G(L2, L2), G(L2, L2, A), G(0, L2, A + T), G(-L2, L2, A)], fIzq);
   }
@@ -616,7 +645,7 @@ function crearCasa(o) {
     const ladrillo = (luz) => (x, y) => sombra(Math.floor(y) % 4 === 0 ? hex('#4a3a3a') : hex((x + Math.floor(y / 4)) % 6 < 3 ? '#7a5a4e' : '#6a4a40'), luz);
     P.relleno([G(x0, y1, zb), G(x1, y1, zb), G(x1, y1, zt), G(x0, y1, zt)], ladrillo(true));
     P.relleno([G(x1, y1, zb), G(x1, y0, zb), G(x1, y0, zt), G(x1, y1, zt)], ladrillo(false));
-    P.poligono([G(x0, y0, zt), G(x1, y0, zt), G(x1, y1, zt), G(x0, y1, zt)], hex('#d8e1ec'));
+    P.poligono([G(x0, y0, zt), G(x1, y0, zt), G(x1, y1, zt), G(x0, y1, zt)], hex(o.sinNieve ? '#4a3a3a' : '#d8e1ec'));
     const m = G(c.dx, c.dy, zt);
     P.rect(Math.round(m[0]) - 2, Math.round(m[1]) - 1, Math.round(m[0]) + 2, Math.round(m[1]), hex('#1a1216'));
     humo = [c.dx, c.dy, zt + 2];
@@ -626,12 +655,12 @@ function crearCasa(o) {
     const E1 = G(-D, D, A), E2 = G(D, D, A);
     P.relleno([E1, E2, G(D, 0, A + T), G(-D, 0, A + T)], techoX(true));
     P.linea(E1[0], E1[1] + 1, E2[0], E2[1] + 1, hex('#2a2430'));
-    P.linea(E2[0], E2[1], ...G(D, 0, A + T), hex('#e6edf6'));
+    P.linea(E2[0], E2[1], ...G(D, 0, A + T), hex(o.sinNieve ? '#7a6048' : '#e6edf6'));
     P.linea(E2[0] + 1, E2[1] + 1, G(D, 0, A + T)[0] + 1, G(D, 0, A + T)[1] + 1, hex('#3a3440'));
-    P.linea(...G(D, 0, A + T), ...G(D, -D, A), hex('#7a869c'));
-    P.linea(...G(-D, 0, A + T), ...G(D, 0, A + T), hex('#f2f6fb'));
+    P.linea(...G(D, 0, A + T), ...G(D, -D, A), hex(o.sinNieve ? '#4a3a2c' : '#7a869c'));
+    P.linea(...G(-D, 0, A + T), ...G(D, 0, A + T), hex(o.sinNieve ? '#8a6c50' : '#f2f6fb'));
     for (let k = 0; k <= 1; k += 1 / (32 * D)) {
-      if (rng() < 0.55) continue;
+      if (o.sinNieve || rng() < 0.55) continue;
       const x = E1[0] + (E2[0] - E1[0]) * k, y = E1[1] + (E2[1] - E1[1]) * k + 2, l = 1 + Math.floor(rng() * 3);
       for (let q = 0; q < l; q++) P.set(x, y + q, hex(q === l - 1 ? '#ffffff' : '#c8d8ea'));
     }
@@ -639,13 +668,13 @@ function crearCasa(o) {
     const E1 = G(D, -D, A), E2 = G(D, D, A);
     P.relleno([E1, E2, G(0, D, A + T), G(0, -D, A + T)], techoY(false));
     P.linea(E1[0], E1[1] + 1, E2[0], E2[1] + 1, hex('#1e1a24'));
-    P.linea(E2[0], E2[1], ...G(0, D, A + T), hex('#dfe6ef'));
+    P.linea(E2[0], E2[1], ...G(0, D, A + T), hex(o.sinNieve ? '#7a6048' : '#dfe6ef'));
     P.linea(E2[0] - 1, E2[1] + 1, G(0, D, A + T)[0] - 1, G(0, D, A + T)[1] + 1, hex('#3a3440'));
-    P.linea(...G(-D, D, A), ...G(0, D, A + T), hex('#f2f6fb'));
+    P.linea(...G(-D, D, A), ...G(0, D, A + T), hex(o.sinNieve ? '#8a6c50' : '#f2f6fb'));
     P.linea(...G(-D, D, A), G(-D, D, A)[0], G(-D, D, A)[1] + 1, hex('#3a3440'));
-    P.linea(...G(0, -D, A + T), ...G(0, D, A + T), hex('#c6d0de'));
+    P.linea(...G(0, -D, A + T), ...G(0, D, A + T), hex(o.sinNieve ? '#6a5240' : '#c6d0de'));
     for (let k = 0; k <= 1; k += 1 / (32 * D)) {
-      if (rng() < 0.55) continue;
+      if (o.sinNieve || rng() < 0.55) continue;
       const x = E1[0] + (E2[0] - E1[0]) * k, y = E1[1] + (E2[1] - E1[1]) * k + 2, l = 1 + Math.floor(rng() * 3);
       for (let q = 0; q < l; q++) P.set(x, y + q, hex(q === l - 1 ? '#e8f0fa' : '#9eb0c6'));
     }
@@ -667,7 +696,7 @@ function crearCasa(o) {
   // brillos de ventanas, puerta y forja; y las luces que dejan en el suelo
   for (const pared of ['izq', 'der']) {
     for (const hq of huecos[pared]) {
-      if (hq.tipo === 'puerta') continue;
+      if (hq.tipo === 'puerta' || (o.oscuras && hq.tipo === 'ventana')) continue;
       const z = (hq.h0 + hq.h1) / 2, [sx, sy] = pared === 'izq' ? [(hq.s - L) * 16, 8 * hq.s - z] : [hq.s * 16, 8 * (L - hq.s) - z];
       const forja = hq.tipo === 'forja';
       brillos.push([sx, sy, forja ? 22 : 9, forja ? '#ff8a3a' : '#ffd070', forja ? 3 : 0.4]);

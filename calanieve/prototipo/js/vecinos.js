@@ -189,6 +189,39 @@ const SPR_VECINOS = {
   },
 };
 
+// Bartolo Buenaventura, el cazatesoros fanfarrón (capítulo 2): sombrero de ala ancha con pluma, bigote rizado,
+// barriga de buen comer y un gabán color mostaza. Vive por los caminos, siempre con su pala.
+SPR_VECINOS.bartolo = {
+  pal: { H: '#3e5a2c', h: '#2a4020', p: '#c23b2c', P: '#e8704a', s: '#d9a27a', S: '#b57b57', e: '#2a1a14', m: '#5a3a22', M: '#3a2414',
+    c: '#c8962e', C: '#9a7020', b: '#3a2414', y: '#e8c050', w: '#ece4d4', n: '#c23b2c', t: '#5a4a3a', T: '#463a2c', o: '#4a2e1a' },
+  marcos: [[
+    '..........Pp....',
+    '.....HHHHHpP....',
+    '....HhHHHHHp....',
+    '..HHHHHHHHHHHH..',
+    '.hhhhhhhhhhhhhh.',
+    '....ssssssss....',
+    '....sesSSses....',
+    '...mMssssssMm...',
+    '..mm.MmmmmM.mm..',
+    '.....ssssss.....',
+    '....nnnwwnnn....',
+    '...ccnccccncc...',
+    '..cCccwwwwccCc..',
+    '..cCcwwwwwwcCc..',
+    '.cCcwwwwwwwwcCc.',
+    '.sCcwwwwwwwwcCs.',
+    '..CccwwwwwwccC..',
+    '..CcbbbybbbbcC..',
+    '..Cccwwwwwwccc..',
+    '...cCcttttcCc...',
+    '....ttttTttt....',
+    '....ttt..ttt....',
+    '....ooo..ooo....',
+    '...oooo..oooo...',
+  ]],
+};
+
 const VECINOS = {
   abuela: {
     nombre: 'La abuela', corto: 'la abuela', tono: 1.25, cabeza: 12,
@@ -247,6 +280,18 @@ const VECINOS = {
     ],
     opciones: [['historia', 'Otra historia'], ['adios', 'Adiós']],
   },
+  bartolo: {
+    nombre: 'Bartolo Buenaventura, cazatesoros', corto: 'Bartolo', tono: 1.05, cabeza: 9,
+    saludos: [
+      'Bartolo Buenaventura, cazatesoros. Seguro que has oído hablar de mí. ¿No? Ya lo harás.',
+      'He encontrado cuarenta tesoros. Bueno, cuarenta agujeros. Los tesoros están al caer.',
+      'Esta pala ha cavado medio bosque. La otra mitad la dejo para mañana.',
+      'Un buen cazatesoros nunca llega tarde. Llega cuando el tesoro está... casi.',
+      'Los lobos me persiguen porque me admiran. Quieren un autógrafo, seguro.',
+      '¿Tu abuelo es el farero? ¡Un gran hombre! Me debe dos doblones desde la feria del 72.',
+    ],
+    opciones: [['historia', 'Cuéntame más'], ['adios', 'Adiós']],
+  },
 };
 
 // Lo que cuentan los vecinos cuando la misión pasa por ellos.
@@ -279,6 +324,14 @@ const CHARLAS_MISION = {
     'Cuando la luz del faro llegue al camino del bosque, ve tras él. Y llévate a Chispa, que tiene mejor olfato que tu abuelo.',
   ],
 };
+
+// Bartolo, en su campamento del Camino Real: le han robado el mapa del tesoro de las ruinas.
+CHARLAS_MISION.bartolo = [
+  '¡Alto ahí! ¿Vienes a por mi tesoro? Pues llegas tarde: Bartolo Buenaventura, cazatesoros, ya está en ello.',
+  'En las ruinas de la capilla escondieron los monjes de Robledo un tesoro. Lo decía mi mapa. Bueno, lo decía antes.',
+  'Anoche me lo robaron los bandidos del aserradero, mientras yo dormía como un valiente. Desde que les entró la Bruma, no atienden a razones.',
+  'Échalos de allí y yo... yo te guardo el campamento. Que alguien tiene que hacerlo, ¿no?',
+];
 
 // Mientras no hayas hablado con la abuela, los demás te mandan con ella.
 const PISTAS_ABUELA = {

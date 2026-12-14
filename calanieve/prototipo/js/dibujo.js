@@ -79,6 +79,8 @@ const Dibujo = {
         ctx.globalAlpha = 1;
       }
     }
+    // la tela pegajosa de Doña Ochopatas
+    this.telasSuelo(ctx);
     // dónde caerá cada botella de los contrabandistas (parpadea más deprisa cuanto más cerca está de caer), y su sombra
     for (const p of Juego.proyectiles) {
       if (p.tipo !== 'botella') continue;
@@ -132,7 +134,8 @@ const Dibujo = {
       if (o.tipo === 'choque') continue;
       const [sx, sy] = this.scr(o.x, o.y);
       if (!this.visible(sx, sy, 90)) continue;
-      L.push({ k: o.clave, tipo: 'decor', o, sx, sy });
+      // lo que está pintado en el suelo (las telarañas) va debajo de todo
+      L.push({ k: o.suelo ? -1e9 : o.clave, tipo: 'decor', o, sx, sy });
     }
     for (const e of Juego.enemigos) {
       const [sx, sy] = this.scr(e.x, e.y);
@@ -278,7 +281,11 @@ const Dibujo = {
         sy -= Math.round(falta * falta * 900);
       }
     }
+    // los árboles y los muros altos que tapan al personaje se ven a través
+    const trasp = o.tapa && this.tapaJugador(o, sx, sy);
+    if (trasp) ctx.globalAlpha = 0.42;
     ctx.drawImage(o.cv, sx - o.ax, sy - o.ay);
+    if (trasp) ctx.globalAlpha = 1;
     if (o.brillos) {
       // ventanas, farolillos y la forja: brillan encima del dibujo
       ctx.globalCompositeOperation = 'lighter';
@@ -290,6 +297,13 @@ const Dibujo = {
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
     }
+  },
+  // Si un dibujo del decorado (que está delante) le tapa el cuerpo al personaje.
+  tapaJugador(o, sx, sy) {
+    const J = Juego.J;
+    if (!J || Escena.sinHeroe() || J.x + J.y >= o.x + o.y) return false;
+    const [jx, jy] = this.scr(J.x, J.y), x0 = sx - o.ax, y0 = sy - o.ay;
+    return jx > x0 + 3 && jx < x0 + o.cv.width - 3 && jy - 10 > y0 + 2 && jy - 22 < y0 + o.cv.height - 8;
   },
   // En las cuevas todo está a oscuras: se tapa con negro y se abren agujeros de luz alrededor del personaje, de las
   // balizas encendidas, de los faroles y los cristales, de las botellas en vuelo y de los avisos de ataque en el suelo.
@@ -521,6 +535,9 @@ const Dibujo = {
   enemigo(ctx, e, sx, sy, t) {
     if (e.tipo === 'cangrejo') this.cangrejo(ctx, e, sx, sy, t);
     else if (e.tipo === 'capitan') this.capitan(ctx, e, sx, sy, t);
+    else if (e.tipo === 'lobo') this.lobo(ctx, e, sx, sy, t);
+    else if (e.tipo === 'arana') this.arana(ctx, e, sx, sy, t);
+    else if (e.tipo === 'bandido') this.bandido(ctx, e, sx, sy, t);
     else this.humano(ctx, e, sx, sy, t);
   },
   // El anillo morado de los élites, con su brillo a la altura del cuerpo (alto: dónde va el brillo, en píxeles).
@@ -539,9 +556,24 @@ const Dibujo = {
     ctx.fillStyle = `rgba(200,232,242,${a})`;
     for (let k = 0; k < 6.283; k += 0.35) ctx.fillRect(Math.round(sx + Math.cos(k) * r), Math.round(sy + Math.sin(k) * r * 0.4), 1, 1);
   },
-  // Ahogados y contrabandistas: los dibujos miran a la derecha y se voltean para ir a la izquierda.
-  humano(ctx, e, sx, sy, t) {
-    const S = Juego.SP[e.tipo][e.elite ? 'elite' : 'normal'], izq = e.ladoX < 0, agua = Mundo.terreno(e.x, e.y) === 1;
+  // Ahogados, contrabandistas y bandidos: los dibujos miran a la derecha y se voltean para ir a la izquierda. S0: otro
+  // juego de dibujos (el de los ballesteros o el de los liberados de la Bruma).
+  humano(ctx, e, sx, sy, t, S0) {
+    const libre = e.liberado && e.estado === 'muriendo';
+    const S = S0 || Juego.SP[e.tipo][libre && Juego.SP[e.tipo].libre ? 'libre' : e.elite ? 'elite' : 'normal'], izq = e.ladoX < 0, agua = Mundo.terreno(e.x, e.y) === 1;
+    if (libre) {
+      // liberado: aturdido un momento (con estrellas) y luego corre a casa, cada vez más lejos y más tenue
+      const f = e.t < 0.7 ? S.quieto[0] : S.paso[Math.floor(e.t * 8) % 4], cv = izq ? f.v : f.n, y = sy - cv.height + 2;
+      ctx.globalAlpha = Math.max(0, Math.min(1, (2.6 - e.t) / 0.6));
+      ctx.drawImage(sombra(7), sx - 8, sy - 4);
+      ctx.drawImage(cv, Math.round(sx - cv.width / 2), y);
+      ctx.globalAlpha = 1;
+      if (e.t < 0.9) {
+        ctx.fillStyle = '#ffe07a';
+        for (let i = 0; i < 3; i++) { const a = t * 6 + i * 2.09; ctx.fillRect(Math.round(sx + Math.cos(a) * 6), Math.round(y - 3 + Math.sin(a) * 2), 1, 1); }
+      }
+      return;
+    }
     if (e.estado === 'enterrado' || e.estado === 'despertando') {
       const jx = e.estado === 'despertando' ? (Math.floor(t * 30) % 2 ? 1 : -1) : 0;
       if (e.tipo === 'ahogado') {
@@ -580,9 +612,9 @@ const Dibujo = {
     if (e.elite) this.auraElite(ctx, e, sx, sy, t, 24);
     let f = S.quieto[Math.floor(t * 1.6 + e.angulo) % 2], ox = 0;
     if (e.estado === 'emergiendo') f = e.t < 0.18 ? S.agachado : S.quieto[0];
-    else if (e.estado === 'preparando') { f = e.tipo === 'ahogado' ? S.arriba : S.quieto[0]; ox = Math.floor(t * 40) % 2; }
+    else if (e.estado === 'preparando') { f = S.arriba && !e.cuchillo ? S.arriba : S.quieto[0]; ox = Math.floor(t * 40) % 2; }
     else if (e.estado === 'apuntando') f = S.apunta;
-    else if (e.estado === 'atacando') f = e.tipo === 'ahogado' ? S.ataque : e.cuchillo ? S.cuchillo : S.lanza;
+    else if (e.estado === 'atacando') f = e.cuchillo ? S.cuchillo : S.ataque || S.lanza;
     else if (e.anda && (e.estado !== 'aturdido' || e.ciego) && e.estado !== 'enganchado') f = S.paso[Math.floor(e.paso * (e.tipo === 'ahogado' ? 3.4 : 2.8)) % 4];
     const cv = izq ? f.v : f.n, w = cv.width, corte = agua ? 5 : 0, h = cv.height - corte;
     const x = Math.round(sx - w / 2) + ox, y = sy - cv.height + 2;
@@ -591,7 +623,7 @@ const Dibujo = {
     if (agua) this.ondas(ctx, sx, sy - corte + 2, 7 + Math.round(Math.sin(t * 6 + e.angulo)), 0.85);
     // la Bruma que los posee: jirones morados (contrabandistas) o agua que gotea (ahogados)
     if (Math.random() < 0.08) {
-      if (e.tipo === 'contrabandista') Juego.particula(e.x + azarEntre(-0.25, 0.25), e.y + azarEntre(-0.25, 0.25), 18, 0, 0, 10, 0.7, '#a35cf0', { aditivo: true });
+      if (e.tipo !== 'ahogado') Juego.particula(e.x + azarEntre(-0.25, 0.25), e.y + azarEntre(-0.25, 0.25), 18, 0, 0, 10, 0.7, '#a35cf0', { aditivo: true });
       else Juego.particula(e.x + azarEntre(-0.3, 0.3), e.y + azarEntre(-0.3, 0.3), 12, 0, 0, -4, 0.4, '#7ec8e8', { g: 50 });
     }
     if ((e.estado === 'preparando' || e.estado === 'apuntando') && e.t > 0.12) {
@@ -665,6 +697,7 @@ const Dibujo = {
         ctx.fillRect(sx - 1, sy - 11, 3, 1);
         ctx.fillRect(sx + 2, sy - 13, 1, 2);
       } else if (p.tipo === 'bengala') this.bengala(ctx, p, sx, sy);
+      else if (p.tipo === 'saeta' || p.tipo === 'tela') this.proyectilBosque(ctx, p, sx, sy);
     }
   },
 
@@ -891,7 +924,8 @@ const Dibujo = {
   barras(ctx) {
     for (const e of Juego.enemigos) {
       if (!Juego.despierto(e) || (e.vida >= e.vidaMax && !e.elite) || e.tipo === 'capitan') continue;
-      const [sx, sy] = this.scr(e.x, e.y), w = e.unico ? 30 : e.elite ? 22 : 14, x = sx - w / 2, y = sy - (e.unico ? 30 : e.tipo === 'cangrejo' ? 20 : 29);
+      const bajo = e.tipo === 'cangrejo' || e.tipo === 'lobo' || e.tipo === 'arana';
+      const [sx, sy] = this.scr(e.x, e.y), w = e.unico ? 30 : e.elite ? 22 : 14, x = sx - w / 2, y = sy - (e.unico === 'ochopatas' ? 44 : e.unico ? 30 : bajo ? 21 : 29);
       ctx.fillStyle = '#120a12';
       ctx.fillRect(x - 1, y - 1, w + 2, 4);
       ctx.fillStyle = e.elite ? '#c03ae0' : '#e0343c';

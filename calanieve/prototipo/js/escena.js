@@ -73,8 +73,11 @@ const SPR_ESCENA = {
   },
 };
 
+// Bartolo sale en las escenas con su dibujo de vecino.
+SPR_ESCENA.bartolo = { pal: SPR_VECINOS.bartolo.pal, filas: SPR_VECINOS.bartolo.marcos[0] };
+
 // Quién habla en cada recuadro (sin nombre, la voz que cuenta la historia).
-const QUIEN_ESCENA = { miguel: 'Miguel', tomas: 'Tomás, el Farero Negro', abuela: 'La abuela' };
+const QUIEN_ESCENA = { miguel: 'Miguel', tomas: 'Tomás, el Farero Negro', abuela: 'La abuela', bartolo: 'Bartolo' };
 
 // Los guiones. pasos() se llama al empezar, con el mapa ya puesto, y devuelve la lista de pasos:
 //   { foco }: adónde mira la cámara (un sitio, o el nombre de un personaje para seguirlo) · { aparecer, en, z, fundido }: sale un personaje · { andar, a, vel, desvanecer }: anda
@@ -144,6 +147,34 @@ const GUIONES = {
       ];
     },
     alAcabar() { UI.abrir('fin'); Sonido.sonar('logro'); },
+  },
+  // Al caer Doña Ochopatas, Bartolo llega corriendo a por el tesoro de los monjes... tarde, como siempre.
+  bartolo: {
+    pasos() {
+      const J = Juego.J, R = Mundo.mapa.ruina || J;
+      const desde = { x: R.x - 6.5, y: R.y - 4.5 }, junto = { x: J.x - 1.3, y: J.y - 1.1 }, cofre = { x: R.x + 0.6, y: R.y - 0.4 };
+      return [
+        { aparecer: 'bartolo', en: desde, fundido: 0.3 },
+        { foco: 'bartolo' },
+        { andar: 'bartolo', a: junto, vel: 3.4 },
+        { decir: 'bartolo', texto: '¡Quieto todo el mundo! ¡Ese tesoro es de Bartolo Buenaventura!' },
+        { decir: 'bartolo', texto: 'Ejem... ¿Has vencido tú a Doña Ochopatas? Yo la tenía medio cansada, que conste.' },
+        { decir: 'bartolo', texto: 'Bueno, socio: lo que suelte la señora, para ti; el cofre de los monjes, para mí. ¡Trato hecho!' },
+        { andar: 'bartolo', a: cofre, vel: 2.6 },
+        { esperar: 0.8 },
+        { decir: 'bartolo', texto: '¿Una cuchara? ¿El famoso tesoro de los monjes de Robledo es... una cuchara de palo?' },
+        { decir: 'bartolo', texto: 'Quédatela, que yo tengo prisa: dicen que en Robledo hay un tesoro de verdad. ¡Nos vemos allí, si llegas antes que yo!' },
+        { andar: 'bartolo', a: { x: R.x + 3, y: R.y - 9 }, vel: 3.6, desvanecer: true },
+      ];
+    },
+    alAcabar() {
+      // con las prisas, se deja la bolsa
+      const J = Juego.J;
+      J.doblones += 80;
+      if (Mundo.id === 'bosque') Juego.prepararBosque(Mundo.mapa);
+      Juego.aviso('Con las prisas, Bartolo se ha dejado la bolsa: +80 doblones', '#f2d23c', 4);
+      Sonido.sonar('monedas');
+    },
   },
 };
 
