@@ -1,6 +1,6 @@
 # Calanieve: El último faro
 
-Juego de rol y acción en pixel art para móvil, con vista isométrica. Esta carpeta guarda el prototipo jugable (la fase 1 y la fase 2 entera, de la 2a a la 2f) y el arte del manual de creación.
+Juego de rol y acción en pixel art para móvil, con vista isométrica. Esta carpeta guarda el prototipo jugable (la fase 1, la fase 2 entera, de la 2a a la 2f, y el primer paso de la fase 3, el Bosque de Robledo) y el arte del manual de creación.
 
 ## Jugar al prototipo
 
@@ -104,6 +104,22 @@ En el pueblo no se lucha: el botón de la espada se convierte en el botón para 
 - **La flecha señala lo que hay que cazar** (los cangrejos, los ahogados, los élites y Pinzas de Hierro), primero los de tu nivel. Si una misión pide élites y en la Costa no queda ninguno, uno de los nidos dormidos tendrá el suyo.
 - **Guardado**: las partidas guardan la misión por su nombre, el tiempo de juego y las caídas; las de antes siguen en su misión.
 
+## Qué añade la fase 3a: el Bosque de Robledo
+
+La fase 3 trae el resto de la historia, región a región. Este primer paso abre el Bosque de Robledo, la región que señala la brújula de Miguel. En el juego final, el bosque y todo lo que viene después se desbloquean con el pago único; en el prototipo se juega gratis.
+
+- **El Camino Real** sale de Calanieve entre los pinos. Hasta que cae el Capitán Ahogado lo tapa la Bruma; después, la flecha lleva al bosque. Las partidas que ya habían acabado la Costa siguen por aquí.
+- **El bosque**: un robledal viejo con el Camino Real empedrado, un arroyo con su puente de piedra, el aserradero abandonado (con su noria), las ruinas de una capilla, el cementerio viejo y, al final, la empalizada de Robledo. Tiene cuatro balizas: la del Camino Real ya está encendida y la del cementerio despeja la Bruma del este. Los árboles y los muros que tapan al personaje se ven a través.
+- **Tres enemigos nuevos, de los niveles 10 a 14**: los **lobos de sombra** aúllan al despertar, rodean al personaje y saltan a morder por turnos (después del salto se quedan quietos un momento); los **bandidos poseídos** levantan el garrote antes de golpear o, si llevan ballesta, apuntan y disparan saetas en línea recta, que se esquivan apartándose; y las **arañas gigantes** bajan de los árboles colgadas de su hilo, se acercan en zigzag, su mordisco envenena (la poción quita el veneno) y escupen tela que frena.
+- **Los poseídos no se deshacen**: al caer, a los bandidos (y ya también a los contrabandistas de la Costa) se les va la Bruma del cuerpo, se quedan aturdidos un momento y huyen a casa (capítulo 13 del manual).
+- **Doña Ochopatas**, el monstruo único del bosque: una araña enorme con sombrerito de encaje y collar de perlas que vive en las ruinas. Avisa su mordisco con un aro rojo, escupe tela que deja el suelo pegajoso y, a media vida, llama a sus crías.
+- **Bartolo Buenaventura**, el cazatesoros fanfarrón (capítulo 2), acampa junto al camino, entre los agujeros que ha ido cavando. Cuando cae Doña Ochopatas llega corriendo a por el tesoro de los monjes... tarde, como siempre (una escena).
+- **Ocho misiones nuevas** después de la brújula: llegar al bosque, cazar lobos, hablar con Bartolo, echar a los bandidos del aserradero, encender las balizas del aserradero y de las ruinas, vencer a Doña Ochopatas, despejar el cementerio y llegar a las puertas de Robledo, que siguen cerradas: el pueblo llega en el paso siguiente.
+- **Objetos de hierro** (capítulo 7): desde el nivel 10 las armas son de hierro (espada, daga, hacha, lanza y ballesta) y salen piezas nuevas: yelmo, cota de malla, hombreras, guanteletes, grebas y botas de hierro, ropa de cazador, un escudo y un farol de hierro, un anillo de hierro y un colmillo de lobo.
+- **Más difíciles**: desde el nivel 11 los enemigos aguantan hasta un 20 % más y pegan hasta un 15 % más, y los del bosque son más duros que los de la Costa (capítulo 15).
+- **Sonido**: en el bosque no se oye el mar sino las hojas, el viento y los pájaros (y los susurros en la Bruma del cementerio); aullidos, gruñidos, mordiscos, garrotazos, ballestas, telarañas y el chillido de Doña Ochopatas. La música propia del bosque aún falta: de momento, en las peleas suenan los tambores de las cuevas.
+- **Y además**: el bosque sale en el mapa de viaje con sus balizas, hay tres logros nuevos (diecinueve en total) y las partidas se guardan en la versión 7.
+
 ## Cómo está hecho
 
 Código JavaScript sin librerías, dibujado en un lienzo de unos 270 píxeles de alto que se amplía por números enteros.
@@ -118,6 +134,8 @@ Código JavaScript sin librerías, dibujado en un lienzo de unos 270 píxeles de
 | `prototipo/js/mapa_costa.js` | Genera la Costa: arena, mar, hierba, muelle, barco varado, nidos y balizas |
 | `prototipo/js/mapa_pueblo.js` | Genera Calanieve: casas, tiendas, faro, plaza, pantalán, farolas y humo |
 | `prototipo/js/mapa_cuevas.js` | Genera las cuevas marinas: salas hechas a mano unidas al azar por pasillos, a oscuras |
+| `prototipo/js/mapa_bosque.js` | Genera el Bosque de Robledo: la espesura, los robles, el Camino Real, el arroyo y su puente, el aserradero, las ruinas, el cementerio, el campamento de Bartolo y la empalizada de Robledo |
+| `prototipo/js/bosque.js` | Los enemigos del bosque (lobos de sombra, bandidos poseídos, arañas gigantes y Doña Ochopatas): sus dibujos, cómo atacan, las saetas, la tela y el veneno |
 | `prototipo/js/capitan.js` | El Capitán Ahogado: su dibujo, sus tres fases, las olas y la marea |
 | `prototipo/js/vecinos.js` | Los vecinos: dibujos, voces, frases, charlas de las misiones y lo que ofrece cada uno |
 | `prototipo/js/juego.js` | Las reglas: personaje, Chispa, enemigos, combate, botín, niveles, atributos, viajes, misiones y guardado |
@@ -130,9 +148,9 @@ Código JavaScript sin librerías, dibujado en un lienzo de unos 270 píxeles de
 | `prototipo/js/paneles.js` | Charlas con los vecinos (con «Saltar» y páginas para la letra grande), tiendas y baúl |
 | `prototipo/js/opciones.js` | El menú de pausa, las opciones (con el volumen de la música y el de los efectos), mover los botones y el modo foto |
 | `prototipo/js/musica.js` | La música: el tema de cada zona, el paso al de pelea y al del jefe con fundidos, y la pantalla de créditos |
-| `prototipo/js/escena.js` | Las escenas hechas con el juego (la noche de la tormenta, Tomás y la luz de la isla), los dibujos de Miguel y de Tomás, y la pantalla del final de la Costa |
+| `prototipo/js/escena.js` | Las escenas hechas con el juego (la noche de la tormenta, Tomás, la luz de la isla y Bartolo tras Doña Ochopatas), los dibujos de Miguel y de Tomás, y la pantalla del final de la Costa |
 | `prototipo/js/misiones.js` | Los encargos de Anselmo y el diario de misiones |
-| `prototipo/js/logros.js` | Los dieciséis logros, su cartelito y su panel |
+| `prototipo/js/logros.js` | Los diecinueve logros, su cartelito y su panel |
 | `prototipo/js/cartas.js` | Los mapas dibujados: el de la zona y el de viaje entre balizas |
 | `prototipo/js/portada.js` | El dibujo de la portada: el faro, el mar y Chispa |
 | `prototipo/js/principal.js` | Arranque, portada con las tres partidas, nombre del personaje, tamaño de pantalla, cámara y bucle del juego |
@@ -153,6 +171,8 @@ Código JavaScript sin librerías, dibujado en un lienzo de unos 270 píxeles de
 | ![En la Bruma se oyen sus susurros](prototipo/capturas/bruma.png) | ![Los créditos de la música](prototipo/capturas/creditos.png) |
 | ![La noche de la tormenta: Miguel deja a Chispa junto al baúl](prototipo/capturas/tormenta.png) | ![Pinzas de Hierro levanta las pinzas junto a la boca de las cuevas](prototipo/capturas/pinzas.png) |
 | ![Tomás, el Farero Negro, en la cubierta del barco](prototipo/capturas/tomas.png) | ![La luz de la isla: la señal de Miguel](prototipo/capturas/isla.png) |
+| ![Lobos de sombra en el Bosque de Robledo](prototipo/capturas/bosque.png) | ![Bandidos poseídos en el aserradero abandonado](prototipo/capturas/aserradero.png) |
+| ![Doña Ochopatas en las ruinas de la capilla](prototipo/capturas/ochopatas.png) | ![Bartolo llega tarde al tesoro de los monjes](prototipo/capturas/bartolo.png) |
 
 ## Música
 
@@ -164,7 +184,7 @@ Los temas son de [OpenGameArt.org](https://opengameart.org), con licencias Creat
 | La Costa | [Peasant Kingdom](https://opengameart.org/content/peasant-kingdom) | Spring Spring | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
 | Peleas en la Costa | [Bagpipes](https://opengameart.org/content/bagpipes) | Spring Spring | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
 | Cuevas marinas | Siren's Call, del [Ocean music pack](https://opengameart.org/content/ocean-music-pack) | leohpaz | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| Peleas en las cuevas | The Kraken, del [Ocean music pack](https://opengameart.org/content/ocean-music-pack) | leohpaz | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Peleas en las cuevas y en el Bosque de Robledo | The Kraken, del [Ocean music pack](https://opengameart.org/content/ocean-music-pack) | leohpaz | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | El Capitán Ahogado | [Blackmoor Tides (Epic Pirate Battle Theme)](https://opengameart.org/content/blackmoor-tides-epic-pirate-battle-theme), sin coros | Matthew Pablo ([matthewpablo.com](http://www.matthewpablo.com)) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
 
 Los efectos de sonido no son archivos: el juego los crea en el momento.

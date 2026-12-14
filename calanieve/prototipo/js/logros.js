@@ -21,6 +21,9 @@ const LOGROS = [
   { id: 'encargos', nombre: 'Cuenta en la taberna', texto: 'Cumple 3 encargos de Anselmo', meta: 3 },
   { id: 'doblones', nombre: 'Hucha llena', texto: 'Junta 1000 doblones', meta: 1000 },
   { id: 'viajes', nombre: 'Atajos de luz', texto: 'Viaja 5 veces entre balizas', meta: 5 },
+  { id: 'bosque', nombre: 'Por el Camino Real', texto: 'Llega al Bosque de Robledo' },
+  { id: 'lobos', nombre: 'Aúlla tú', texto: 'Derrota 30 lobos de sombra', meta: 30 },
+  { id: 'ochopatas', nombre: 'Ni una pata', texto: 'Vence a Doña Ochopatas' },
 ];
 // La copa: dorada si ya lo tienes, gris si no.
 const SPR_COPA = ['y.yyyyyy.y', 'y.yYYYYy.y', '.yyYYYYyy.', '...yYYy...', '....yy....', '....yy....', '...yyyy...', '..kkkkkk..'];

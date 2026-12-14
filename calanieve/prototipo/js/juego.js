@@ -253,6 +253,7 @@ const Juego = {
     this.accion = null;
     this.saltoCamara = true;
     if (id === 'costa') Logros.lograr('costa');
+    if (id === 'bosque') Logros.lograr('bosque');
     this.progresoMision('llegar', id);
   },
   // Un monstruo único en su sitio: Pinzas de Hierro duerme en la arena, junto a la boca de las cuevas, lo bastante lejos
@@ -919,7 +920,8 @@ const Juego = {
       case 'volviendo':
         andar(e.hx, e.hy, e.tipo === 'ahogado' ? 2.4 : 3.4);
         if (vivo && d < 3.5 && e.t > 1) { e.estado = 'persiguiendo'; e.t = 0; break; }
-        if (Math.hypot(e.x - e.hx, e.y - e.hy) < 0.3) { e.estado = 'enterrado'; e.vida = e.vidaMax; e.yaHuyo = false; e.t = 0; }
+        // al volver a su sitio se cura; un monstruo único, solo una cuarta parte: si caes, la próxima vez lo tienes más cerca
+        if (Math.hypot(e.x - e.hx, e.y - e.hy) < 0.3) { e.estado = 'enterrado'; e.vida = e.unico ? Math.min(e.vidaMax, e.vida + e.vidaMax * 0.25) : e.vidaMax; e.yaHuyo = false; e.t = 0; }
         break;
       case 'muriendo':
         // los poseídos se quedan un momento aturdidos y luego huyen a casa, lejos de ti
@@ -1018,6 +1020,7 @@ const Juego = {
     this.progresoMision('matar', e.tipo);
     this.progresoEncargo('matarEn', Mundo.id);
     if (e.tipo === 'cangrejo') Logros.contar('cangrejos');
+    if (e.tipo === 'lobo') Logros.contar('lobos');
     if (e.elite) {
       this.contador.elites++;
       Logros.lograr('elite');
@@ -1032,6 +1035,7 @@ const Juego = {
       this.anunciar(e.nombre + ' cae', primera ? UNICOS[e.unico].cae : 'Volverá dentro de un rato', '#e8b8ff', 2.6);
       this.progresoMision('unico', e.unico);
       // tras Doña Ochopatas, Bartolo llega corriendo... tarde, como siempre
+      if (e.unico === 'ochopatas') Logros.lograr('ochopatas');
       if (e.unico === 'ochopatas' && primera) this.pendiente = { escena: 'bartolo', en: this.tiempo + 3 };
       return;
     }

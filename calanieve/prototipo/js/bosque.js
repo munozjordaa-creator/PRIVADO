@@ -120,49 +120,54 @@ function pintarLobo(pose, fase, pal) {
   return P.lienzo();
 }
 
-// Araña gigante vista un poco desde arriba, mirando a la derecha. e: escala (1, o 2 para Doña Ochopatas). pose: paso,
-// alza (las patas de delante en alto), muerde o cuelga (las patas recogidas). dama: el sombrerito de encaje y el collar.
+// Araña gigante vista un poco desde arriba, mirando a la derecha: el abdomen grande detrás, el cuerpo delante y ocho
+// patas con la rodilla en alto, abiertas más allá del cuerpo. e: escala (1, o 2 para Doña Ochopatas). pose: paso, alza
+// (las patas de delante en alto), muerde o cuelga (las patas recogidas). dama: su sombrerito con flor y su collar.
 function pintarArana(e, pose, fase, pal, dama) {
-  const W = Math.round(26 * e), H = Math.round(17 * e), P = new Px(W + 2, H + (dama ? 12 : 2)), oy = dama ? 10 : 0;
-  const c = k => hex(pal[k]), X = x => x * e + 1, Y = y => y * e + oy, g = Math.max(1, Math.round(e));
-  const recoge = pose === 'cuelga' ? 0.45 : 1, adelante = pose === 'muerde' ? 1.5 : 0;
-  // las ocho patas: cuatro por lado, con la rodilla en alto; las del otro lado, más oscuras
-  for (let lado = 0; lado < 2; lado++) {
-    for (let i = 0; i < 4; i++) {
-      const bx = 13.5 + adelante + (i - 1.5) * 1.2, by = 9;
-      const abre = (i - 1.5) * 4.2 * recoge, paso = Math.sin(fase + i * 1.6 + lado * Math.PI) * 1.4 * (pose === 'paso' ? 1 : 0);
-      let kx = bx + abre * 0.7 + paso * 0.5, ky = by - 4 * recoge - (lado ? 1 : 0);
-      let fx = bx + abre * 1.25 + paso, fy = (lado ? 14 : 15.5) - (1 - recoge) * 4;
-      if (pose === 'alza' && i === 3) { kx = bx + 4; ky = by - 7; fx = bx + 7; fy = by - 10 + lado; }
-      const col = c(lado ? 'p' : 'P');
-      P.linea(X(bx), Y(by), X(kx), Y(ky), col, g);
-      P.linea(X(kx), Y(ky), X(fx), Y(fy), lado ? col : c('p'), g);
-    }
-  }
-  // el abdomen grande detrás, el cuerpo delante y la cabeza con los ojos
-  P.elipse(X(8.5 + adelante * 0.5), Y(8.5), 5.6 * e, 4.4 * e, c('c'));
-  P.elipse(X(7.5 + adelante * 0.5), Y(7.2), 3.2 * e, 2 * e, c('C'));
-  P.elipse(X(6.8 + adelante * 0.5), Y(6.4), 1.4 * e, 0.9 * e, c('L'));
-  // la marca de la Bruma (o el reloj rojo de la señora) en el lomo
-  P.elipse(X(9.5 + adelante * 0.5), Y(8.8), 1.1 * e, 1.6 * e, c('v'));
-  P.elipse(X(15 + adelante), Y(9.5), 3.1 * e, 2.6 * e, c('c'));
-  P.elipse(X(14.5 + adelante), Y(8.6), 1.8 * e, 1.2 * e, c('C'));
-  for (const [x, y] of [[17, 8.5], [17.8, 9.2], [16.6, 9.6], [18, 8.2]]) P.set(X(x + adelante), Y(y), c('e'));
-  if (e > 1) for (const [x, y] of [[17.4, 8.5], [18.2, 9.2]]) P.set(X(x + adelante), Y(y), c('e'));
-  // los colmillos
-  const fl = pose === 'muerde' ? 1.6 : 0.8;
-  P.linea(X(17.8 + adelante), Y(10.5), X(17.8 + adelante + fl), Y(11.8), c('f'));
-  P.linea(X(16.8 + adelante), Y(10.8), X(16.8 + adelante + fl * 0.6), Y(12), c('f'));
+  const W = 32, H = 19, arriba = dama ? 9 : 2, P = new Px(Math.round(W * e) + 2, Math.round((H + arriba) * e) + 2);
+  const c = k => hex(pal[k]), X = x => x * e + 1, Y = y => (y + arriba) * e, g = Math.max(1, Math.round(e));
+  const delante = pose === 'muerde' ? 1.6 : 0, recoge = pose === 'cuelga' ? 0.4 : 1;
+  const cx = 20 + delante, cy = 11;
+  // una pata: del cuerpo a la rodilla (más alta que el lomo) y de la rodilla al suelo
+  const pata = (i, lado) => {
+    const ax = cx - 1.8 + i * 1.2, ay = cy + (lado ? -0.6 : 0.6);
+    const sale = [-7.5, -3, 3, 7.5][i] * recoge, paso = pose === 'paso' ? Math.sin(fase + i * Math.PI / 2 + lado * Math.PI) * 1.3 : 0;
+    let kx = ax + sale * 0.55 + paso * 0.4, ky = (lado ? 3.2 : 4.4) + (1 - recoge) * 4 - Math.abs(paso) * 0.4;
+    let fx = ax + sale + paso, fy = (lado ? 15.6 : 17.4) - (1 - recoge) * 5;
+    if (pose === 'alza' && i === 3) { kx = ax + 3.5; ky = lado ? 0.5 : 1.5; fx = ax + 7.5; fy = lado ? -1 : 0; }
+    const alto = c(lado ? 'p' : 'P'), bajo = c('p');
+    P.linea(X(ax), Y(ay), X(kx), Y(ky), alto, g);
+    P.linea(X(kx), Y(ky), X(fx), Y(fy), bajo, g);
+    P.set(X(kx), Y(ky), c(lado ? 'p' : 'L'));
+  };
+  // las patas del otro lado van detrás del cuerpo; las de este lado, delante
+  for (let i = 0; i < 4; i++) pata(i, 1);
+  P.elipse(X(11.5 + delante * 0.4), Y(10), 6.2 * e, 4.8 * e, c('c'));
+  P.elipse(X(10.5 + delante * 0.4), Y(8.4), 3.6 * e, 2.2 * e, c('C'));
+  P.elipse(X(9.6 + delante * 0.4), Y(7.4), 1.6 * e, 1 * e, c('L'));
+  // la marca del lomo: el reloj de la Bruma (o el rojo de la señora)
+  P.elipse(X(12.5 + delante * 0.4), Y(10.4), 1.2 * e, 1.8 * e, c('v'));
+  P.elipse(X(12.5 + delante * 0.4), Y(10.4), 0.5 * e, 0.6 * e, c('C'));
+  P.elipse(X(cx), Y(cy), 3.4 * e, 2.7 * e, c('c'));
+  P.elipse(X(cx - 0.6), Y(cy - 1), 2 * e, 1.2 * e, c('C'));
+  for (const [x, y] of [[2.2, -0.9], [3, -0.2], [1.6, 0], [3.1, -1.2]]) P.set(X(cx + x), Y(cy + y), c('e'));
+  if (e > 1) for (const [x, y] of [[2.6, -0.9], [3.4, -0.2]]) P.set(X(cx + x), Y(cy + y), c('e'));
+  const fl = pose === 'muerde' ? 1.8 : 0.9;
+  P.linea(X(cx + 3.2), Y(cy + 1.3), X(cx + 3.2 + fl), Y(cy + 2.8), c('f'));
+  P.linea(X(cx + 2.2), Y(cy + 1.7), X(cx + 2.2 + fl * 0.6), Y(cy + 3), c('f'));
+  for (let i = 0; i < 4; i++) pata(i, 0);
   if (dama) {
-    // un sombrerito negro de encaje, ladeado, con una flor roja; y un collar de perlas
-    const hx = X(14.6 + adelante), hy = Y(5.6);
-    P.elipse(hx, hy + 2, 4.5 * e * 0.6, 1.3 * e * 0.6, hex('#141014'));
-    P.elipse(hx, hy, 2.4 * e * 0.6, 2 * e * 0.6, hex('#141014'));
-    for (let k = -3; k <= 3; k++) P.set(hx + k * 1.4, hy + 3.5, hex(k % 2 ? '#2a2430' : '#141014'));
-    P.elipse(hx + 3, hy - 0.5, 1.6, 1.6, hex('#e04a5a'));
-    P.set(hx + 3, hy - 0.5, hex('#ffb0b8'));
-    P.set(hx + 4.5, hy + 0.5, hex('#3e6a2c')); P.set(hx + 5, hy + 1, hex('#3e6a2c'));
-    for (let k = 0; k < 6; k++) P.set(X(13.3 + adelante + k * 0.5), Y(11 + Math.sin(k / 5 * Math.PI) * 0.6), hex('#f2ece0'));
+    // pestañas largas, un sombrerito negro de encaje ladeado con una flor roja, y un collar de perlas
+    for (const [x, y] of [[2.2, -2.2], [3.3, -1.7]]) P.linea(X(cx + x), Y(cy + y), X(cx + x + 0.6), Y(cy + y - 0.8), hex('#0e0a10'));
+    const hx = X(cx - 0.6), hy = Y(cy - 3.6);
+    P.elipse(hx, hy + 2.5, 6.5, 1.8, hex('#141014'));
+    P.elipse(hx, hy, 3.6, 3, hex('#141014'));
+    P.elipse(hx - 1, hy - 1, 1.6, 1, hex('#3a3040'));
+    for (let k = -6; k <= 6; k += 2) P.set(hx + k, hy + 4.2, hex('#e8e4f0'));
+    P.elipse(hx + 4, hy - 0.5, 2.4, 2.2, hex('#e04a5a'));
+    P.elipse(hx + 4, hy - 0.5, 1, 1, hex('#ffb0b8'));
+    P.set(hx + 6, hy + 1.5, hex('#3e6a2c')); P.set(hx + 7, hy + 2, hex('#3e6a2c'));
+    for (let k = 0; k < 7; k++) P.set(X(cx - 3.6 + k * 0.55), Y(cy + 2.2 + Math.sin(k / 6 * Math.PI) * 0.7), hex('#f2ece0'));
   }
   P.contorno(hex('#0e0a10'));
   return P.lienzo();
@@ -410,7 +415,7 @@ Object.assign(Juego, {
   },
 
   // Doña Ochopatas: espera sentada en su tela, en el patio de la capilla. Despierta, anda despacio, avisa su mordisco
-  // con un aro rojo, escupe tres bolas de tela que dejan el suelo pegajoso y, al perder vida, llama a sus crías.
+  // con un aro rojo, escupe tres bolas de tela que dejan el suelo pegajoso y, a media vida, llama a sus crías.
   actualizarOchopatas(e, dt, H) {
     const J = this.J, { andar, golpe, lejos, mirar, vivo, d, dx, dy } = H;
     e.cdTela = (e.cdTela ?? 3) - dt;
@@ -426,8 +431,8 @@ Object.assign(Juego, {
         return true;
       case 'persiguiendo': {
         if (lejos()) return true;
-        // a dos tercios y a un tercio de su vida, llama a sus crías
-        const crias = e.vida < e.vidaMax * 0.34 ? 2 : e.vida < e.vidaMax * 0.67 ? 1 : 0;
+        // a media vida, llama a sus crías
+        const crias = e.vida < e.vidaMax * 0.5 ? 1 : 0;
         if ((e.crias || 0) < crias) { e.crias = (e.crias || 0) + 1; e.estado = 'llamando'; e.t = 0; Sonido.sonar('chillido', e.x, e.y); return true; }
         if (d <= 2.0 + J.r && e.cdAtaque <= 0) { e.estado = 'preparando'; e.t = 0; Sonido.sonar('alzar', e.x, e.y); return true; }
         if (e.cdTela <= 0 && d > 2.6 && d < 8) { e.estado = 'apuntando'; e.t = 0; mirar(); return true; }
@@ -480,7 +485,8 @@ Object.assign(Juego, {
   // se descuelga de su hilo.
   emergerBosque(e) {
     if (e.tipo === 'lobo') {
-      if (!e.nido.aullo) { e.nido.aullo = true; e.aulla = true; Sonido.sonar('aullido', e.x, e.y); setTimeout(() => { e.nido.aullo = false; }, 4000); }
+      // el primero de la manada en levantarse aúlla (una vez cada pocos segundos, aunque se despierten a la vez)
+      if (!(this.tiempo - (e.nido.tAullo ?? -99) < 4)) { e.nido.tAullo = this.tiempo; e.aulla = true; Sonido.sonar('aullido', e.x, e.y); }
       this.rafaga(e.x, e.y, 6, ['#3a2a4a', '#7a3fb0', '#5a4a6a'], { vmin: 0.3, vmax: 1, vzmin: 5, vzmax: 20, z: 4, tmin: 0.4, tmax: 0.8 });
     } else if (e.tipo === 'bandido') {
       Sonido.sonar('levantarse', e.x, e.y);

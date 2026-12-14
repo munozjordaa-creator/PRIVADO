@@ -97,7 +97,8 @@ Object.assign(Juego, {
   nuevaArma(nivel, fam) {
     fam = fam || elegirPeso(PESO_FAMILIA);
     const F = FAMILIAS[fam], it = { fam, base: F.nombre, nivel, dano: Math.max(1, Math.round(BAL.danoArma(nivel) * F.mult * azarEntre(0.9, 1.1))) };
-    if (fam === 'espada' && nivel >= 4 && Math.random() < 0.5) { it.base = 'Sable de contrabandista'; it.capa = 'sable'; }
+    if (nivel >= 10 && ARMAS_HIERRO[fam]) [it.base, it.g] = ARMAS_HIERRO[fam];
+    else if (fam === 'espada' && nivel >= 4 && Math.random() < 0.5) { it.base = 'Sable de contrabandista'; it.capa = 'sable'; }
     return it;
   },
   // La pieza: a menudo la mejor que permite el nivel (cuero, luego hierro viejo); si no, otra de las que caben.
@@ -114,7 +115,7 @@ Object.assign(Juego, {
   },
   nombrar(it, clase) {
     if (it.rareza === 'comun') return it.base;
-    if (it.rareza === 'magico') return it.base + ' ' + AFIJOS[it.afijos[0].id].adj[GENERO[this.base(it).g] || 0];
+    if (it.rareza === 'magico') return it.base + ' ' + AFIJOS[it.afijos[0].id].adj[GENERO[it.g || this.base(it).g] || 0];
     if (it.rareza === 'raro') {
       const lista = clase === 'arma' ? NOMBRES_RARO.arma : clase === 'amuleto' || clase === 'anillo' ? NOMBRES_RARO.joya : NOMBRES_RARO.armadura;
       return elegirDe(lista) + ' ' + elegirDe(NOMBRES_RARO.final);

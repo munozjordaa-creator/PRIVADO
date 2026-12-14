@@ -15,10 +15,12 @@ const TEMAS = {
   cuevas: { archivo: 'musica/cuevas.mp3', titulo: "Siren's Call", autor: 'leohpaz', licencia: 'CC BY 4.0',
     donde: 'Cuevas marinas', pagina: 'opengameart.org/content/ocean-music-pack' },
   cuevas_pelea: { archivo: 'musica/cuevas_pelea.mp3', titulo: 'The Kraken', autor: 'leohpaz', licencia: 'CC BY 4.0',
-    donde: 'Peleas en las cuevas', pagina: 'opengameart.org/content/ocean-music-pack' },
+    donde: 'Peleas en las cuevas y en el bosque', pagina: 'opengameart.org/content/ocean-music-pack' },
   capitan: { archivo: 'musica/capitan.mp3', titulo: 'Blackmoor Tides', autor: 'Matthew Pablo', web: 'matthewpablo.com', licencia: 'CC BY 3.0',
     donde: 'El Capitán Ahogado', pagina: 'opengameart.org/content/blackmoor-tides-epic-pirate-battle-theme' },
 };
+// Los sitios sin música propia todavía y el tema de pelea que toman prestado.
+const PELEA_PRESTADA = { bosque: 'cuevas_pelea' };
 // El volumen de la música en cada nivel de las opciones: no, baja, media y alta.
 const NIVEL_MUSICA = [0, 0.18, 0.33, 0.52];
 // Lo que hacen los enemigos cuando hay pelea: despertar, venir a por ti, apuntar o atacar.
@@ -76,7 +78,9 @@ const Musica = {
     if (capitan && capitan.estado === 'muriendo' && !capitan.cerrado) return null;
     if (Juego.jefeActivo()) return 'capitan';
     const z = Mundo.id;
-    if (!TEMAS[z]) return null;
+    // el bosque aún no tiene temas propios: de paseo se oyen las hojas y los pájaros, y en las peleas, los tambores
+    // de las cuevas
+    if (!TEMAS[z]) return PELEA_PRESTADA[z] && this.hayPelea() ? PELEA_PRESTADA[z] : null;
     return TEMAS[z + '_pelea'] && this.hayPelea() ? z + '_pelea' : z;
   },
   // Hay pelea si acabas de golpear o de recibir un golpe, o si algún enemigo cercano viene a por ti. Dura unos

@@ -480,7 +480,7 @@ Object.assign(UI, {
       Fuente.dibujar(ctx, a, px + 20, y, '#9a8ab0');
       Fuente.dibujar(ctx, b, px + pw - 20, y, '#ffe9a8', null, 1, 'd');
     });
-    const pie = 'La historia sigue en el Bosque de Robledo: llegará en la próxima fase. Mientras, puedes seguir por la Costa: Anselmo tiene encargos y las cuevas cambian cada vez.';
+    const pie = 'La historia sigue en el Bosque de Robledo: la luz del faro ya llega al Camino Real, que sale de Calanieve entre los pinos. Y en la Costa, Anselmo tiene encargos y las cuevas cambian cada vez.';
     Fuente.envolver(pie, pw - 24).slice(0, 3).forEach((l, i) => Fuente.dibujar(ctx, l, W / 2, py + 124 + i * 10, '#b8a8c8', null, 1, 'c'));
     z.seguirFin = this.boton(ctx, Math.round(W / 2 - 60), py + ph - 26, 120, 'Seguir jugando', 'si', 18);
   },

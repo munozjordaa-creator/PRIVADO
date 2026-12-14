@@ -3,7 +3,7 @@
    regiones para viajar entre balizas. Las regiones que aún no se pueden visitar siguen bajo la Bruma.
    Se suma a la interfaz (UI) de interfaz.js. */
 
-const NOMBRE_MAPA = { calanieve: 'Calanieve', costa: 'La Costa', cuevas: 'Cuevas marinas' };
+const NOMBRE_MAPA = { calanieve: 'Calanieve', costa: 'La Costa', cuevas: 'Cuevas marinas', bosque: 'Bosque de Robledo', robledo: 'Robledo' };
 
 // Ruido suave para las costas y las manchas del mapa dibujado.
 function ruidoCarta(x, y, s) {
@@ -30,6 +30,7 @@ const Carta = {
     calanieve: { a: [0.335, 0.40], b: [0.335, 0.40], nombre: [0.335, 0.33] },
     costa: { a: [0.365, 0.53], b: [0.43, 0.71], nombre: [0.47, 0.62] },
     cuevas: { a: [0.47, 0.785], b: [0.535, 0.80], nombre: [0.51, 0.74] },
+    bosque: { a: [0.43, 0.355], b: [0.63, 0.25], nombre: [0.55, 0.19] },
   },
   costaX(t) { return 0.27 + 0.045 * Math.sin(t * 6.5 + 1) + 0.02 * Math.sin(t * 17 + 3); },
   surY(s) { return 0.865 + 0.035 * Math.sin(s * 8 + 2) + 0.015 * Math.sin(s * 23); },
@@ -229,15 +230,18 @@ Object.assign(UI, {
     Fuente.dibujar(ctx, 'La luz del faro une las balizas encendidas', px + 52, py + 7, '#8a8098');
     this.cerrarX(ctx, px, py, pw);
     const mx = px + 6, my = py + 20, mw = pw - 12, mh = ph - 48;
-    ctx.drawImage(Carta.lienzo(mw, mh, ['costa']), mx, my);
+    // el bosque se destapa cuando la luz del faro llega al Camino Real
+    const bosque = Juego.caminoAbierto('bosque');
+    ctx.drawImage(Carta.lienzo(mw, mh, bosque ? ['costa', 'robledo'] : ['costa']), mx, my);
     const P = (s, q) => [Math.round(mx + s * mw), Math.round(my + q * mh)];
-    // los nombres de las regiones (las cerradas, en lila sobre la Bruma)
+    // los nombres de las regiones (las cerradas, en lila sobre la Bruma); el del bosque, si aún no has ido
     for (const R of Carta.REGIONES) {
       if (R.id === 'costa') continue;
+      const abierta = R.id === 'robledo' && bosque;
+      if (abierta && this.viajes.some(m => m.id === 'bosque')) continue;
       const [a, b] = P(R.lx, R.ly);
-      Fuente.dibujar(ctx, R.nombre, a, b - 4, '#e8dcf8', '#3a2448', 1, 'c');
-      const pista = R.id === 'robledo' && Juego.jefes.capitan ? 'La brújula señala aquí' : 'Bajo la Bruma';
-      Fuente.dibujar(ctx, pista, a, b + 7, R.id === 'robledo' && Juego.jefes.capitan ? '#ffe07a' : '#b8a0d8', '#2a1a38', 1, 'c');
+      Fuente.dibujar(ctx, R.nombre, a, b - 4, abierta ? '#4a2a14' : '#e8dcf8', abierta ? '#f2e6c4' : '#3a2448', 1, 'c');
+      Fuente.dibujar(ctx, abierta ? 'La brújula señala aquí' : 'Bajo la Bruma', a, b + 7, abierta ? '#8a5a14' : '#b8a0d8', abierta ? '#f2e6c4' : '#2a1a38', 1, 'c');
     }
     // los lugares de la Costa y sus balizas, repartidas por su tramo
     z.viajes = [];

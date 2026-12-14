@@ -194,9 +194,11 @@ const BAL = {
   // La tabla del capítulo 15, por la dureza que se ajustó al jugar la porción entera (fase 2f): los enemigos de los
   // niveles 1 y 2 quedan como en la tabla, para aprender a jugar, y desde el nivel 6 aguantan un 25 % más y pegan un
   // 30 % más.
-  vidaEnemigo: n => Math.round(BAL.dureza(n, 0.25) * interpolar([[1, 35], [10, 160], [20, 350], [30, 570], [40, 840], [50, 1150], [60, 1500]], n)),
-  golpeEnemigo: n => Math.round(BAL.dureza(n, 0.3) * interpolar([[1, 9], [10, 20], [20, 32], [30, 44], [40, 56], [50, 68], [60, 80]], n)),
-  dureza: (n, extra) => 1 + extra * Math.max(0, Math.min(1, (n - 2) / 4)),
+  // Y desde el nivel 11 (el Bosque de Robledo, fase 3a), hasta un 20 % más de vida y un 15 % más de golpe: cada
+  // región aprieta un poco más, y al llegar al bosque el héroe ya lleva legendarios y objetos raros.
+  vidaEnemigo: n => Math.round(BAL.dureza(n, 0.25, 0.2) * interpolar([[1, 35], [10, 160], [20, 350], [30, 570], [40, 840], [50, 1150], [60, 1500]], n)),
+  golpeEnemigo: n => Math.round(BAL.dureza(n, 0.3, 0.15) * interpolar([[1, 9], [10, 20], [20, 32], [30, 44], [40, 56], [50, 68], [60, 80]], n)),
+  dureza: (n, extra, extra2 = 0) => 1 + extra * Math.max(0, Math.min(1, (n - 2) / 4)) + extra2 * Math.max(0, Math.min(1, (n - 10) / 3)),
   xpEnemigo: n => 5 * Math.pow(n, 1.2),
   xpNivel: n => Math.round(100 * Math.pow(n, 1.5)),
   vidaMax: (nivel, vida) => 50 + 10 * nivel + 5 * vida,
@@ -271,6 +273,26 @@ const PIEZAS = {
   escudoHierro: { hueco: 'mano', clase: 'escudo', nombre: 'Escudo de hierro viejo', g: 'm', nivel: 7, def: 1.6, capa: 'escudoHierro', mat: 'hierro', icono: 'escudo', arte: true },
   farolAceite: { hueco: 'mano', clase: 'farol', nombre: 'Farol de aceite', g: 'm', nivel: 1, luz: 1, capa: 'farol', icono: 'farol', arte: true },
   farolBarco: { hueco: 'mano', clase: 'farol', nombre: 'Farol de barco', g: 'm', nivel: 6, luz: 1.4, capa: 'farol', icono: 'farolBarco', arte: true },
+  // las del Bosque de Robledo (capítulo 7: hierro, niveles 10 a 20), y la ropa de los cazadores del bosque
+  capuchaCazador: { hueco: 'cabeza', nombre: 'Capucha de cazador', g: 'f', nivel: 10, def: 0.9, capa: 'capucha', mat: 'lanaVerde', icono: 'capucha' },
+  yelmo: { hueco: 'cabeza', nombre: 'Yelmo de hierro', g: 'm', nivel: 12, def: 1.0, capa: 'casco', mat: 'hierroForjado', icono: 'casco' },
+  hombrerasForjadas: { hueco: 'hombros', nombre: 'Hombreras de hierro', g: 'fp', nivel: 12, def: 0.75, capa: 'hombreras', mat: 'hierroForjado', icono: 'hombreras' },
+  jubon: { hueco: 'pecho', nombre: 'Jubón de cazador', g: 'm', nivel: 10, def: 1.4, capa: 'chaleco', mat: 'cueroCurtido', icono: 'chaleco' },
+  cotaMalla: { hueco: 'pecho', nombre: 'Cota de malla', g: 'f', nivel: 13, def: 1.65, capa: 'cota', mat: 'hierroForjado', icono: 'cota' },
+  capaCazador: { hueco: 'capa', nombre: 'Capa de cazador', g: 'f', nivel: 10, def: 0.6, capa: 'capa', mat: 'lanaVerde', icono: 'capa' },
+  guanteletes: { hueco: 'guantes', nombre: 'Guanteletes de hierro', g: 'mp', nivel: 13, def: 0.7, capa: 'manoplas', mat: 'hierroForjado', icono: 'manoplas' },
+  cinturonCazador: { hueco: 'cinturon', nombre: 'Cinturón de cazador', g: 'm', nivel: 11, def: 0.5, capa: 'cinturon', mat: 'cueroCurtido', icono: 'cinturon' },
+  grebasForjadas: { hueco: 'pantalones', nombre: 'Grebas de hierro', g: 'fp', nivel: 13, def: 1.15, capa: 'grebas', mat: 'hierroForjado', icono: 'grebas' },
+  botasHierro: { hueco: 'botas', nombre: 'Botas de hierro', g: 'fp', nivel: 12, def: 0.8, capa: 'claveteadas', mat: 'hierroForjado', icono: 'botas' },
+  colmilloLobo: { hueco: 'amuleto', nombre: 'Colmillo de lobo', g: 'm', nivel: 11, mat: 'hueso', icono: 'diente' },
+  anilloHierro: { hueco: 'anillo', nombre: 'Anillo de hierro', g: 'm', nivel: 10, mat: 'hierroForjado', icono: 'anillo' },
+  escudoForjado: { hueco: 'mano', clase: 'escudo', nombre: 'Escudo de hierro', g: 'm', nivel: 12, def: 1.9, capa: 'escudoHierro', mat: 'hierroForjado', icono: 'escudo', arte: true },
+  farolHierro: { hueco: 'mano', clase: 'farol', nombre: 'Farol de hierro', g: 'm', nivel: 12, luz: 1.8, capa: 'farol', icono: 'farol', arte: true },
+};
+// Desde el nivel 10, las armas ya son de hierro bueno (el material del Bosque de Robledo): nombre y género.
+const ARMAS_HIERRO = {
+  espada: ['Espada de hierro', 'f'], daga: ['Daga de hierro', 'f'], hacha: ['Hacha de hierro', 'f'], arpon: ['Lanza de hierro', 'f'],
+  ballesta: ['Ballesta de hierro', 'f'],
 };
 // Qué sale cuando cae algo: un arma de cada tres; el resto, armaduras y joyas.
 const PESO_CLASE = [['arma', 30], ['escudo', 6], ['farol', 4], ['cabeza', 7], ['hombros', 5], ['pecho', 8], ['capa', 5], ['guantes', 6],
@@ -340,9 +362,9 @@ const TIPOS_ENEMIGO = {
   contrabandista: { nombre: 'Contrabandista poseído', vida: 0.9, dano: 1, xp: 1.3, r: 0.3, rElite: 0.34 },
   capitan: { nombre: 'El Capitán Ahogado', vida: 50, dano: 2.2, xp: 20, r: 0.72, rElite: 0.72 },
   // los del Bosque de Robledo (fase 3a): se mueven y atacan a su manera (bosque.js)
-  lobo: { nombre: 'Lobo de sombra', vida: 0.85, dano: 0.95, xp: 1, r: 0.34, rElite: 0.4, bosque: true },
-  bandido: { nombre: 'Bandido poseído', vida: 1.1, dano: 1.15, xp: 1.2, r: 0.3, rElite: 0.34, bosque: true },
-  arana: { nombre: 'Araña gigante', vida: 0.75, dano: 0.85, xp: 1, r: 0.3, rElite: 0.36, bosque: true },
+  lobo: { nombre: 'Lobo de sombra', vida: 1.4, dano: 1.1, xp: 1.3, r: 0.34, rElite: 0.4, bosque: true },
+  bandido: { nombre: 'Bandido poseído', vida: 1.7, dano: 1.3, xp: 1.5, r: 0.3, rElite: 0.34, bosque: true },
+  arana: { nombre: 'Araña gigante', vida: 1.2, dano: 0.95, xp: 1.2, r: 0.3, rElite: 0.36, bosque: true },
 };
 const ELITES = {
   cangrejo: ['Pinzas Negras', 'Caparazón de Niebla', 'Tenaza Vieja', 'Ojos de Bruma', 'el Rompecascos', 'Garra Sombría'],
@@ -357,7 +379,7 @@ const ELITES = {
 const UNICOS = {
   pinzas: { nombre: 'Pinzas de Hierro', tipo: 'cangrejo', nivel: 7, vida: 12, dano: 2.4, xp: 8, r: 0.62,
     lema: 'Monstruo único', mapa: 'costa', cae: 'El camino a las cuevas queda libre' },
-  ochopatas: { nombre: 'Doña Ochopatas', tipo: 'arana', nivel: 14, vida: 13, dano: 2.2, xp: 8, r: 0.66,
+  ochopatas: { nombre: 'Doña Ochopatas', tipo: 'arana', nivel: 13, vida: 8, dano: 1.7, xp: 8, r: 0.66,
     lema: 'Monstruo único', mapa: 'bosque', cae: 'Las ruinas quedan libres' },
 };
 const MODS_ELITE = {
@@ -384,14 +406,14 @@ const MISIONES = [
   { id: 'capitan', texto: 'Derrota al Capitán Ahogado en su barco', meta: 1, tipo: 'jefe', dato: 'capitan', xp: 1000, doblones: 300 },
   { id: 'brujula', texto: 'Lleva la brújula de Miguel a la abuela', meta: 1, tipo: 'hablar', dato: 'abuela', xp: 300, doblones: 150 },
   // El Bosque de Robledo (fase 3a). mapa: dónde se cumple (si no lo dice, en la Costa).
-  { id: 'bosque', texto: 'Sigue la brújula por el Camino Real hasta el Bosque de Robledo', meta: 1, tipo: 'llegar', dato: 'bosque', xp: 400, doblones: 60 },
-  { id: 'lobos', texto: 'Caza lobos de sombra junto al Camino Real', meta: 12, tipo: 'matar', dato: 'lobo', mapa: 'bosque', xp: 1500, doblones: 120, arma: true },
-  { id: 'bartolo', texto: 'Habla con el cazatesoros del campamento', meta: 1, tipo: 'hablar', dato: 'bartolo', mapa: 'bosque', xp: 300, doblones: 0 },
-  { id: 'aserradero', texto: 'Echa a los bandidos del aserradero abandonado', meta: 10, tipo: 'matar', dato: 'bandido', mapa: 'bosque', xp: 2000, doblones: 180, pieza: 'pecho' },
-  { id: 'balizasBosque', texto: 'Enciende las balizas del aserradero y de las ruinas', meta: 2, tipo: 'baliza', dato: 'bosque', mapa: 'bosque', xp: 1500, doblones: 150 },
-  { id: 'ochopatas', texto: 'Vence a Doña Ochopatas en las ruinas', meta: 1, tipo: 'unico', dato: 'ochopatas', mapa: 'bosque', xp: 3000, doblones: 300 },
-  { id: 'cementerio', texto: 'Enciende la baliza del cementerio viejo y despeja la Bruma', meta: 1, tipo: 'despejar', dato: 'bosque', mapa: 'bosque', xp: 2000, doblones: 200 },
-  { id: 'robledo', texto: 'Sigue el Camino Real hasta las puertas de Robledo', meta: 1, tipo: 'llegar', dato: 'robledo', mapa: 'bosque', xp: 1000, doblones: 100 },
+  { id: 'bosque', texto: 'Sigue la brújula por el Camino Real hasta el Bosque de Robledo', meta: 1, tipo: 'llegar', dato: 'bosque', xp: 300, doblones: 60 },
+  { id: 'lobos', texto: 'Caza lobos de sombra junto al Camino Real', meta: 15, tipo: 'matar', dato: 'lobo', mapa: 'bosque', xp: 900, doblones: 120, arma: true },
+  { id: 'bartolo', texto: 'Habla con el cazatesoros del campamento', meta: 1, tipo: 'hablar', dato: 'bartolo', mapa: 'bosque', xp: 200, doblones: 0 },
+  { id: 'aserradero', texto: 'Echa a los bandidos del aserradero abandonado', meta: 12, tipo: 'matar', dato: 'bandido', mapa: 'bosque', xp: 1200, doblones: 180, pieza: 'pecho' },
+  { id: 'balizasBosque', texto: 'Enciende las balizas del aserradero y de las ruinas', meta: 2, tipo: 'baliza', dato: 'bosque', mapa: 'bosque', xp: 900, doblones: 150 },
+  { id: 'ochopatas', texto: 'Vence a Doña Ochopatas en las ruinas', meta: 1, tipo: 'unico', dato: 'ochopatas', mapa: 'bosque', xp: 2000, doblones: 300 },
+  { id: 'cementerio', texto: 'Enciende la baliza del cementerio viejo y despeja la Bruma', meta: 1, tipo: 'despejar', dato: 'bosque', mapa: 'bosque', xp: 1200, doblones: 200 },
+  { id: 'robledo', texto: 'Sigue el Camino Real hasta las puertas de Robledo', meta: 1, tipo: 'llegar', dato: 'robledo', mapa: 'bosque', xp: 600, doblones: 100 },
 ];
 // Las misiones de las partidas guardadas hasta la versión 5 (se guardaba su número, no su nombre).
 const MISIONES_V5 = ['abuela', 'costa', 'cangrejos', 'balizas', 'elites', 'taberna', 'cuevas', 'capitan', 'brujula'];

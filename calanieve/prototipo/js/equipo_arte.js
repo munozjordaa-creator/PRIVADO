@@ -31,6 +31,10 @@ const MATERIAL = {
   cobre: { 1: '#c87a40', 2: '#8a4a22', 3: '#f0a060', 4: '#5a3018' },
   laton: { 1: '#e8c050', 2: '#a87a20', 3: '#fff0a0', 4: '#5a3a10' },
   fugitivo: { 1: '#3a3040', 2: '#221c28', 3: '#5a4a6a', 4: '#a66ad8' },
+  // los del Bosque de Robledo (niveles 10 a 20): hierro bien forjado, sin óxido; lana verde y cuero curtido de cazador
+  hierroForjado: { 1: '#a4acb8', 2: '#666e7c', 3: '#e0e5ec', 4: '#3a3e48' },
+  lanaVerde: { 1: '#3e6a3a', 2: '#2a4a28', 3: '#5a8a4a', 4: '#c8b080' },
+  cueroCurtido: { 1: '#6a3a24', 2: '#442416', 3: '#8a5434', 4: '#c3c8d0' },
 };
 
 // El cuerpo (siempre debajo): pelo, cara y barba, la camiseta de tirantes y los calzones largos de lana.

@@ -216,6 +216,8 @@ const Sonido = {
     A.rumor = capa(this.marron, 'lowpass', 140, 0.7, 1);
     // la lluvia de la tormenta (solo suena en la escena de la noche de la tormenta)
     A.lluvia = capa(this.ruido, 'highpass', 2600, 0.5, 1);
+    // el rumor de las hojas del bosque, que sube con las rachas de viento
+    A.hojas = capa(this.ruido, 'bandpass', 3400, 0.7, 0.5);
     // el silbido del viento sube y baja despacio
     const lfo = c.createOscillator(), lg = c.createGain();
     lfo.frequency.value = 0.045;
@@ -224,18 +226,22 @@ const Sonido = {
     lg.connect(A.viento.f.frequency);
     lfo.start();
     const t = c.currentTime;
-    Object.assign(A, { ola: t + 0.3, racha: t + 2, gaviota: t + 4, gota: t + 1, susurro: t + 3, fuerza: {} });
+    Object.assign(A, { ola: t + 0.3, racha: t + 2, gaviota: t + 4, gota: t + 1, susurro: t + 3, pajaro: t + 2, fuerza: {} });
   },
   // Cada fotograma: cuánto mar, viento, gaviotas, gotas y Bruma hay donde estás.
   actualizar() {
     const c = this.ctx, A = this.amb;
     if (!c || !A || c.state !== 'running' || !this.activo) return;
-    const t = c.currentTime, F = { mar: 0.8, viento: 0.4, rumor: 0, gaviotas: 0.5, gotas: 0, susurro: 0, lluvia: 0 };
+    const t = c.currentTime, F = { mar: 0.8, viento: 0.4, rumor: 0, gaviotas: 0.5, gotas: 0, susurro: 0, lluvia: 0, hojas: 0, pajaros: 0 };
     if (typeof Principal !== 'undefined' && Principal.estado === 'juego' && Mundo.mapa && Juego.J) {
       const J = Juego.J;
       if (Mundo.seguro) Object.assign(F, { mar: 0.6, viento: 0.7, gaviotas: 0.6 });
       else if (Mundo.mapa.oscuro) Object.assign(F, { mar: 0.3, viento: 0.15, rumor: 1, gaviotas: 0, gotas: 1, susurro: this.oscuridad(J) });
-      else {
+      else if (Mundo.mapa.ambiente === 'bosque') {
+        // en el bosque no se oye el mar: hojas, pájaros y, en la Bruma del cementerio, susurros
+        const b = Mundo.intensidadBruma((J.x - J.y) * 16);
+        Object.assign(F, { mar: 0, viento: 0.3 + 0.3 * b, gaviotas: 0, hojas: 1 - 0.4 * b, pajaros: 0.85 * (1 - b), susurro: b });
+      } else {
         // en la Costa, la Bruma: cuanto más dentro, más susurros, más viento y menos gaviotas
         const b = Mundo.intensidadBruma((J.x - J.y) * 16);
         Object.assign(F, { mar: 1, viento: 0.45 + 0.35 * b, gaviotas: 0.8 * (1 - b), susurro: b });
@@ -254,11 +260,16 @@ const Sonido = {
     pon('viento', A.viento, F.viento * 0.115);
     pon('rumor', A.rumor, F.rumor * 0.045);
     pon('lluvia', A.lluvia, F.lluvia * 0.035);
+    pon('hojas', A.hojas, F.hojas * 0.022);
     if (t >= A.ola) A.ola = t + this.ola() * (0.75 + Math.random() * 0.35);
     if (t >= A.racha) { this.racha(); A.racha = t + 3 + Math.random() * 6; }
     if (t >= A.gaviota) {
       if (Math.random() < F.gaviotas) this.gaviota(0.02 + Math.random() * 0.025, Math.random() * 1.6 - 0.8);
       A.gaviota = t + 6 + Math.random() * 12;
+    }
+    if (t >= A.pajaro) {
+      if (Math.random() < F.pajaros) this.pajaro(0.012 + Math.random() * 0.02, Math.random() * 1.6 - 0.8);
+      A.pajaro = t + 2.5 + Math.random() * 6;
     }
     if (t >= A.gota) {
       if (F.gotas > 0) this.gota(0.04 + Math.random() * 0.06, Math.random() * 1.6 - 0.8);
@@ -291,11 +302,13 @@ const Sonido = {
     return sube + baja;
   },
   racha() {
-    const t = this.ctx.currentTime, g = this.amb.viento.g.gain, sube = 1.5 + Math.random() * 2.5;
-    g.cancelScheduledValues(t);
-    g.setValueAtTime(g.value, t);
-    g.linearRampToValueAtTime(0.45 + Math.random() * 0.55, t + sube);
-    g.linearRampToValueAtTime(0.25 + Math.random() * 0.2, t + sube + 2 + Math.random() * 3);
+    const t = this.ctx.currentTime, sube = 1.5 + Math.random() * 2.5, pico = 0.45 + Math.random() * 0.55, dura = 2 + Math.random() * 3;
+    for (const g of [this.amb.viento.g.gain, this.amb.hojas.g.gain]) {
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(g.value, t);
+      g.linearRampToValueAtTime(pico, t + sube);
+      g.linearRampToValueAtTime(0.25 + Math.random() * 0.2, t + sube + dura);
+    }
   },
   // Gaviotas a lo lejos: dos a cuatro chillidos que suben y caen.
   gaviota(vol, pan) {
@@ -316,6 +329,25 @@ const Sonido = {
       o.connect(f); f.connect(g); g.connect(out);
       o.start(t);
       o.stop(t + d + 0.05);
+    }
+  },
+  // Un pájaro del bosque: unos trinos cortos y agudos, cada uno con su subida.
+  pajaro(vol, pan) {
+    const c = this.ctx, out = this.salida(vol, pan), n = 2 + Math.floor(Math.random() * 5), base = 2600 + Math.random() * 1400;
+    const forma = Math.random();
+    for (let i = 0; i < n; i++) {
+      const t = c.currentTime + 0.05 + i * (0.09 + Math.random() * 0.05), d = 0.05 + Math.random() * 0.04;
+      const o = c.createOscillator(), g = c.createGain(), f0 = base * (forma < 0.5 ? 1 - i * 0.04 : 1 + (i % 2) * 0.12);
+      o.type = 'sine';
+      o.frequency.setValueAtTime(f0 * 0.75, t);
+      o.frequency.exponentialRampToValueAtTime(f0 * 1.15, t + d * 0.6);
+      o.frequency.exponentialRampToValueAtTime(f0, t + d);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(1, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g); g.connect(out);
+      o.start(t);
+      o.stop(t + d + 0.03);
     }
   },
   // Una gota en una cueva: un «plic» que sube de tono, con eco.

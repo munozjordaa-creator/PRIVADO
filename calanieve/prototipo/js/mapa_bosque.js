@@ -25,18 +25,18 @@ const BOSQUE = {
   limiteBruma: 380,
   // nidos: u, v (o 'asr' y su sitio respecto al aserradero), tipo, niveles y cuántos salen
   nidos: [
-    [-700, 640, 'lobo', [10, 10], [3, 4]], [-610, 852, 'lobo', [10, 11], [3, 4]], [-500, 572, 'lobo', [10, 11], [3, 4]],
-    [-312, 540, 'bandido', [11, 11], [2, 3]], [-410, 430, 'lobo', [11, 12], [3, 4]],
-    ['asr', -96, 34, 'bandido', [12, 12], [3, 3]], ['asr', -10, -84, 'bandido', [12, 13], [2, 3]], ['asr', -160, -40, 'bandido', [12, 13], [3, 3]],
-    [178, 700, 'arana', [13, 13], [3, 4]], [400, 770, 'arana', [13, 14], [3, 4]], [170, 884, 'arana', [13, 14], [3, 4]],
-    [470, 626, 'lobo', [13, 13], [3, 4]],
-    [534, 336, 'lobo', [14, 14], [3, 4]], [770, 232, 'arana', [14, 15], [3, 4]], [806, 380, 'lobo', [14, 15], [3, 4]],
-    [744, 584, 'bandido', [14, 15], [2, 3]],
+    [-700, 640, 'lobo', [10, 10], [3, 4]], [-610, 852, 'lobo', [10, 10], [3, 4]], [-500, 572, 'lobo', [10, 11], [3, 4]],
+    [-312, 540, 'bandido', [10, 11], [2, 3]], [-410, 430, 'lobo', [11, 11], [3, 4]],
+    ['asr', -96, 34, 'bandido', [11, 12], [3, 3]], ['asr', -10, -84, 'bandido', [11, 12], [2, 3]], ['asr', -160, -40, 'bandido', [12, 12], [3, 3]],
+    [178, 700, 'arana', [12, 12], [3, 4]], [400, 770, 'arana', [12, 13], [3, 4]], [170, 884, 'arana', [12, 13], [3, 4]],
+    [470, 626, 'lobo', [12, 13], [3, 4]],
+    [534, 336, 'lobo', [13, 13], [3, 4]], [770, 232, 'arana', [13, 14], [3, 4]], [806, 380, 'lobo', [13, 14], [3, 4]],
+    [744, 584, 'bandido', [14, 14], [2, 3]],
   ],
 };
 
 // Distancia de un punto (u, v) a una línea quebrada, medida como en el mundo (v cuenta el doble): unos 22 por baldosa.
-function distPolilinea(pts, u, v) {
+function distCamino(pts, u, v) {
   let md = Infinity;
   for (let i = 1; i < pts.length; i++) {
     const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
@@ -63,7 +63,7 @@ const COLB = {
 Mapas.registrar('bosque', () => {
   MW = 2000; MH = 1000; OX = 1000;
   const m = Object.assign({
-    nombre: 'Bosque de Robledo', lema: 'Lobos, bandidos y arañas · niveles 10 a 15', MW, MH, OX, RW: MW / REJ, RH: MH / REJ,
+    nombre: 'Bosque de Robledo', lema: 'Lobos, bandidos y arañas · niveles 10 a 14', MW, MH, OX, RW: MW / REJ, RH: MH / REJ,
     seguro: false, bruma: true, arriba: true, orillaU: new Float32Array(MW).fill(-1), arroyoV: new Float32Array(MH),
     decor: [], balizas: [], nidos: [], chispas: [], jirones: [], npcs: [], luces: [], humos: [], salidas: [], entradas: {}, carteles: [],
     limiteBruma: BOSQUE.limiteBruma, limiteBrumaObjetivo: BOSQUE.limiteBruma, faro: null,
@@ -79,8 +79,9 @@ const GenBosque = {
   // Dónde se puede andar: el camino y sus orillas, las sendas, los claros y algún calvero al azar. Más de 0: abierto.
   abiertoCalc(u, v) {
     const B = BOSQUE;
-    let o = (68 - distPolilinea(B.camino, u, v)) / 32;
-    for (const s of B.sendas) o = Math.max(o, (44 - distPolilinea(s, u, v)) / 22);
+    let o = (68 - distCamino(B.camino, u, v)) / 32;
+    for (const s of B.sendas) o = Math.max(o, (44 - distCamino(s, u, v)) / 22);
+    for (const s of this.veredas) if (u > s.u0 && u < s.u1 && v > s.v0 && v < s.v1) o = Math.max(o, (34 - distCamino(s, u, v)) / 16);
     for (const [cu, cv, ru, rv] of this.claros) {
       const du = (u - cu) / ru, dv = (v - cv) / rv;
       if (du > 1.4 || du < -1.4 || dv > 1.4 || dv < -1.4) continue;
@@ -111,6 +112,7 @@ const GenBosque = {
       const [u, v] = n[0] === 'asr' ? [a.u + n[1], a.v + n[2]] : n;
       this.claros.push([u, v, 96, 50]);
     }
+    this.trazarVeredas();
     this.campos();
     this.generarSuelo();
     this.generarRejilla();
@@ -128,21 +130,53 @@ const GenBosque = {
     this.limiteBruma = this.limiteBrumaObjetivo = BOSQUE.limiteBruma;
   },
 
+  // Cada claro, unido al camino o a una senda por una vereda (del lado del arroyo en que está): así no queda ningún
+  // nido ni calvero encerrado en la espesura.
+  trazarVeredas() {
+    const B = BOSQUE, rng = generadorSemilla(515), red = [];
+    for (const L of [B.camino, ...B.sendas]) {
+      for (let i = 1; i < L.length; i++) {
+        const [ax, ay] = L[i - 1], [bx, by] = L[i], n = Math.ceil(Math.hypot(bx - ax, by - ay) / 8);
+        for (let k = 0; k <= n; k++) { const u = ax + (bx - ax) * k / n, v = ay + (by - ay) * k / n; red.push([u, v, Math.sign(u - this.arroyo(v))]); }
+      }
+    }
+    this.veredas = [];
+    for (const [cu, cv] of this.claros) {
+      const lado = Math.sign(cu - this.arroyo(cv));
+      let mejor = null, md = Infinity;
+      for (const [u, v, l] of red) {
+        if (l !== lado) continue;
+        const d = Math.hypot(u - cu, (v - cv) * 2);
+        if (d < md) { md = d; mejor = [u, v]; }
+      }
+      if (!mejor || md < 70) continue;
+      const mu = (cu + mejor[0]) / 2 + (rng() - 0.5) * 40, mv = (cv + mejor[1]) / 2 + (rng() - 0.5) * 20;
+      const ver = [[cu, cv], [mu, mv], mejor], us = ver.map(q => q[0]), vs = ver.map(q => q[1]);
+      // su caja, para no medir distancias a las veredas que quedan lejos
+      Object.assign(ver, { u0: Math.min(...us) - 40, u1: Math.max(...us) + 40, v0: Math.min(...vs) - 20, v1: Math.max(...vs) + 20 });
+      this.veredas.push(ver);
+    }
+  },
+
   // ---------------------------------------------------------------- campos (en la rejilla de 4 × 4 píxeles)
   campos() {
     const RW = this.RW, RH = this.RH, B = BOSQUE;
     this.abiertoR = new Float32Array(RW * RH);
     this.caminoR = new Float32Array(RW * RH);
     this.sendaR = new Float32Array(RW * RH);
+    this.veredaR = new Float32Array(RW * RH);
     for (let cy = 0; cy < RH; cy++) {
       const v = cy * REJ + 2;
       for (let cx = 0; cx < RW; cx++) {
         const u = cx * REJ + 2 - OX, k = cy * RW + cx;
         this.abiertoR[k] = this.abiertoCalc(u, v);
-        this.caminoR[k] = distPolilinea(B.camino, u, v);
+        this.caminoR[k] = distCamino(B.camino, u, v);
         let ds = Infinity;
-        for (const s of B.sendas) ds = Math.min(ds, distPolilinea(s, u, v));
+        for (const s of B.sendas) ds = Math.min(ds, distCamino(s, u, v));
         this.sendaR[k] = ds;
+        let dv = Infinity;
+        for (const s of this.veredas) if (u > s.u0 && u < s.u1 && v > s.v0 && v < s.v1) dv = Math.min(dv, distCamino(s, u, v));
+        this.veredaR[k] = dv;
       }
     }
   },
@@ -202,6 +236,9 @@ const GenBosque = {
           if (n4 > 0.66 && t > 0.3) col = mezcla(col, C.sol, Math.min(0.6, (n4 - 0.66) * 4));
           else if (rnd > 0.985 && t > 0.5) col = C.musgo;
           if (O < 0.08) col = mezcla(col, C.espesura[0], 0.45);
+          // las veredas que abren los animales: hierba pisada y algo de tierra
+          const dvr = this.muestra(this.veredaR, gx, gy);
+          if (dvr < 9 + 3 * n4) col = mezcla(col, C.tierra[2], dvr < 5 ? 0.45 : 0.25);
           // las sendas de tierra
           const as = 14 + 4 * (n1 - 0.5);
           if (ds < as + 3) {
@@ -235,14 +272,14 @@ const GenBosque = {
     // dónde cruza el camino el arroyo
     let mejor = null, md = Infinity;
     for (let v = 480; v < 600; v++) {
-      const u = this.arroyo(v), d = distPolilinea(B.camino, u, v);
+      const u = this.arroyo(v), d = distCamino(B.camino, u, v);
       if (d < md) { md = d; mejor = [u, v]; }
     }
     this.cruce = { u: mejor[0], v: mejor[1] };
     const [cu, cv] = mejor;
     for (let gy = Math.round(cv - 30); gy <= cv + 30; gy++) {
       for (let gx = Math.round(cu - 44 + OX); gx <= cu + 44 + OX; gx++) {
-        const u = gx - OX, dc = distPolilinea(B.camino, u, gy), du = Math.abs(u - this.arroyo(gy));
+        const u = gx - OX, dc = distCamino(B.camino, u, gy), du = Math.abs(u - this.arroyo(gy));
         if (du > 36 || dc > 30) continue;
         let c;
         if (dc > 25) c = dc > 28 ? hex('#3e3a34') : hex('#9a968a');
@@ -428,8 +465,8 @@ const GenBosque = {
           const p = tapa ? 0.18 : O > -0.6 ? 0.75 : O > -1.5 ? 0.35 : 0.18;
           if (rng() < p) arbol(uu, vv, false);
         } else if (O < 0.55 && !tapa && rng() < 0.07) {
-          if (distPolilinea(B.camino, uu, vv) > 42 && distPolilinea(B.sendas[0], uu, vv) > 26 && distPolilinea(B.sendas[1], uu, vv) > 26
-            && distPolilinea(B.sendas[2], uu, vv) > 26) arbol(uu, vv, true);
+          if (distCamino(B.camino, uu, vv) > 42 && distCamino(B.sendas[0], uu, vv) > 26 && distCamino(B.sendas[1], uu, vv) > 26
+            && distCamino(B.sendas[2], uu, vv) > 26) arbol(uu, vv, true);
         }
       }
     }
@@ -439,7 +476,7 @@ const GenBosque = {
       for (let k = 0; k < 30; k++) {
         const u = -900 + rng() * 1800, v = 130 + rng() * 780, [x, y] = desproy(u, v);
         if (this.abierto(u, v) < Omin || this.terreno(x, y) < 3 || !lejos(x, y, sep)) continue;
-        if (distPolilinea(B.camino, u, v) < 40 || Math.abs(u - this.arroyo(v)) < 34) continue;
+        if (distCamino(B.camino, u, v) < 40 || Math.abs(u - this.arroyo(v)) < 34) continue;
         return [u, v, x, y];
       }
       return null;
@@ -626,7 +663,7 @@ const GenBosque = {
     const rng = generadorSemilla(91);
     for (let n = 0; n < 700; n++) {
       const gy = Math.floor(rng() * MH), u = this.arroyoV[gy] + (rng() - 0.5) * 22;
-      if (this.enPuente(u, gy, distPolilinea(BOSQUE.camino, u, gy))) continue;
+      if (this.enPuente(u, gy, distCamino(BOSQUE.camino, u, gy))) continue;
       this.chispas.push([Math.round(u + OX), gy, rng() * 6.28, 0.8 + rng() * 1.6]);
     }
   },
