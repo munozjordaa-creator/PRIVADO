@@ -3,7 +3,8 @@
    regiones para viajar entre balizas. Las regiones que aún no se pueden visitar siguen bajo la Bruma.
    Se suma a la interfaz (UI) de interfaz.js. */
 
-const NOMBRE_MAPA = { calanieve: 'Calanieve', costa: 'La Costa', cuevas: 'Cuevas marinas', bosque: 'Bosque de Robledo', robledo: 'Robledo' };
+const NOMBRE_MAPA = { calanieve: 'Calanieve', costa: 'La Costa', cuevas: 'Cuevas marinas', bosque: 'Bosque de Robledo', robledo: 'Robledo',
+  guarida: 'El Robledal Negro' };
 
 // Ruido suave para las costas y las manchas del mapa dibujado.
 function ruidoCarta(x, y, s) {
@@ -21,7 +22,7 @@ const Carta = {
   REGIONES: [
     { id: 'costa', nombre: 'La Costa', x: 0.40, y: 0.60, rx: 0.11, ry: 0.23, lx: 0.47, ly: 0.47 },
     { id: 'robledo', nombre: 'Bosque de Robledo', x: 0.55, y: 0.27, rx: 0.14, ry: 0.17, lx: 0.55, ly: 0.27 },
-    { id: 'cumbres', nombre: 'Cumbres Blancas', x: 0.83, y: 0.21, rx: 0.15, ry: 0.17, lx: 0.83, ly: 0.21 },
+    { id: 'cumbres', nombre: 'Cumbres Blancas', x: 0.83, y: 0.21, rx: 0.15, ry: 0.17, lx: 0.86, ly: 0.17 },
     { id: 'marismas', nombre: 'Las Marismas', x: 0.77, y: 0.66, rx: 0.15, ry: 0.15, lx: 0.77, ly: 0.66 },
     { id: 'isla', nombre: 'Isla del Faro Negro', x: 0.12, y: 0.72, rx: 0.085, ry: 0.13, lx: 0.12, ly: 0.56 },
   ],
@@ -32,6 +33,7 @@ const Carta = {
     cuevas: { a: [0.47, 0.785], b: [0.535, 0.80], nombre: [0.51, 0.74] },
     bosque: { a: [0.43, 0.355], b: [0.63, 0.25], nombre: [0.55, 0.19] },
     robledo: { a: [0.67, 0.315], b: [0.67, 0.315], nombre: [0.67, 0.375] },
+    guarida: { a: [0.71, 0.275], b: [0.745, 0.255], nombre: [0.79, 0.335], dos: true },
   },
   costaX(t) { return 0.27 + 0.045 * Math.sin(t * 6.5 + 1) + 0.02 * Math.sin(t * 17 + 3); },
   surY(s) { return 0.865 + 0.035 * Math.sin(s * 8 + 2) + 0.015 * Math.sin(s * 23); },
@@ -249,8 +251,13 @@ Object.assign(UI, {
     for (const m of this.viajes) {
       const L = Carta.LUGARES[m.id];
       if (!L) continue;
-      const [nx, ny] = P(...L.nombre);
-      Fuente.dibujar(ctx, NOMBRE_MAPA[m.id] || m.nombre, nx, ny - 4, '#4a2a14', '#f2e6c4', 1, 'c');
+      const [nx, ny] = P(...L.nombre), nombre = NOMBRE_MAPA[m.id] || m.nombre;
+      // (los nombres largos, en dos líneas, para que quepan entre los demás)
+      if (L.dos) {
+        const k = nombre.lastIndexOf(' ');
+        Fuente.dibujar(ctx, nombre.slice(0, k), nx, ny - 9, '#4a2a14', '#f2e6c4', 1, 'c');
+        Fuente.dibujar(ctx, nombre.slice(k + 1), nx, ny + 1, '#4a2a14', '#f2e6c4', 1, 'c');
+      } else Fuente.dibujar(ctx, nombre, nx, ny - 4, '#4a2a14', '#f2e6c4', 1, 'c');
       const bs = [...m.balizas].sort((p, q) => p.u - q.u);
       bs.forEach((b, k) => {
         const f = bs.length > 1 ? k / (bs.length - 1) : 0.5, [bx, by] = P(L.a[0] + (L.b[0] - L.a[0]) * f, L.a[1] + (L.b[1] - L.a[1]) * f);

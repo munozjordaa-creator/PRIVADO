@@ -25,7 +25,8 @@ const LOGROS = [
   { id: 'lobos', nombre: 'Aúlla tú', texto: 'Derrota 30 lobos de sombra', meta: 30 },
   { id: 'ochopatas', nombre: 'Ni una pata', texto: 'Vence a Doña Ochopatas' },
   { id: 'robledo', nombre: 'Ábranse las puertas', texto: 'Entra en Robledo' },
-  { id: 'contrabandista', nombre: 'Contrabando completo', texto: 'Ponte el Conjunto del Contrabandista entero' },
+  { id: 'contrabandista', nombre: 'Contrabando completo', texto: 'Ponte el Contrabandista completo' },
+  { id: 'bestia', nombre: 'Lobo viejo', texto: 'Vence a la Bestia de Robledo' },
 ];
 // La copa: dorada si ya lo tienes, gris si no.
 const SPR_COPA = ['y.yyyyyy.y', 'y.yYYYYy.y', '.yyYYYYyy.', '...yYYy...', '....yy....', '....yy....', '...yyyy...', '..kkkkkk..'];
@@ -111,14 +112,23 @@ Object.assign(UI, {
     const W = this.W, H = this.H, z = this.zonas, n = LOGROS.filter(L => Logros.tiene(L.id)).length;
     ctx.fillStyle = 'rgba(6,4,10,0.65)';
     ctx.fillRect(0, 0, W, H);
-    const filas = Math.ceil(LOGROS.length / 2), fh = Math.min(24, Math.floor((H - 52) / filas));
+    // cada logro lleva su nombre y, debajo, lo que pide (21 píxeles); en una pantalla baja no caben todos: van en
+    // páginas, y un toque pasa a la siguiente
+    const caben = Math.max(2, Math.floor((H - 52) / 21)), porPag = caben * 2, paginas = Math.ceil(LOGROS.length / porPag);
+    const pag = this.pagina % paginas, lista = paginas > 1 ? LOGROS.slice(pag * porPag, (pag + 1) * porPag) : LOGROS;
+    const filas = paginas > 1 ? caben : Math.ceil(LOGROS.length / 2), fh = Math.min(24, Math.floor((H - 52) / filas));
     const pw = Math.min(W - 12, 470), ph = 26 + filas * fh + 8, px = Math.round((W - pw) / 2), py = Math.round((H - ph) / 2);
     caja(ctx, px, py, pw, ph, 'rgba(18,13,26,0.97)', '#8a6a32');
     const w0 = Fuente.dibujar(ctx, 'Logros', px + 8, py + 7, '#ffd75e', '#100c14');
     Fuente.dibujar(ctx, `${n} de ${LOGROS.length} · valen para las tres partidas`, px + 16 + w0, py + 7, '#8a8098');
     this.cerrarX(ctx, px, py, pw);
+    z.pagLogros = null;
+    if (paginas > 1) {
+      Fuente.dibujar(ctx, `${pag + 1}/${paginas} ›`, px + pw - 36, py + 7, '#c8a050', '#100c14', 1, 'd');
+      z.pagLogros = { x: px, y: py + 20, w: pw - 34, h: ph - 20 };
+    }
     const cw = Math.floor((pw - 20) / 2);
-    LOGROS.forEach((L, i) => {
+    lista.forEach((L, i) => {
       const x = px + 8 + (i % 2) * (cw + 4), y = py + 22 + Math.floor(i / 2) * fh, hecho = Logros.tiene(L.id);
       ctx.drawImage(Logros.copa(hecho), x, y + 2);
       Fuente.dibujar(ctx, L.nombre, x + 15, y + 2, hecho ? '#ffd75e' : '#c8bcd8');
@@ -134,5 +144,8 @@ Object.assign(UI, {
       } else Fuente.dibujar(ctx, L.texto, x + 15, y + 12, hecho ? '#b8a8c8' : '#8a8098');
     });
   },
-  tocarLogros(x, y) { if (dentro(x, y, this.zonas.cerrar)) this.atras(); },
+  tocarLogros(x, y) {
+    if (dentro(x, y, this.zonas.cerrar)) { this.atras(); return; }
+    if (this.zonas.pagLogros && dentro(x, y, this.zonas.pagLogros)) { this.pagina++; Sonido.sonar('boton'); }
+  },
 });

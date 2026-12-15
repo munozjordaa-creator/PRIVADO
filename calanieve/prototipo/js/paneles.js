@@ -34,7 +34,7 @@ Object.assign(UI, {
         d.escrito = Math.min(texto.length, d.escrito + dt * 52);
         const ahora = Math.floor(d.escrito);
         // un murmullo cada pocas letras, con la voz de cada vecino
-        if (Math.floor(ahora / 3) !== Math.floor(antes / 3) && texto[ahora - 1] !== ' ') Sonido.murmullo(VECINOS[d.id].tono);
+        if (Math.floor(ahora / 3) !== Math.floor(antes / 3) && texto[ahora - 1] !== ' ' && VECINOS[d.id].tono) Sonido.murmullo(VECINOS[d.id].tono);
       }
     }
     if (this.nota && (this.nota.t -= dt) <= 0) this.nota = null;
@@ -79,7 +79,8 @@ Object.assign(UI, {
     this.abrir('dialogo');
     this.dlg = Object.assign({ id: n.id, npc: n, i: 0, escrito: 0, alFinal: null }, Vecinos.charla(n.id));
     this.paginar();
-    // el vecino se gira hacia el personaje
+    // una página se oye al desdoblarla; el vecino se gira hacia el personaje
+    if (VECINOS[n.id].papel) Sonido.sonar('pagina');
     const J = Juego.J;
     if (n.id !== 'herrero') n.volteado = (J.x - J.y) < (n.x - n.y);
   },

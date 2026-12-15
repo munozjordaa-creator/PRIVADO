@@ -238,6 +238,7 @@ const Sonido = {
       // Robledo: el pueblo del bosque, sin mar ni gaviotas; hojas y muchos pájaros
       if (Mundo.seguro && Mundo.mapa.ambiente === 'bosque') Object.assign(F, { mar: 0, viento: 0.35, gaviotas: 0, hojas: 0.75, pajaros: 1 });
       else if (Mundo.seguro) Object.assign(F, { mar: 0.6, viento: 0.7, gaviotas: 0.6 });
+      else if (Mundo.mapa.oscuro && Mundo.mapa.ambiente === 'bosque') Object.assign(F, { mar: 0, viento: 0.25, rumor: 0.35, gaviotas: 0, hojas: 0.55, susurro: this.oscuridad(J) });
       else if (Mundo.mapa.oscuro) Object.assign(F, { mar: 0.3, viento: 0.15, rumor: 1, gaviotas: 0, gotas: 1, susurro: this.oscuridad(J) });
       else if (Mundo.mapa.ambiente === 'bosque') {
         // en el bosque no se oye el mar: hojas, pájaros y, en la Bruma del cementerio, susurros
@@ -526,6 +527,21 @@ const Sonido = {
           this.soplo(1.3, 500, 1400, 1.5, 0.025, 0.1);
           break;
         case 'grunido': this.tono(92 * r, 70, 0.35, 'sawtooth', 0.04); this.soplo(0.3, 220 * r, 420, 1.5, 0.05); break;
+        // la Bestia de Robledo: un aullido grave y largo (con un eco), el gruñido al agacharse, el zarpazo y las zarzas
+        case 'aullidoBestia':
+          this.nota(170 * r, 300 * r, 0.8, 'sawtooth', 0.035, 0, 0.25); this.nota(300 * r, 150 * r, 1.5, 'sawtooth', 0.035, 0.75, 0.05);
+          this.nota(173 * r, 304 * r, 0.8, 'triangle', 0.06, 0.02, 0.25); this.nota(304 * r, 148 * r, 1.5, 'triangle', 0.06, 0.77, 0.05);
+          this.nota(340 * r, 600 * r, 0.8, 'sine', 0.02, 0.05, 0.3); this.nota(600 * r, 296 * r, 1.4, 'sine', 0.02, 0.8, 0.05);
+          this.soplo(2.2, 300, 900, 1.2, 0.04, 0.1);
+          this.nota(300 * r, 150 * r, 1.2, 'triangle', 0.018, 2.4, 0.05);
+          break;
+        case 'tensarBestia': this.tono(70 * r, 55, 0.6, 'sawtooth', 0.06); this.soplo(0.55, 160 * r, 320, 1.4, 0.07); this.soplo(0.2, 900, 400, 1, 0.04, 0.3); break;
+        case 'zarpazo':
+          this.soplo(0.14, 1800 * r, 5200, 1.6, 0.12); this.soplo(0.12, 1500 * r, 4200, 1.6, 0.1, 0.04); this.soplo(0.12, 1300 * r, 3800, 1.6, 0.08, 0.08);
+          this.tono(110 * r, 60, 0.16, 'sine', 0.14);
+          break;
+        case 'zarzas': for (let i = 0; i < 9; i++) { this.toc(0.04 + Math.random() * 0.03, (700 + Math.random() * 900) * r, i * 0.06); } this.soplo(0.6, 400, 1200, 1, 0.05); break;
+        case 'pagina': this.soplo(0.12, 2500 * r, 5000, 1.5, 0.05); this.soplo(0.1, 3500 * r, 6000, 2, 0.04, 0.1); break;
         case 'lanzarse': this.soplo(0.22, 600 * r, 2200, 1, 0.08); this.tono(170 * r, 110, 0.18, 'sawtooth', 0.03); break;
         case 'mordisco': this.soplo(0.06, 2500 * r, 1200, 2, 0.12); this.toc(0.12, 900 * r); this.toc(0.1, 1400 * r, 0.05); break;
         // los bandidos: el garrotazo, la ballesta al tensarse y al disparar

@@ -131,6 +131,7 @@ const Juego = {
     for (const [k, e] of Object.entries(ARTE.armas)) this.SP.armas[k] = spriteArte(e);
     // el farol de barco es el farol de aceite, pero de latón
     this.SP.armas.farolBarco = spriteArte(ARTE.armas.farol, MAPA_LATON);
+    this.SP.armas.colmillo = spriteArte(ARTE.armas.daga, MAPA_COLMILLO);
     for (const [k, e] of Object.entries(ARTE.habilidades)) this.SP.habilidades[k] = spriteArte(e);
     // la poción de Luz: la misma botella, con el líquido dorado
     this.SP.habilidades.pocionLuz = spriteArte(ARTE.habilidades.pocion, c => (c[0] > c[1] * 1.4 && c[0] > c[2] * 1.4
@@ -228,12 +229,13 @@ const Juego = {
     if (viejo && !nueva) {
       this.anotarBalizas();
       // si te vas en mitad de la pelea con el Capitán, él vuelve a su barco y la gruta queda como estaba
-      const jefe = this.enemigos.find(e => e.tipo === 'capitan');
-      if (jefe && jefe.estado !== 'esperando') this.reiniciarJefe(jefe, viejo);
+      // y si te vas en mitad de la pelea con la Bestia, ella vuelve a su roble
+      for (const jefe of this.enemigos.filter(e => e.jefe)) if (jefe.estado !== 'esperando') this.reiniciarUnJefe(jefe, viejo);
       this.enemigos = this.enemigos.filter(e => e.estado !== 'muriendo' && !e.invocado && !e.borrar);
-      for (const e of this.enemigos) if (e.estado !== 'enterrado' && e.tipo !== 'capitan') this.enterrar(e);
+      for (const e of this.enemigos) if (e.estado !== 'enterrado' && !e.jefe) this.enterrar(e);
       for (const n of viejo.nidos) n.olido = false;
       viejo.enemigos = this.enemigos;
+      for (const o of this.suelo) if (!o.recogido && o.tipo === 'objeto' && this.irrepetible(o.valor)) this.ponerAlSalvo(o);
       viejo.objetos = this.suelo.filter(o => !o.recogido);
     }
     const m = Mundo.usar(id);
@@ -247,6 +249,7 @@ const Juego = {
     if (primera) for (const n of m.nidos) { n.vivos = 0; n.espera = 0; this.poblarNido(n); }
     // el Capitán Ahogado espera en la cubierta de su barco, al fondo de la gruta (hasta que lo derrotas)
     if (primera && m.arena && !this.jefes.capitan) this.enemigos.push(this.crearCapitan(m.arena));
+    if (id === 'guarida') this.prepararGuarida(m, primera);
     for (const [u, U] of Object.entries(UNICOS)) if (U.mapa === id) this.ponerUnico(u, m);
     this.particulas = []; this.numeros = []; this.proyectiles = []; this.efectos = []; this.estelas = [];
     this.trampas = []; this.fuegos = []; J.carga = null;
@@ -382,8 +385,6 @@ const Juego = {
       Sonido.sonar('vacio');
       return;
     }
-    // la guarida de la Bestia, al otro lado del Robledal Negro, llega en el paso siguiente
-    if (s.destino === 'guarida' && !Mapas.gen.guarida) { this.llegarGuarida(); return; }
     if (s.destino === 'costa' && MISIONES[this.mision] && MISIONES[this.mision].id === 'abuela') {
       this.aviso('Antes de salir, habla con la abuela: te está buscando', '#ffd75e', 3);
       Sonido.sonar('vacio');
@@ -403,7 +404,18 @@ const Juego = {
       Sonido.sonar('vacio');
       return;
     }
+    // el portón del este de Robledo sigue atrancado hasta que toca ir al Robledal Negro
+    if (s.destino === 'guarida' && !this.portonEsteAbierto()) {
+      const m = MISIONES[this.mision], id = m && m.id;
+      const txt = id === 'alcaldesa' ? 'El portón del este está atrancado. La alcaldesa te está esperando'
+        : id === 'panuelo' ? 'El portón del este sigue atrancado. Antes, pasa por la posada: Bartolo te busca'
+        : 'El portón del este está atrancado: Gaspar no deja ir al Robledal Negro a nadie sin probarlo';
+      if (!this.avisos.some(a => a.texto.startsWith('El portón del este'))) this.aviso(txt, '#ffd75e', 3.5);
+      Sonido.sonar('vacio');
+      return;
+    }
     if (s.destino === 'cuevas') this.nuevaCueva();
+    if (s.destino === 'guarida') this.nuevaGuarida();
     this.viajar(s.destino, s.entrada);
   },
 
@@ -415,7 +427,7 @@ const Juego = {
     let mejor = null, md = Infinity;
     // extra: cuánto se aparta en la preferencia (Chispa cede el sitio al baúl, que está a su lado)
     const mirar = (o, r, a, extra = 0) => { const d = this.dist(J, o); if (d < r && d + extra < md) { md = d + extra; mejor = a; } };
-    for (const n of Mundo.npcs) mirar(n, 1.75, { tipo: 'hablar', npc: n, texto: 'Hablar con ' + VECINOS[n.id].corto });
+    for (const n of Mundo.npcs) mirar(n, 1.75, { tipo: 'hablar', npc: n, texto: VECINOS[n.id].accion || 'Hablar con ' + VECINOS[n.id].corto });
     if (Mundo.baul) mirar(Mundo.baul, 1.6, { tipo: 'baul', texto: 'Abrir el baúl del abuelo' });
     for (const c of Mundo.cofres) if (!c.abierto) mirar(c, 1.5, { tipo: 'cofre', cofre: c, texto: 'Abrir el cofre' });
     const C = this.chispa;
@@ -558,13 +570,10 @@ const Juego = {
     const r = this.registroBalizas[id];
     return !!r && m.balizas.some((b, i) => b.despeja && r[i]);
   },
-  // El portón del este de Robledo, hacia el Robledal Negro: en este paso sigue cerrado (la guarida llega en el siguiente).
-  llegarGuarida() {
-    if (this.avisos.some(a => a.texto.startsWith('El portón'))) return;
-    this.progresoMision('llegar', 'guarida');
-    Sonido.sonar('vacio');
-    this.aviso('El portón del Robledal Negro está atrancado: detrás ronda la Bestia', '#ffd75e', 4);
-    this.aviso('La guarida de la Bestia llegará en el próximo paso del prototipo', '#c8f0c0', 4.5, 1.2);
+  // Un jefe que vuelve a su sitio con toda su vida (si caes, o si te vas en mitad de la pelea).
+  reiniciarUnJefe(e, m = Mundo.mapa) {
+    if (e.tipo === 'bestia') this.reiniciarBestia(e, m);
+    else this.reiniciarJefe(e, m);
   },
   // Adónde apunta la flecha de la misión que sigues en este mapa (un vecino, una salida, una baliza apagada...).
   objetivoMision() {
@@ -575,7 +584,7 @@ const Juego = {
     const hacia = id => this.haciaMapa(id), donde = m.mapa || 'costa';
     if (m.tipo === 'hablar') return Mundo.npcs.find(n => n.id === m.dato) || hacia(m.mapa || 'calanieve');
     if (m.tipo === 'llegar') return Mundo.id === m.mapa || !m.mapa ? hacia(m.dato) : hacia(m.mapa);
-    if (m.tipo === 'jefe') return Mundo.id === 'cuevas' ? this.objetivoJefe() : hacia('cuevas');
+    if (m.tipo === 'jefe') { const dj = m.mapa || 'cuevas'; return Mundo.id === dj ? this.objetivoJefe() : hacia(dj); }
     if (Mundo.id !== donde) return hacia(donde);
     if (m.tipo === 'baliza' || m.tipo === 'despejar') {
       const J = this.J;
@@ -589,7 +598,7 @@ const Juego = {
       let mejor = null, md = Infinity;
       for (const facil of [true, false]) {
         for (const en of this.enemigos) {
-          if (en.vida <= 0 || en.estado === 'muriendo' || en.tipo === 'capitan' || en.invocado) continue;
+          if (en.vida <= 0 || en.estado === 'muriendo' || en.jefe || en.invocado) continue;
           if ((m.tipo === 'matar' && en.tipo !== m.dato) || (m.tipo === 'elite' && (!en.elite || en.unico)) || (m.tipo === 'unico' && en.unico !== m.dato)) continue;
           if (facil && en.nivel > J.nivel + 1) continue;
           const d = this.dist(J, en);
@@ -606,7 +615,7 @@ const Juego = {
   objetivoJefe() {
     const ruta = Mundo.mapa.ruta, J = this.J;
     // ya en la gruta, con la pelea empezada, no hace falta flecha
-    if (!ruta || !ruta.length || this.enemigos.some(e => e.tipo === 'capitan' && e.estado !== 'esperando')) return null;
+    if (!ruta || !ruta.length || this.enemigos.some(e => e.jefe && e.estado !== 'esperando')) return null;
     let k = 0, md = Infinity;
     ruta.forEach((p, i) => { const d = this.dist(J, p); if (d < md) { md = d; k = i; } });
     // si ya está en el punto más cercano, apunta al siguiente
@@ -827,6 +836,7 @@ const Juego = {
       return hecho > paso * 0.3;
     };
     if (e.tipo === 'capitan') { this.actualizarCapitan(e, dt, dx, dy, d, andar); return; }
+    if (e.tipo === 'bestia') { this.actualizarBestia(e, dt, dx, dy, d, andar); return; }
     const mirar = () => { if (Math.abs(dx - dy) > 0.05) e.ladoX = dx - dy > 0 ? 1 : -1; };
     const lejos = () => {
       if (vivo && d <= 15 && Math.hypot(e.x - e.hx, e.y - e.hy) <= 20) return false;
@@ -939,8 +949,12 @@ const Juego = {
       case 'volviendo':
         andar(e.hx, e.hy, e.tipo === 'ahogado' ? 2.4 : 3.4);
         if (vivo && d < 3.5 && e.t > 1) { e.estado = 'persiguiendo'; e.t = 0; break; }
-        // al volver a su sitio se cura; un monstruo único, solo una cuarta parte: si caes, la próxima vez lo tienes más cerca
-        if (Math.hypot(e.x - e.hx, e.y - e.hy) < 0.3) { e.estado = 'enterrado'; e.vida = e.unico ? Math.min(e.vidaMax, e.vida + e.vidaMax * 0.25) : e.vidaMax; e.yaHuyo = false; e.t = 0; }
+        // al volver a su sitio se cura si has caído o te has ido lejos (un monstruo único, solo una cuarta parte: si caes,
+        // la próxima vez lo tienes más cerca); si solo te ha perdido de vista (invisible, a su lado), no se cura
+        if (Math.hypot(e.x - e.hx, e.y - e.hy) < 0.3) {
+          if (J.estado === 'muerto' || d > 9) e.vida = e.unico ? Math.min(e.vidaMax, e.vida + e.vidaMax * 0.25) : e.vidaMax;
+          e.estado = 'enterrado'; e.yaHuyo = false; e.t = 0;
+        }
         break;
       case 'muriendo':
         // los poseídos se quedan un momento aturdidos y luego huyen a casa, lejos de ti
@@ -957,6 +971,21 @@ const Juego = {
     this.proyectiles.push({ tipo: 'botella', x0: e.x, y0: e.y, x: e.x, y: e.y, z: 18, tx: J.x + J.dir[0] * adelanto, ty: J.y + J.dir[1] * adelanto,
       t: 0, dur: 0.75, dano: e.dano * (this.enBruma(e.x, e.y) ? 1.3 : 1), nivel: e.nivel, elite: e.elite });
     Sonido.sonar('lanzar', e.x, e.y);
+  },
+  // Red de seguridad: si el personaje queda con los pies donde no se pisa (contra el borde del mapa, o con algo encima),
+  // se le pone en el sitio libre más cercano, para que nunca se quede atrapado. Se apunta por si hace falta mirarlo.
+  desatascar() {
+    const J = this.J;
+    if (J.estado === 'muerto' || this.viaje || (Mundo.terreno(J.x, J.y) && Mundo.libre(J.x, J.y, J.r * 0.5))) return;
+    for (let k = 1; k < 500; k++) {
+      const a = k * 2.4, d = 0.12 * Math.sqrt(k), x = J.x + Math.cos(a) * d, y = J.y + Math.sin(a) * d;
+      if (!Mundo.libre(x, y, J.r)) continue;
+      this.desatascos = (this.desatascos || []).slice(-9);
+      this.desatascos.push({ mapa: Mundo.id, desde: [+J.x.toFixed(2), +J.y.toFixed(2)], a: [+x.toFixed(2), +y.toFixed(2)], terreno: Mundo.terreno(J.x, J.y),
+        estado: J.estado, t: Math.round(this.tiempo) });
+      J.x = x; J.y = y;
+      return;
+    }
   },
   separar() {
     const E = this.enemigos, J = this.J;
@@ -1006,11 +1035,17 @@ const Juego = {
         { aditivo: true, vmin: 2, vmax: 5, vzmin: 10, vzmax: 50, tmin: 0.1, tmax: 0.25, z: 10 });
       if (crit) { this.pausaGolpe = 0.05; this.temblor = Math.max(this.temblor, 2); }
     }
+    // el Colmillo de la Bestia: cada crítico te cura
+    if (crit && J.arma && J.arma.leg === 'colmillo' && J.vida > 0 && J.vida < J.s.vidaMax) {
+      const cura = Math.max(1, Math.round(J.s.vidaMax * 0.04));
+      J.vida = Math.min(J.s.vidaMax, J.vida + cura);
+      this.numero(J.x, J.y, '+' + cura, '#7aff8a', false, 30);
+    }
     if (o.empuje && e.estado !== 'enganchado') {
       const dx = e.x - (o.ox ?? J.x), dy = e.y - (o.oy ?? J.y), d = Math.hypot(dx, dy) || 1;
       e.vx += dx / d * o.empuje * e.peso; e.vy += dy / d * o.empuje * e.peso;
     }
-    if ((e.estado === 'preparando' || e.estado === 'apuntando') && !e.elite && e.tipo !== 'capitan' && o.interrumpe) {
+    if ((e.estado === 'preparando' || e.estado === 'apuntando') && !e.elite && !e.jefe && o.interrumpe) {
       e.estado = 'persiguiendo'; e.t = 0; e.cdAtaque = Math.max(e.cdAtaque, 0.3); e.cuchillo = false;
     }
     J.sinCombate = 0;
@@ -1020,6 +1055,7 @@ const Juego = {
   matar(e) {
     const J = this.J;
     if (e.tipo === 'capitan') { this.caerCapitan(e); return; }
+    if (e.tipo === 'bestia') { this.caerBestia(e); return; }
     e.vida = 0; e.estado = 'muriendo'; e.t = 0; e.vx *= 0.3; e.vy *= 0.3;
     e.nido.vivos--;
     Sonido.sonar('muerte', e.x, e.y);
@@ -1294,7 +1330,7 @@ const Juego = {
     J.invisible = Math.max(J.invisible, seg);
     this.rafaga(J.x, J.y, 10, ['#b8b0c8', '#8a8296', '#e4e0ec'], { vmin: 0.3, vmax: 1.2, vzmin: 6, vzmax: 20, g: -10, z: 10, tmin: 0.4, tmax: 0.8, tam: 2 });
     for (const e of this.enemigos) {
-      if (e.tipo === 'capitan' || !this.despierto(e) || e.estado === 'muriendo' || e.estado === 'enganchado') continue;
+      if (e.jefe || !this.despierto(e) || e.estado === 'muriendo' || e.estado === 'enganchado') continue;
       e.estado = 'volviendo'; e.t = 0; e.cuchillo = false;
     }
   },
@@ -1354,8 +1390,8 @@ const Juego = {
   reaparecer() {
     const J = this.J, ref = J.balizaActual, pos = this.junto(ref);
     // caer contra el Capitán: la pelea vuelve a empezar desde el principio
-    const jefe = this.enemigos.find(e => e.tipo === 'capitan' && e.estado !== 'esperando' && e.estado !== 'muriendo');
-    if (jefe) this.reiniciarJefe(jefe);
+    const jefe = this.enemigos.find(e => e.jefe && e.estado !== 'esperando' && e.estado !== 'muriendo');
+    if (jefe) this.reiniciarUnJefe(jefe);
     J.estado = 'normal'; J.t = 0;
     J.vida = J.s.vidaMax; J.luz = J.s.luzMax; J.invul = 2;
     J.objetivo = null;
@@ -1394,7 +1430,7 @@ const Juego = {
         if (Math.random() < 0.5) this.particula(b.x + azarEntre(-0.3, 0.3), b.y + azarEntre(-0.3, 0.3), 26, 0, 0, 25, 0.5, '#ffe07a', { aditivo: true });
         if (b.progreso >= 1) this.encender(b, i);
       } else {
-        if (d < 1.9 && amenaza && b.progreso === 0 && !this.avisos.some(a => a.texto.startsWith('Acaba'))) this.aviso('Acaba con los cangrejos cercanos para encenderla', '#c8c8c8', 1.6);
+        if (d < 1.9 && amenaza && b.progreso === 0 && !this.avisos.some(a => a.texto.startsWith('Acaba'))) this.aviso(Mundo.id === 'costa' ? 'Acaba con los cangrejos cercanos para encenderla' : 'Acaba con los enemigos cercanos para encenderla', '#c8c8c8', 1.6);
         b.progreso = Math.max(0, b.progreso - dt);
       }
     });
@@ -1484,6 +1520,13 @@ const Juego = {
       this.ganarXP(m.xp);
       if (sig && this.progreso >= sig.meta) { this.progreso = sig.meta - 1; this.progresoMision(sig.tipo, sig.dato); }
       if (m.id === 'brujula' && !this.finVisto) { this.finVisto = true; Escena.empezar('isla'); }
+      if (m.id === 'eulalia') { UI.finRegion = 'bosque'; UI.abrir('fin'); Sonido.sonar('logro'); }
+      // en Robledo, el portón del este se abre a la vista en cuanto toca cruzarlo
+      if (sig && sig.id === 'robledal' && Mundo.id === 'robledo') {
+        this.prepararRobledo(Mundo.mapa);
+        this.aviso('Ruperto quita la tranca del portón del este', '#ffd75e', 3.5, 1.5);
+        Sonido.sonar('baul');
+      }
       this.guardar();
     }
   },
@@ -1626,6 +1669,7 @@ const Juego = {
     for (const e of this.enemigos) this.actualizarEnemigo(e, dt);
     this.actualizarArena(dt);
     this.separar();
+    this.desatascar();
     this.enemigos = this.enemigos.filter(e => !e.borrar);
     this.actualizarProyectiles(dt);
     this.actualizarArtilugios(dt);
@@ -1839,7 +1883,7 @@ const Juego = {
           if (d <= v + 0.3) {
             p.x = o.x; p.y = o.y; p.fase = 'vuelta';
             Sonido.sonar('enganche');
-            if (this.danar(o, p.dano || 0.8, { habilidad: true }) && o.vida > 0 && o.tipo !== 'capitan' && !o.unico) {
+            if (this.danar(o, p.dano || 0.8, { habilidad: true }) && o.vida > 0 && !o.jefe && !o.unico) {
               o.estado = 'enganchado'; o.t = 0; o.vx = o.vy = 0; o.raiz = 0; o.ciego = false;
             } else p.obj = null;
           } else { p.x += dx / d * v; p.y += dy / d * v; }

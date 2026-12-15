@@ -118,7 +118,7 @@ Object.assign(UI, {
   // ---------------------------------------------------------------- la lista de misiones
   filasDiario() {
     const m = MISIONES[Juego.mision], filas = [{
-      id: 'historia', titulo: 'La historia', texto: m ? m.texto : 'Hecho por ahora. Pronto: la guarida de la Bestia',
+      id: 'historia', titulo: 'La historia', texto: m ? m.texto : 'Hecho por ahora. Pronto: las Cumbres Blancas',
       prog: m && m.meta > 1 ? `${Juego.progreso}/${m.meta}` : '', hecho: false,
     }];
     for (const e of Juego.encargos) {

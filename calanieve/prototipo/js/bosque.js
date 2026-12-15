@@ -242,8 +242,22 @@ Object.assign(Juego, {
       Object.assign(P, { cv, ax, ay });
     }
   },
-  // En Robledo, Bartolo aparece en la puerta de la posada cuando deja el bosque (tras caer Doña Ochopatas).
-  prepararRobledo(m) { this.ponerVecino(m, 'bartolo', !!this.jefes.ochopatas); },
+  // En Robledo, Bartolo aparece en la puerta de la posada cuando deja el bosque (tras caer Doña Ochopatas), y el portón
+  // del este se abre cuando toca ir al Robledal Negro.
+  prepararRobledo(m) {
+    this.ponerVecino(m, 'bartolo', !!this.jefes.ochopatas);
+    const P = m.decor.find(o => o.este);
+    if (P) {
+      if (!P.cerrado) P.cerrado = [P.cv, P.ax, P.ay];
+      const [cv, ax, ay] = this.portonEsteAbierto() ? (SP_PORTON.abierto || (SP_PORTON.abierto = PropsBosque.portonAbierto())) : P.cerrado;
+      Object.assign(P, { cv, ax, ay });
+    }
+  },
+  // El portón del este de Robledo, hacia el Robledal Negro: atrancado hasta la misión de cruzarlo (o si ya cayó la Bestia).
+  portonEsteAbierto() {
+    const i = MISIONES.findIndex(q => q.id === 'robledal');
+    return !!this.jefes.bestia || (i >= 0 && this.mision >= i);
+  },
   // Pone o quita a un vecino del mapa (con su sitio en el decorado).
   ponerVecino(m, id, esta) {
     const k = 'vecino_' + id;

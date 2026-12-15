@@ -158,7 +158,7 @@ const CAPITAN_CAMBIA = new Set(['persiguiendo', 'preparando', 'atacando', 'recup
 // ---------------------------------------------------------------- la pelea
 Object.assign(Juego, {
   // El jefe en plena pelea (para la barra de arriba y la flecha de la misión).
-  jefeActivo() { return this.enemigos.find(e => e.tipo === 'capitan' && e.fase > 0 && e.vida > 0) || null; },
+  jefeActivo() { return this.enemigos.find(e => e.jefe && e.fase > 0 && e.vida > 0) || null; },
   // Dentro de la arena se mide con dos ejes: el fondo (hacia el barco) y el lado (hacia la derecha de la pantalla).
   fondoArena(A, x, y) { return ((A.x - x) + (A.y - y)) / Math.SQRT2; },
   ladoArena(A, x, y) { return ((x - A.x) - (y - A.y)) / Math.SQRT2; },
@@ -188,7 +188,8 @@ Object.assign(Juego, {
     const T = TIPOS_ENEMIGO.capitan, nivel = 10, C = A.cubierta;
     CapitanArte.sprites();
     const e = {
-      tipo: 'capitan', nido: { x: C.x, y: C.y, vivos: 1, zona: 3, nivel: [nivel, nivel] }, x: C.x, y: C.y, hx: C.x, hy: C.y, z: C.z,
+      tipo: 'capitan', jefe: true, tema: 'capitan', fases: [0.6, 0.25], alto: 74,
+      nido: { x: C.x, y: C.y, vivos: 1, zona: 3, nivel: [nivel, nivel] }, x: C.x, y: C.y, hx: C.x, hy: C.y, z: C.z,
       r: T.r, nivel, elite: false, mods: [], nombre: T.nombre, peso: 0.12,
       vidaMax: Math.round(BAL.vidaEnemigo(nivel) * T.vida), dano: BAL.golpeEnemigo(nivel) * T.dano,
       estado: 'esperando', t: 0, vx: 0, vy: 0, flash: 0, cdAtaque: 0, cdCuchillo: 0, escudo: 0, tEscudo: 9, inmune: 0,
@@ -483,6 +484,8 @@ Object.assign(Juego, {
   caerCapitan(e) {
     const A = Mundo.mapa.arena;
     Object.assign(e, { vida: 0, estado: 'muriendo', t: 0, vx: 0, vy: 0, ataque: null, inmune: 99, dicho: null, z: 0 });
+    // (los avisos de la pelea se retiran: ahora hablan sus últimas palabras)
+    this.avisos.length = 0;
     if (A) { A.olas.length = 0; A.subiendo = false; }
     for (const o of this.enemigos) {
       if (!o.invocado || o.estado === 'muriendo') continue;
@@ -819,13 +822,13 @@ Object.assign(Dibujo, {
     }
   },
 
-  // Lo que dice el Capitán al caer, en un bocadillo encima de él.
+  // Lo que dice un jefe (al verte o al caer), en un bocadillo encima de él.
   bocadilloCapitan(ctx) {
     for (const e of Juego.enemigos) {
-      if (e.tipo !== 'capitan' || !e.dicho) continue;
+      if (!e.jefe || !e.dicho) continue;
       const [sx, sy] = this.scr(e.x, e.y), lineas = Fuente.envolver(e.dicho.texto, 190);
       const w = Math.max(...lineas.map(l => Fuente.ancho(l))) + 8, h = lineas.length * 10 + 2;
-      const x = Math.round(Math.max(4, Math.min(this.W - w - 4, sx - w / 2))), y = Math.round(sy - 74 - h);
+      const x = Math.round(Math.max(4, Math.min(this.W - w - 4, sx - w / 2))), y = Math.round(Math.max(Juego.jefeActivo() ? 38 : 18, sy - (e.alto || 74) - h));
       ctx.globalAlpha = Math.max(0, e.dicho.k);
       ctx.fillStyle = '#1a1420';
       ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
@@ -844,18 +847,19 @@ Object.assign(UI, {
   barraJefe(ctx, e) {
     const w = Math.max(150, Math.min(230, this.W - 320)), x = Math.round(this.W / 2 - w / 2), y = 4, k = Math.max(0, e.vida / e.vidaMax);
     const lleno = Math.round(w * k), destello = e.inmune > 0 && Math.floor(Juego.tiempo * 10) % 2;
-    Fuente.dibujar(ctx, e.nombre, this.W / 2, y, '#9affd8', '#100c14', 1, 'c');
+    const bestia = e.tipo === 'bestia';
+    Fuente.dibujar(ctx, e.nombre, this.W / 2, y, bestia ? '#e0c0ff' : '#9affd8', '#100c14', 1, 'c');
     ctx.fillStyle = '#100c14'; ctx.fillRect(x - 2, y + 9, w + 4, 8);
-    ctx.fillStyle = '#10262a'; ctx.fillRect(x, y + 10, w, 6);
-    ctx.fillStyle = destello ? '#e8fff6' : '#2fb894'; ctx.fillRect(x, y + 10, lleno, 6);
-    ctx.fillStyle = destello ? '#ffffff' : '#9affd8'; ctx.fillRect(x, y + 10, lleno, 1);
-    ctx.fillStyle = '#1a6a5a'; ctx.fillRect(x, y + 15, lleno, 1);
-    // las marcas donde cambia de fase (60 % y 25 %)
-    for (const p of [0.6, 0.25]) {
+    ctx.fillStyle = bestia ? '#1e1028' : '#10262a'; ctx.fillRect(x, y + 10, w, 6);
+    ctx.fillStyle = destello ? '#f6eeff' : bestia ? '#8a4ac8' : '#2fb894'; ctx.fillRect(x, y + 10, lleno, 6);
+    ctx.fillStyle = destello ? '#ffffff' : bestia ? '#d8a8ff' : '#9affd8'; ctx.fillRect(x, y + 10, lleno, 1);
+    ctx.fillStyle = bestia ? '#4a2a6a' : '#1a6a5a'; ctx.fillRect(x, y + 15, lleno, 1);
+    // las marcas donde cambia de fase
+    for (const p of e.fases || [0.6, 0.25]) {
       const mx = x + Math.round(w * p);
       ctx.fillStyle = '#100c14'; ctx.fillRect(mx, y + 10, 1, 6);
       ctx.fillStyle = '#f2ece0'; ctx.fillRect(mx, y + 7, 1, 2);
     }
-    Fuente.dibujar(ctx, ['Jefe', 'nivel ' + e.nivel, 'fase ' + e.fase].join(' · '), this.W / 2, y + 20, '#a8c8c0', '#100c14', 1, 'c');
+    Fuente.dibujar(ctx, ['Jefe', 'nivel ' + e.nivel, 'fase ' + e.fase].join(' · '), this.W / 2, y + 20, bestia ? '#c8b0d8' : '#a8c8c0', '#100c14', 1, 'c');
   },
 });

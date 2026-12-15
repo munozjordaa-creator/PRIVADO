@@ -127,6 +127,27 @@ const GUIONES = {
       ];
     },
   },
+  // Tras la Bestia de Robledo (fase 3c): Tomás aparece entre la bruma en la boca del roble hueco; esa noche, la luz
+  // de la isla.
+  tomasBosque: {
+    silencio: true,
+    puede: () => !!(Mundo.mapa && Mundo.mapa.guarida),
+    pasos() {
+      const A = Mundo.mapa.guarida, J = Juego.J, H = A.hueco;
+      return [
+        { foco: { x: (J.x + H.x) / 2, y: (J.y + H.y) / 2 } },
+        { esperar: 0.6 },
+        { aparecer: 'tomas', en: { x: H.x, y: H.y }, fundido: 1.6, bruma: true },
+        { decir: 'tomas', texto: 'Lobo Viejo guardaba este bosque mucho antes que yo. Solo le di... un poco más de hambre.' },
+        { decir: 'tomas', texto: 'Tu abuelo también pasó por aquí. Siempre un paso por delante de ti, y siempre tarde.' },
+        { decir: 'tomas', texto: 'Nos veremos en las Cumbres, nieto del farero. Abrígate.' },
+        { desvanecer: 'tomas', dur: 1.6 },
+        { esperar: 0.5 },
+        { aNegro: true },
+        { narrar: 'Esa noche, desde la torre del portón de Robledo, se ve a lo lejos una luz en la isla: tres destellos cortos y uno largo. Miguel sigue vivo.' },
+      ];
+    },
+  },
   isla: {
     pasos() {
       const ab = Mundo.npcs.find(n => n.id === 'abuela') || Juego.J, ramon = Mundo.npcs.find(n => n.id === 'pescador') || ab;
@@ -146,7 +167,7 @@ const GUIONES = {
         { aNegro: true },
       ];
     },
-    alAcabar() { UI.abrir('fin'); Sonido.sonar('logro'); },
+    alAcabar() { UI.finRegion = null; UI.abrir('fin'); Sonido.sonar('logro'); },
   },
   // Al caer Doña Ochopatas, Bartolo llega corriendo a por el tesoro de los monjes... tarde, como siempre.
   bartolo: {
@@ -459,28 +480,32 @@ const Escena = {
   },
 };
 
-// ---------------------------------------------------------------- el final de la Costa
+// ---------------------------------------------------------------- el final de la Costa (y el del bosque)
 Object.assign(UI, {
   dibujarFin(ctx) {
-    const W = this.W, H = this.H, z = this.zonas, J = Juego.J, S = Juego.stats || {}, C = Juego.contador || {};
+    const W = this.W, H = this.H, z = this.zonas, J = Juego.J, S = Juego.stats || {}, C = Juego.contador || {}, bosque = this.finRegion === 'bosque';
     ctx.fillStyle = 'rgba(6,4,10,0.75)';
     ctx.fillRect(0, 0, W, H);
     const pw = Math.min(W - 12, 420), ph = Math.min(H - 8, 214), px = Math.round((W - pw) / 2), py = Math.round((H - ph) / 2);
     caja(ctx, px, py, pw, ph, 'rgba(18,13,26,0.97)', '#c8a050');
-    Fuente.dibujar(ctx, 'Fin de la Costa', W / 2, py + 8, '#ffd75e', '#100c14', 2, 'c');
-    Fuente.dibujar(ctx, 'Has devuelto la luz a la Costa, y Miguel sigue vivo.', W / 2, py + 30, '#f2ece0', null, 1, 'c');
+    Fuente.dibujar(ctx, bosque ? 'Fin del Bosque de Robledo' : 'Fin de la Costa', W / 2, py + 8, '#ffd75e', '#100c14', 2, 'c');
+    Fuente.dibujar(ctx, bosque ? 'Has devuelto la luz al bosque, y Miguel sigue vivo.' : 'Has devuelto la luz a la Costa, y Miguel sigue vivo.',
+      W / 2, py + 30, '#f2ece0', null, 1, 'c');
     const min = Math.round((S.tiempo || 0) / 60), tiempo = min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`;
-    const enemigos = (C.cangrejos || 0) + (C.ahogados || 0) + (C.contrabandistas || 0);
+    const enemigos = bosque ? (C.lobos || 0) + (C.bandidos || 0) + (C.aranas || 0) : (C.cangrejos || 0) + (C.ahogados || 0) + (C.contrabandistas || 0);
     const filas = [
-      ['Tiempo de juego', tiempo], ['Nivel', String(J.nivel)], ['Enemigos vencidos', `${enemigos} (${C.elites || 0} élites)`],
-      ['Jefes', 'Pinzas de Hierro y el Capitán Ahogado'], ['Caídas', String(S.caidas || 0)], ['Legendarios encontrados', String(S.legendarios || 0)],
+      ['Tiempo de juego', tiempo], ['Nivel', String(J.nivel)], [bosque ? 'Enemigos del bosque vencidos' : 'Enemigos vencidos', `${enemigos} (${C.elites || 0} élites)`],
+      ['Jefes', bosque ? 'Doña Ochopatas y la Bestia de Robledo' : 'Pinzas de Hierro y el Capitán Ahogado'], ['Caídas', String(S.caidas || 0)],
+      ['Legendarios encontrados', String(S.legendarios || 0)],
     ];
     filas.forEach(([a, b], i) => {
       const y = py + 46 + i * 12;
       Fuente.dibujar(ctx, a, px + 20, y, '#9a8ab0');
       Fuente.dibujar(ctx, b, px + pw - 20, y, '#ffe9a8', null, 1, 'd');
     });
-    const pie = 'La historia sigue en el Bosque de Robledo: la luz del faro ya llega al Camino Real, que sale de Calanieve entre los pinos. Y en la Costa, Anselmo tiene encargos y las cuevas cambian cada vez.';
+    const pie = bosque
+      ? 'La historia sigue en las Cumbres Blancas, en el próximo paso del prototipo. Mientras, el Robledal Negro cambia cada vez que entras, y en Robledo Fermín y Leonor tienen género nuevo.'
+      : 'La historia sigue en el Bosque de Robledo: la luz del faro ya llega al Camino Real, que sale de Calanieve entre los pinos. Y en la Costa, Anselmo tiene encargos y las cuevas cambian cada vez.';
     Fuente.envolver(pie, pw - 24).slice(0, 3).forEach((l, i) => Fuente.dibujar(ctx, l, W / 2, py + 124 + i * 10, '#b8a8c8', null, 1, 'c'));
     z.seguirFin = this.boton(ctx, Math.round(W / 2 - 60), py + ph - 26, 120, 'Seguir jugando', 'si', 18);
   },

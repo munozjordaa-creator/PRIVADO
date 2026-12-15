@@ -1,8 +1,8 @@
 'use strict';
-/* La música (capítulo 18). Son temas ya hechos y libres de derechos, de opengameart.org, con licencia CC BY: se pueden
-   usar en un juego que se vende si se cita a su autor. Cada uno está en los créditos (y en musica/CREDITOS.txt) con
-   su autor y su licencia. Cada zona tiene su melodía tranquila y, al empezar una pelea, pasa a su tema con tambores;
-   el Capitán Ahogado tiene el suyo. Los temas suenan mientras se descargan (con <audio>, sin llenar la memoria del
+/* La música (capítulo 18). La de la Costa y las cuevas son temas ya hechos y libres de derechos, de opengameart.org,
+   con licencia CC BY: se pueden usar en un juego que se vende si se cita a su autor. Los del Bosque de Robledo
+   (cuerdas graves y tambores) se han compuesto para el juego. Todos están en los créditos (y en musica/CREDITOS.txt).
+   Cada zona tiene su melodía tranquila y, al empezar una pelea, pasa a su tema con tambores; cada jefe tiene el suyo. Los temas suenan mientras se descargan (con <audio>, sin llenar la memoria del
    móvil) y pasan por el mezclador de Sonido, que los funde sin cortes. Aquí está también el panel de créditos. */
 
 const TEMAS = {
@@ -15,14 +15,19 @@ const TEMAS = {
   cuevas: { archivo: 'musica/cuevas.mp3', titulo: "Siren's Call", autor: 'leohpaz', licencia: 'CC BY 4.0',
     donde: 'Cuevas marinas', pagina: 'opengameart.org/content/ocean-music-pack' },
   cuevas_pelea: { archivo: 'musica/cuevas_pelea.mp3', titulo: 'The Kraken', autor: 'leohpaz', licencia: 'CC BY 4.0',
-    donde: 'Peleas en las cuevas y en el bosque', pagina: 'opengameart.org/content/ocean-music-pack' },
+    donde: 'Peleas en las cuevas', pagina: 'opengameart.org/content/ocean-music-pack' },
   capitan: { archivo: 'musica/capitan.mp3', titulo: 'Blackmoor Tides', autor: 'Matthew Pablo', web: 'matthewpablo.com', licencia: 'CC BY 3.0',
     donde: 'El Capitán Ahogado', pagina: 'opengameart.org/content/blackmoor-tides-epic-pirate-battle-theme' },
+  // compuestos para el juego (fase 3c)
+  bosque: { archivo: 'musica/bosque.mp3', titulo: 'Bajo los robles', propia: true, donde: 'El bosque y el Robledal Negro' },
+  bosque_pelea: { archivo: 'musica/bosque_pelea.mp3', titulo: 'Colmillos en la espesura', propia: true, donde: 'Peleas en el bosque' },
+  bestia: { archivo: 'musica/bestia.mp3', titulo: 'Lobo Viejo', propia: true, donde: 'La Bestia de Robledo' },
 };
-// Los sitios sin música propia todavía y el tema que toman prestado: de pelea (el bosque) o tranquilo (Robledo, el
-// pueblo del bosque, con la melodía de aldea de la Costa).
-const PELEA_PRESTADA = { bosque: 'cuevas_pelea' };
-const TEMA_PRESTADO = { robledo: 'costa' };
+// Los sitios sin música propia y el tema que toman prestado: Robledo, el pueblo del bosque, la melodía de aldea de la
+// Costa; el Robledal Negro, la del bosque (y sus tambores en las peleas). PELEA_PRESTADA, para una zona que solo tenga
+// prestado el tema de pelea.
+const PELEA_PRESTADA = {};
+const TEMA_PRESTADO = { robledo: 'costa', guarida: 'bosque' };
 // El volumen de la música en cada nivel de las opciones: no, baja, media y alta.
 const NIVEL_MUSICA = [0, 0.18, 0.33, 0.52];
 // Lo que hacen los enemigos cuando hay pelea: despertar, venir a por ti, apuntar o atacar.
@@ -75,13 +80,13 @@ const Musica = {
     if (Principal.estado !== 'juego') return 'calanieve';
     if (Juego.tiempoReal() < this.tCalla) return null;
     if (Escena.activa && Escena.activa.G.silencio) return null;
-    // las últimas palabras del Capitán se oyen en silencio, hasta que suena la sirena del faro
-    const capitan = Juego.enemigos.find(e => e.tipo === 'capitan');
-    if (capitan && capitan.estado === 'muriendo' && !capitan.cerrado) return null;
-    if (Juego.jefeActivo()) return 'capitan';
+    // las últimas palabras de un jefe se oyen en silencio, hasta que suena la sirena del faro
+    if (Juego.enemigos.some(e => e.jefe && e.estado === 'muriendo' && !e.cerrado)) return null;
+    // cada jefe tiene su tema de combate (si aún no lo tiene, el del Capitán)
+    const jefe = Juego.jefeActivo();
+    if (jefe) return TEMAS[jefe.tema] ? jefe.tema : 'capitan';
     const z = Mundo.id, tema = TEMA_PRESTADO[z] || z;
-    // el bosque aún no tiene temas propios: de paseo se oyen las hojas y los pájaros, y en las peleas, los tambores
-    // de las cuevas
+    // una zona sin tema propio: de paseo, solo el ambiente; en las peleas, el tema que tenga prestado
     if (!TEMAS[tema]) return PELEA_PRESTADA[z] && this.hayPelea() ? PELEA_PRESTADA[z] : null;
     // en los pueblos no hay peleas (aunque llegues de una)
     return TEMAS[tema + '_pelea'] && !Mundo.seguro && this.hayPelea() ? tema + '_pelea' : tema;
@@ -107,7 +112,7 @@ const Musica = {
     const antes = this.actual, pelea = id && id.endsWith('_pelea');
     this.actual = id;
     // los tambores entran deprisa; la calma vuelve despacio
-    const tEntra = !antes ? 1.2 : pelea ? 0.6 : id === 'capitan' ? 1 : 2.5;
+    const tEntra = !antes ? 1.2 : pelea ? 0.6 : id === 'capitan' || id === 'bestia' ? 1 : 2.5;
     const tSale = !id ? 2 : pelea ? 1.2 : 2.5;
     let destino = null;
     if (id && this.canales.length) {
@@ -197,20 +202,29 @@ Object.assign(UI, {
     const W = this.W, H = this.H, z = this.zonas, temas = Object.values(TEMAS);
     ctx.fillStyle = 'rgba(6,4,10,0.65)';
     ctx.fillRect(0, 0, W, H);
-    const fh = 12, pw = Math.min(W - 12, 540), ph = 78 + temas.length * fh, px = Math.round((W - pw) / 2), py = Math.round((H - ph) / 2);
+    const pw = Math.min(W - 12, 540), px = Math.round((W - pw) / 2), col = Math.max(...temas.map(t => Fuente.ancho(t.donde))) + 14;
+    // cada tema en una línea; si el autor no cabe detrás del título, pasa a la línea de abajo
+    const filas = temas.map(t => {
+      const resto = t.propia ? 'compuesta para el juego' : `de ${t.autor}${t.web ? ` (${t.web})` : ''} · ${t.licencia}`;
+      const titulo = `"${t.titulo}"`, cabe = 12 + col + Fuente.ancho(titulo) + 6 + Fuente.ancho(resto) <= pw - 6;
+      return { t, titulo, resto, cabe };
+    });
+    const lineas = filas.reduce((n, f) => n + (f.cabe ? 1 : 2), 0), fh = 78 + lineas * 12 <= H - 4 ? 12 : 11;
+    const ph = 78 + lineas * fh, py = Math.round((H - ph) / 2);
     caja(ctx, px, py, pw, ph, 'rgba(18,13,26,0.97)', '#8a6a32');
     Fuente.dibujar(ctx, 'Créditos', px + 8, py + 7, '#ffd75e', '#100c14');
     this.cerrarX(ctx, px, py, pw);
     Fuente.dibujar(ctx, 'Calanieve: El Último Faro · un juego de Angelmj123', px + 8, py + 21, '#f2ece0');
-    Fuente.dibujar(ctx, 'Música libre de derechos, de opengameart.org:', px + 8, py + 35, '#c8a050');
-    const col = Math.max(...temas.map(t => Fuente.ancho(t.donde))) + 14;
-    temas.forEach((t, i) => {
-      const y = py + 48 + i * fh;
-      Fuente.dibujar(ctx, t.donde, px + 12, y, '#8a8098');
-      const w = Fuente.dibujar(ctx, `"${t.titulo}"`, px + 12 + col, y, '#ffe9a8');
-      Fuente.dibujar(ctx, `de ${t.autor}${t.web ? ` (${t.web})` : ''} · ${t.licencia}`, px + 12 + col + w + 6, y, '#b8a8c8');
-    });
-    const pie = 'Recortados, igualados de volumen y comprimidos para el juego. Los efectos de sonido se crean en el juego.';
+    Fuente.dibujar(ctx, 'Música libre de derechos, de opengameart.org, y compuesta para el juego:', px + 8, py + 35, '#c8a050');
+    let y = py + 48;
+    for (const f of filas) {
+      Fuente.dibujar(ctx, f.t.donde, px + 12, y, '#8a8098');
+      const w = Fuente.dibujar(ctx, f.titulo, px + 12 + col, y, '#ffe9a8');
+      if (f.cabe) Fuente.dibujar(ctx, f.resto, px + 12 + col + w + 6, y, '#b8a8c8');
+      else { y += fh; Fuente.dibujar(ctx, f.resto, px + 12 + col + 6, y, '#b8a8c8'); }
+      y += fh;
+    }
+    const pie = 'Los de opengameart.org, recortados, igualados de volumen y comprimidos para el juego. Los efectos de sonido se crean en el juego.';
     Fuente.envolver(pie, pw - 16).slice(0, 2).forEach((l, i) => Fuente.dibujar(ctx, l, px + 8, py + ph - 25 + i * 10, '#8a8098'));
   },
   tocarCreditos(x, y) { if (dentro(x, y, this.zonas.cerrar)) this.atras(); },

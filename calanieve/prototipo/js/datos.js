@@ -135,6 +135,7 @@ const SPR = {
   ],
   // objetos tirados en el suelo
   sueloAncla: ['...m...', '..mMm..', '...m...', 'M..m..M', '.M.m.M.', '..MMM..'],
+  sueloColmillo: ['.v.....', 'kvwwww.', '.vMwwwM', '......w'],
   sueloEspada: ['..y..........', 'kkyymmmmmmmm.', '..y.MMMMMMMMm'],
   sueloDaga: ['.y......', 'kymmmmm.', '.yMMMMMm'],
   sueloHacha: ['.......mm.', 'kkkkkkkmMm', '.......mmm', '........m.'],
@@ -175,7 +176,7 @@ const PAL = {
   balizaApagada: { y: '#6a5a3a', M: '#5a5f6b', m: '#33363e', G: '#2a2438', g: '#4a4058', k: '#5a3a22', K: '#3a2618', b: '#3e4250', s: '#9a96a0', r: '#7a7680', R: '#4e4a58' },
   balizaEncendida: { y: '#e8c050', M: '#8d939f', m: '#5a5f6b', G: '#ffe07a', g: '#ffffff', k: '#6a4428', K: '#3a2618', b: '#4a4e58', s: '#a8a4ac', r: '#8a8690', R: '#5a5664' },
   cartel: { k: '#5a3a22', K: '#8a5a32', y: '#e8c050' },
-  suelo: { k: '#8a5a32', y: '#e8c050', m: '#e4e8ee', M: '#9aa2ae', w: '#c8d8e8', r: '#c0202c', R: '#ff7a7a', Y: '#b8901e' },
+  suelo: { k: '#8a5a32', y: '#e8c050', m: '#e4e8ee', M: '#9aa2ae', w: '#c8d8e8', r: '#c0202c', R: '#ff7a7a', Y: '#b8901e', v: '#a060f0' },
   icono: { k: '#3a2618', K: '#8a5a32', y: '#e8c050', w: '#f2ece0', W: '#8d939f', b: '#7ad0ff' },
   chispa: { b: '#6e4026', c: '#9a6438', B: '#4a2816', w: '#efe6d6', n: '#1a1010', r: '#c23b2c', R: '#8e2a20', t: '#e8707a' },
 };
@@ -388,6 +389,9 @@ const LEGENDARIOS = {
   naufrago: { nombre: 'Anillo del Náufrago', fam: 'anilloCobre', icono: 'perla', mat: 'naufrago', nivel: 13, regalo: true,
     afijos: [['robusto', 45], ['vigoroso', 4]], unico: 'naufrago',
     texto: 'Si te queda menos de un 30 % de vida, una burbuja de agua te protege 3 segundos (una vez cada 30)' },
+  // el que suelta la Bestia de Robledo (fase 3c): una daga hecha de uno de sus colmillos; no cae de otros enemigos
+  colmillo: { nombre: 'Colmillo de la Bestia', fam: 'daga', icono: 'colmillo', suelo: 'sueloColmillo', capa: 'colmillo', nivel: 16, mult: 1.45,
+    afijos: [['certero', 8], ['afilado', 15]], unico: 'colmillo', regalo: true, texto: 'Cada golpe crítico te cura un 4 % de tu vida' },
 };
 
 // Los enemigos de la Costa (capítulo 9): cuánto aguantan, pegan y dan comparados con un cangrejo de su nivel.
@@ -398,6 +402,8 @@ const TIPOS_ENEMIGO = {
   capitan: { nombre: 'El Capitán Ahogado', vida: 50, dano: 2.2, xp: 20, r: 0.72, rElite: 0.72 },
   // los del Bosque de Robledo (fase 3a): se mueven y atacan a su manera (bosque.js)
   lobo: { nombre: 'Lobo de sombra', vida: 1.4, dano: 1.1, xp: 1.3, r: 0.34, rElite: 0.4, bosque: true },
+  // la Bestia de Robledo, el jefe del bosque (fase 3c): un lobo gigante (bestia.js)
+  bestia: { nombre: 'La Bestia de Robledo', vida: 90, dano: 3.6, xp: 20, r: 0.85, rElite: 0.85 },
   bandido: { nombre: 'Bandido poseído', vida: 1.7, dano: 1.3, xp: 1.5, r: 0.3, rElite: 0.34, bosque: true },
   arana: { nombre: 'Araña gigante', vida: 1.2, dano: 0.95, xp: 1.2, r: 0.3, rElite: 0.36, bosque: true },
 };
@@ -458,12 +464,16 @@ const MISIONES = [
   { id: 'gaspar', texto: 'Vuelve con Gaspar, en Robledo', meta: 1, tipo: 'hablar', dato: 'cazador', mapa: 'robledo', xp: 500, doblones: 0, objeto: 'naufrago' },
   { id: 'panuelo', texto: 'Busca a Bartolo en la posada de Robledo', meta: 1, tipo: 'hablar', dato: 'bartolo', mapa: 'robledo', xp: 400, doblones: 0, objeto: 'panuelo' },
   { id: 'robledal', texto: 'Cruza el portón del este hacia el Robledal Negro', meta: 1, tipo: 'llegar', dato: 'guarida', mapa: 'robledo', xp: 300, doblones: 50 },
+  // La guarida de la Bestia (fase 3c): el campamento de Miguel, la Bestia de Robledo y la vuelta al pueblo.
+  { id: 'rastro', texto: 'Busca el rastro de Miguel en el Robledal Negro', meta: 1, tipo: 'hablar', dato: 'cuaderno', mapa: 'guarida', xp: 600, doblones: 80 },
+  { id: 'bestia', texto: 'Vence a la Bestia de Robledo en su guarida', meta: 1, tipo: 'jefe', dato: 'bestia', mapa: 'guarida', xp: 2500, doblones: 400 },
+  { id: 'eulalia', texto: 'Vuelve a Robledo y cuéntaselo a Doña Eulalia', meta: 1, tipo: 'hablar', dato: 'alcaldesa', mapa: 'robledo', xp: 500, doblones: 200 },
 ];
 // Las misiones de las partidas guardadas hasta la versión 5 (se guardaba su número, no su nombre).
 const MISIONES_V5 = ['abuela', 'costa', 'cangrejos', 'balizas', 'elites', 'taberna', 'cuevas', 'capitan', 'brujula'];
 // Qué mapas se tocan, para saber por qué salida se va de uno a otro.
 const RUTA_MAPAS = {
-  calanieve: ['costa', 'bosque'], costa: ['calanieve', 'cuevas'], cuevas: ['costa'], bosque: ['calanieve', 'robledo'], robledo: ['bosque', 'guarida'],
+  calanieve: ['costa', 'bosque'], costa: ['calanieve', 'cuevas'], cuevas: ['costa'], bosque: ['calanieve', 'robledo'], robledo: ['bosque', 'guarida'], guarida: ['robledo'],
 };
 
 // ---------------------------------------------------------------- habilidades (capítulo 5)

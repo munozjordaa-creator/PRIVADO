@@ -107,6 +107,7 @@ const Dibujo = {
 
     // en la gruta del Capitán: los huecos de las olas y los avisos rojos de sus ataques
     if (Mundo.mapa.arena) this.avisosArena(ctx, t);
+    if (Mundo.mapa.guarida) this.avisosBestia(ctx, t);
 
     // objetos en el suelo
     for (const o of Juego.suelo) {
@@ -270,6 +271,14 @@ const Dibujo = {
       }
       return;
     }
+    // las zarzas de la guarida brotan del suelo, una tras otra
+    if (o.crece !== undefined) {
+      const k = Math.min(1, (Juego.tiempo - o.crece) / 0.3);
+      if (k <= 0) return;
+      const h = Math.max(1, Math.round(o.cv.height * k));
+      ctx.drawImage(o.cv, 0, o.cv.height - h, o.cv.width, h, sx - o.ax, sy - o.ay + o.cv.height - h, o.cv.width, h);
+      return;
+    }
     if (o.cae !== undefined) {
       // las rocas del derrumbe caen del techo, una tras otra
       const falta = o.cae - Juego.tiempo;
@@ -372,6 +381,7 @@ const Dibujo = {
       luz(sx, sy - 4, 2 * Math.round(f.r * 30), Math.min(1, (f.dur - f.t) * 2) * (0.85 + 0.15 * Math.sin(t * 19 + f.x)));
     }
     if (Mundo.mapa.arena) this.lucesArena(luz);
+    if (Mundo.mapa.guarida) this.lucesBestia(luz);
     o.globalCompositeOperation = 'source-over';
     o.globalAlpha = 1;
     ctx.globalAlpha = Mundo.mapa.alfaOscuro || 0.9;
@@ -395,11 +405,38 @@ const Dibujo = {
       else if (e.tipo === 'ahogado') { if (!tapado || abre) pares = tapado ? [[-2, -2], [1, -2]] : [[-2, -15], [1, -15]]; }
       else if (e.tipo === 'contrabandista') { if (!tapado) pares = e.ladoX < 0 ? [[-3, -15], [0, -15]] : [[-1, -15], [2, -15]]; }
       else if (e.tipo === 'capitan') { const z = Math.round(e.z || 0); pares = [[-4, -46 - z], [4, -46 - z]]; }
-      if (!pares) continue;
+      // los del bosque: lobos, arañas (no las que cuelgan de su hilo) y bandidos aún bajo la Bruma
+      else if (e.tipo === 'lobo') {
+        if (tapado) { if (abre) pares = [[e.ladoX < 0 ? -6 : 5, -6]]; }
+        else pares = this.ojosDe(Juego.SP.lobo[e.elite ? 'elite' : 'normal'].quieto, PAL_BOSQUE[e.elite ? 'loboElite' : 'lobo'].e, 3, e.ladoX < 0);
+      } else if (e.tipo === 'arana') {
+        if (!tapado) pares = this.ojosDe(Juego.SP.arana[e.elite ? 'elite' : 'normal'].paso[0], PAL_BOSQUE[e.elite ? 'aranaElite' : 'arana'].e, 3, e.ladoX < 0);
+      } else if (e.tipo === 'bandido' && !tapado && !e.liberado) {
+        const B = Juego.SP.bandido, f = (e.arco ? B.arco : B)[e.elite ? 'elite' : 'normal'].quieto[0];
+        pares = this.ojosDe(e.ladoX < 0 ? f.v : f.n, PAL_BOSQUE[e.elite ? 'bandidoElite' : 'bandido'].e, 2, false);
+      }
+      if (!pares || !pares.length) continue;
       ctx.globalAlpha = k;
       for (const [dx, dy] of pares) ctx.fillRect(sx + dx, sy + dy, 1, 1);
     }
     ctx.globalAlpha = 1;
+  },
+  // Dónde tiene los ojos un dibujo (sus píxeles del color de los ojos), contados desde los pies; se busca una vez.
+  ojosDe(cv, color, pie, volteado) {
+    const M = this._ojosDe || (this._ojosDe = new Map());
+    let r = M.get(cv);
+    if (!r) {
+      const [R, G, B] = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16)), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+      r = { n: [], v: [] };
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] < 200 || d[i] !== R || d[i + 1] !== G || d[i + 2] !== B) continue;
+        const px = (i / 4) % cv.width, py = Math.floor(i / 4 / cv.width), y = py - cv.height + pie, x0 = -Math.round(cv.width / 2);
+        r.n.push([x0 + px, y]);
+        r.v.push([x0 + cv.width - 1 - px, y]);
+      }
+      M.set(cv, r);
+    }
+    return volteado ? r.v : r.n;
   },
   // Un vecino: respira (o martillea, si es el herrero) y mira hacia el personaje.
   vecino(ctx, n, sx, sy) {
@@ -562,6 +599,7 @@ const Dibujo = {
   enemigo(ctx, e, sx, sy, t) {
     if (e.tipo === 'cangrejo') this.cangrejo(ctx, e, sx, sy, t);
     else if (e.tipo === 'capitan') this.capitan(ctx, e, sx, sy, t);
+    else if (e.tipo === 'bestia') this.bestia(ctx, e, sx, sy, t);
     else if (e.tipo === 'lobo') this.lobo(ctx, e, sx, sy, t);
     else if (e.tipo === 'arana') this.arana(ctx, e, sx, sy, t);
     else if (e.tipo === 'bandido') this.bandido(ctx, e, sx, sy, t);
@@ -928,7 +966,7 @@ const Dibujo = {
         }
         ctx.globalAlpha = 1;
         ctx.globalCompositeOperation = 'source-over';
-      } else if (!this.efectoHab(ctx, f, p, t)) this.efectoJefe(ctx, f, p, t);
+      } else if (!this.efectoHab(ctx, f, p, t) && !this.efectoBestia(ctx, f, p, t)) this.efectoJefe(ctx, f, p, t);
     }
   },
 
@@ -950,7 +988,7 @@ const Dibujo = {
 
   barras(ctx) {
     for (const e of Juego.enemigos) {
-      if (!Juego.despierto(e) || (e.vida >= e.vidaMax && !e.elite) || e.tipo === 'capitan') continue;
+      if (!Juego.despierto(e) || (e.vida >= e.vidaMax && !e.elite) || e.jefe) continue;
       const bajo = e.tipo === 'cangrejo' || e.tipo === 'lobo' || e.tipo === 'arana';
       const [sx, sy] = this.scr(e.x, e.y), w = e.unico ? 30 : e.elite ? 22 : 14, x = sx - w / 2, y = sy - (e.unico === 'ochopatas' ? 44 : e.unico ? 30 : bajo ? 21 : 29);
       ctx.fillStyle = '#120a12';
@@ -1006,11 +1044,12 @@ const Dibujo = {
     for (const n of Mundo.npcs) {
       const [sx, sy] = this.scr(n.x, n.y), alto = Vecinos.sprites(n.id).marcos[0].n.height;
       if (!this.visible(sx, sy, 0)) continue;
-      const nombre = VECINOS[n.id].corto;
-      if (Juego.dist(J, n) < 5.5) poner(sx, sy - alto - 12, nombre[0].toUpperCase() + nombre.slice(1), '#c8f0c0');
+      // lo que está en el suelo (la página de Miguel) lleva el nombre y la exclamación más cerca
+      const nombre = VECINOS[n.id].corto, papel = VECINOS[n.id].papel;
+      if (Juego.dist(J, n) < 5.5) poner(sx, sy - alto - (papel ? 10 : 12), nombre[0].toUpperCase() + nombre.slice(1), '#c8f0c0');
       // (con la flecha quitada en las opciones, tampoco salen)
       if (!Opciones.v.flecha) continue;
-      const by = Math.round(sy - alto - 34 + Math.abs(Math.sin(t * 4)) * -5);
+      const by = Math.round(sy - alto - (papel ? 27 : 34) + Math.abs(Math.sin(t * 4)) * -5);
       if (m && m.tipo === 'hablar' && m.dato === n.id) Fuente.dibujar(ctx, '!', sx + 1, by, '#ffd75e', '#2a1606', 2, 'c');
       // Anselmo: una exclamación si te debe un encargo; un interrogante azul si tiene alguno para darte
       else if (n.id === 'tabernero' && Juego.encargos.some(e => e.hecho)) Fuente.dibujar(ctx, '!', sx + 1, by, '#ffd75e', '#2a1606', 2, 'c');
@@ -1033,6 +1072,6 @@ const Dibujo = {
       ctx.globalAlpha = 1;
     }
     // las últimas palabras del Capitán
-    if (Mundo.mapa.arena) this.bocadilloCapitan(ctx);
+    if (Mundo.mapa.arena || Mundo.mapa.guarida) this.bocadilloCapitan(ctx);
   },
 };

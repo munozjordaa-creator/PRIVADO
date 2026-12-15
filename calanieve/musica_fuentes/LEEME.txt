@@ -1,0 +1,14 @@
+Las fuentes de los tres temas del Bosque de Robledo (fase 3c), compuestos para el juego.
+
+  sinte.py     el sintetizador: cuerdas frotadas y saltadas, pizzicato, trompas, flauta, coro, aullido,
+               tambores, reverberación y mezcla (solo necesita numpy)
+  componer.py  las tres partituras, nota a nota: «Bajo los robles», «Colmillos en la espesura» y «Lobo Viejo»
+
+Para volver a hacerlos (escribe bosque.wav, bosque_pelea.wav y bestia.wav):
+  python3 componer.py bosque
+  python3 componer.py bosque_pelea
+  python3 componer.py bestia
+Luego se igualan a -18 LUFS y se pasan a MP3 de 112 kbps con ffmpeg, por ejemplo:
+  ffmpeg -i bosque.wav -af ebur128 -f null -          (mide el volumen: la línea «I:»)
+  ffmpeg -i bosque.wav -af volume=XdB -c:a libmp3lame -b:a 112k bosque.mp3   (X = -17,5 menos lo medido)
+y se copian a prototipo/musica/.

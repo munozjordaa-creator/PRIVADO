@@ -548,13 +548,31 @@ Object.assign(VECINOS, {
     saludos: [
       '¡Alto! ¿Quién va? Ah, eres tú. Perdona: desde lo de la Bestia, salto hasta con las ardillas.',
       'Yo no tengo miedo. Tengo... precaución. Mucha precaución.',
-      'El portón del este no se abre. Lo dice la alcaldesa. Y lo digo yo, que soy el que se queda detrás.',
-      'Anoche oí rugir algo en el Robledal Negro. Sería el viento. Un viento muy grande, con dientes.',
+      'El portón del este no se abre hasta que lo diga Gaspar. Y luego, que no me pidan que me quede yo al otro lado.',
+      'Anoche oí aullar algo en el Robledal Negro. Sería el viento. Un viento muy grande, con dientes.',
       'Este casco era de mi abuelo. Le quedaba pequeño. A mí también, pero no se lo digas a nadie.',
     ],
     opciones: [['rumor', 'Otro rumor'], ['adios', 'Adiós']],
   },
 });
+
+// La página del cuaderno de Miguel (fase 3c), sujeta con una piedra en su campamento del Robledal Negro. Se lee como una
+// charla: su dibujo es la hoja, y no tiene voz.
+SPR_VECINOS.cuaderno = {
+  pal: { w: '#f2ead2', W: '#c8bc98', l: '#6a5a40', s: '#7a7468', S: '#5a5450', r: '#c23b2c' },
+  marcos: [[
+    '....wwwwwwww..', '...wllllllllw.', '...wwwwwwwwwW.', '..wlllllllwW..', '..wwwwwwwwwW..', '.wllllllrwW...', '.wwwwwwwrW.ss.',
+    'wlllllwwW.sSSs', 'wwwwwwwW...ss.', '.WWWWWW.......',
+  ]],
+};
+SPR_VECINOS.cuaderno.marcos.push(SPR_VECINOS.cuaderno.marcos[0]);
+VECINOS.cuaderno = {
+  nombre: 'El cuaderno de Miguel', corto: 'el cuaderno de Miguel', accion: 'Leer la página del cuaderno de Miguel', tono: 0, cabeza: 0,
+  papel: true,
+  saludos: ['«Cuando se agacha, embiste en línea recta y no sabe frenar. Si se da contra un tronco, se queda aturdida.»',
+    '«Cuida de Chispa. — M.»'],
+  opciones: [['adios', 'Dejarla']],
+};
 
 // Lo que cuentan los vecinos cuando la misión pasa por ellos.
 const CHARLAS_MISION = {
@@ -606,7 +624,7 @@ Object.assign(CHARLAS_MISION, {
   ],
   cazador: [
     '¿Al Robledal Negro? ¿Tú? Tu abuelo dijo lo mismo, con la misma cara. Y aún no ha vuelto.',
-    'La Bestia de Robledo era un oso viejo, el rey del bosque. Desde que llegó la Bruma es otra cosa: más grande, más negra, con los ojos como brasas.',
+    'La Bestia de Robledo era Lobo Viejo, el que guiaba la manada del bosque. Desde que llegó la Bruma es otra cosa: grande como un carro, negra, con los ojos como brasas.',
     'Antes de dejarte ir, demuéstrame que sabes cazar. Por el bosque rondan bichos que la Bruma ha vuelto más fuertes: los élite.',
     'Vence a tres y vuelve a contármelo. Y si alguno brilla mucho, no te acerques por delante. Ni por detrás, pensándolo bien.',
   ],
@@ -619,6 +637,22 @@ Object.assign(CHARLAS_MISION, {
     '¡Mi socio favorito! Bueno, mi único socio. Mira lo que encontré en el aserradero cuando tú... cuando yo... cuando echamos a los bandidos.',
     'Un pañuelo de contrabandista, de los de la Costa. Dicen que hay más piezas: unos guantes, una faja y unas botas. Quien las junta todas corre como el viento.',
     'Y encuentra doblones hasta debajo de las piedras. ¡Como yo! Bueno, yo encuentro piedras. Quédatelo: a mí no me pega con el sombrero.',
+  ],
+});
+
+// El final del bosque (fase 3c): la página de Miguel en su campamento y la alcaldesa, cuando cae la Bestia.
+Object.assign(CHARLAS_MISION, {
+  rastro: [
+    '«Tercera noche en el Robledal Negro. La Bestia ronda el campamento. Es Lobo Viejo, el que guiaba la manada de Robledo: la Bruma lo ha hecho grande como un carro.»',
+    '«Tomás le habla. Lo he visto con mis propios ojos: le pone la mano en la frente y la Bestia se calma. Luego se va hacia el este, hacia las Cumbres Blancas.»',
+    '«Si alguien encuentra esto: cuando se agacha, embiste en línea recta y no sabe frenar. Si se da contra un tronco, se queda aturdida. Y cuando aúlla, viene la manada.»',
+    '«Voy tras Tomás. Si eres tú, chaval, no me sigas... aunque ya sé que lo harás. Cuida de Chispa. — M.»',
+  ],
+  eulalia: [
+    '¡Han dejado de aullar los lobos! Desde la torre se ve el bosque más claro que en meses. ¡La Bestia ha caído!',
+    'Gaspar dice que Lobo Viejo era el rey del bosque antes de la Bruma. Que descanse: ya no tendrá hambre.',
+    'Y has encontrado el rastro de Miguel... Si sigue a ese hombre hacia las Cumbres Blancas, va a necesitar quien le guarde las espaldas.',
+    'Robledo te debe mucho. Toma, de parte del concejo. Y vuelve cuando quieras: aquí siempre habrá una cama y un plato caliente.',
   ],
 });
 

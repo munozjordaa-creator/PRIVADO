@@ -1,10 +1,11 @@
 CALANIEVE: EL ÚLTIMO FARO · Créditos de la música
 ==================================================
 
-La música del prototipo es libre de derechos: son temas ya hechos, publicados en OpenGameArt.org con licencias
-Creative Commons de atribución (CC BY), que permiten usarlos en un juego que se vende siempre que se cite a su autor.
-Para el juego se han recortado los silencios del principio y del final, se ha igualado su volumen (a unos -18 LUFS) y se han
-comprimido en MP3. Ninguno se ha cambiado de otra forma.
+La música del prototipo es libre de derechos. La de Calanieve, la Costa y las cuevas son temas ya hechos, publicados en
+OpenGameArt.org con licencias Creative Commons de atribución (CC BY), que permiten usarlos en un juego que se vende siempre
+que se cite a su autor. Para el juego se han recortado los silencios del principio y del final, se ha igualado su volumen
+(a unos -18 LUFS) y se han comprimido en MP3. Ninguno se ha cambiado de otra forma.
+Los tres temas del Bosque de Robledo se han compuesto para el juego (al final de esta lista): no son de nadie más.
 
 Calanieve y la portada (calanieve.mp3)
   "Farewell to Nova Scotia (feat. Akkordica)", de Syntheway
@@ -26,7 +27,7 @@ Cuevas marinas (cuevas.mp3)
   https://opengameart.org/content/ocean-music-pack
   Licencia CC BY 4.0 · https://creativecommons.org/licenses/by/4.0/
 
-Peleas en las cuevas y en el Bosque de Robledo (cuevas_pelea.mp3)
+Peleas en las cuevas (cuevas_pelea.mp3)
   "The Kraken" (bucle), del "Ocean music pack" de leohpaz
   https://opengameart.org/content/ocean-music-pack
   Licencia CC BY 4.0 · https://creativecommons.org/licenses/by/4.0/
@@ -35,6 +36,19 @@ El Capitán Ahogado (capitan.mp3)
   "Blackmoor Tides (Epic Pirate Battle Theme)", bucle sin coros, de Matthew Pablo (www.matthewpablo.com)
   https://opengameart.org/content/blackmoor-tides-epic-pirate-battle-theme
   Licencia CC BY 3.0 · https://creativecommons.org/licenses/by/3.0/
+
+Compuestos para el juego (fase 3c), con cuerdas graves y tambores, como pide el manual para el Bosque de Robledo.
+Se han hecho nota a nota con un sintetizador propio (cuerdas, flauta, trompas, coro y tambores), igualados a -18 LUFS
+y comprimidos en MP3. Son del juego y no llevan licencia de terceros.
+
+El Bosque de Robledo y el Robledal Negro (bosque.mp3)
+  "Bajo los robles": re menor, lento; cuerdas graves, flauta de madera, un violonchelo solo y un pandero.
+
+Peleas en el bosque (bosque_pelea.mp3)
+  "Colmillos en la espesura": re menor, rápido; tambores grandes, cuerdas saltadas y trompas.
+
+La Bestia de Robledo (bestia.mp3)
+  "Lobo Viejo": mi menor; un galope de tambores, cuerdas en trémolo, metales, coro y un aullido.
 
 Los efectos de sonido (golpes, olas, viento, gaviotas, gotas, susurros de la Bruma, la sirena del faro...) no son
 archivos: el juego los crea en el momento.

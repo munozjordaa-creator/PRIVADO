@@ -160,7 +160,7 @@ const CAPAS = {
 
 // Las armas en la mano derecha (de frente, a la izquierda de la imagen) y lo que se lleva en la izquierda.
 // De espaldas se dibujan en espejo, al otro lado.
-const PAL_ARMA = { 1: '#e4e8ee', 2: '#9aa2ae', 3: '#5a5f6b', 4: '#8a5a32', 5: '#5a3a22', 6: '#e8c050', 7: '#8a4a2a' };
+const PAL_ARMA = { 1: '#e4e8ee', 2: '#9aa2ae', 3: '#5a5f6b', 4: '#8a5a32', 5: '#5a3a22', 6: '#e8c050', 7: '#8a4a2a', 8: '#f2e8cc', 9: '#a060f0' };
 const CAPAS_ARMA = {
   espada: { y: 19, f: ['..666', '..21', '.21', '21', '1'] },
   sable: { y: 19, f: ['.6666', '..21', '..21', '.21', '.21', '.1'] },
@@ -174,6 +174,8 @@ const CAPAS_ARMA = {
   },
   ballesta: { y: 15, f: ['2', '2.', '21', '2445', '21', '2', '2'] },
   ancla: { y: 19, f: ['...3', '..232', '...3', '...3', '...3', '...3', '2..3..2', '22.3.22', '.22322', '..222'] },
+  // el Colmillo de la Bestia: una daga curva de marfil con la guarda morada
+  colmillo: { y: 18, f: ['...8', '..88', '..98', '.8', '.8'] },
   // mano izquierda
   escudoTablas: { y: 13, f: ['..............222', '.............23312', '.............31112', '.............31412',
     '.............34442', '.............31412', '.............31112', '.............21112', '..............222'] },

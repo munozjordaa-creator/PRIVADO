@@ -29,6 +29,9 @@ const elegirDe = lista => lista[azarEntero(0, lista.length - 1)];
 // El farol de barco es el de aceite pintado de latón (cambia el hierro del dibujo por latón).
 const LATON = { '90,95,107': '#d0a040', '58,62,72': '#8a5a1a' };
 const MAPA_LATON = c => { const k = LATON[c.slice(0, 3).join()]; return k ? hex(k) : c; };
+// El Colmillo de la Bestia es la daga, pero de hueso: la hoja de marfil, el puño de cuero negro y la guarda morada.
+const COLMILLO = { '238,241,245': '#f2e8cc', '185,192,202': '#c8b48c', '232,192,80': '#a060f0', '122,74,42': '#2e2030' };
+const MAPA_COLMILLO = c => { const k = COLMILLO[c.slice(0, 3).join()]; return k ? hex(k) : c; };
 
 Object.assign(Juego, {
   tiendas: tiendasVacias(),
@@ -152,7 +155,18 @@ Object.assign(Juego, {
     return it;
   },
   // Lo que regala un vecino al cumplir una misión: un legendario o una pieza de conjunto.
-  crearRegalo(id) { return LEGENDARIOS[id] ? this.crearLegendario(id) : this.crearPiezaConjunto(id); },
+  crearRegalo(id) { const it = LEGENDARIOS[id] ? this.crearLegendario(id) : this.crearPiezaConjunto(id); it.regalo = true; return it; },
+  // Lo que no se puede volver a conseguir: el botín propio de un jefe (el ancla del Capitán, el Colmillo de la Bestia)
+  // y los regalos de las misiones.
+  irrepetible(it) { return !!it && (!!it.regalo || it.leg === 'ancla' || !!(it.leg && LEGENDARIOS[it.leg] && LEGENDARIOS[it.leg].regalo)); },
+  // Si algo irrepetible se queda en el suelo al irte del mapa, no se pierde: va a la bolsa o, si no cabe, al baúl.
+  ponerAlSalvo(o) {
+    const J = this.J, it = o.valor, enBolsa = J.bolsa.length < BOLSA_MAX;
+    o.recogido = true;
+    (enBolsa ? J.bolsa : J.baul).push(it);
+    if (it.rareza === 'legendario') { Logros.lograr('legendario'); this.stats.legendarios++; }
+    this.aviso(enBolsa ? it.nombre + ': lo llevas en la bolsa' : it.nombre + ' te espera en el baúl del abuelo', RAREZAS[it.rareza].color, 4.5);
+  },
   // ¿Tienes ya ese objeto (puesto, en la bolsa, en el baúl o en el suelo)? en: cómo reconocerlo.
   tieneObjeto(en) {
     const J = this.J;

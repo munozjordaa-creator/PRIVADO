@@ -1,6 +1,6 @@
 # Calanieve: El último faro
 
-Juego de rol y acción en pixel art para móvil, con vista isométrica. Esta carpeta guarda el prototipo jugable (la fase 1, la fase 2 entera, de la 2a a la 2f, y los dos primeros pasos de la fase 3: el Bosque de Robledo y el pueblo de Robledo) y el arte del manual de creación.
+Juego de rol y acción en pixel art para móvil, con vista isométrica. Esta carpeta guarda el prototipo jugable (la fase 1, la fase 2 entera, de la 2a a la 2f, y los tres primeros pasos de la fase 3: el Bosque de Robledo, el pueblo de Robledo y el Robledal Negro con la Bestia de Robledo) y el arte del manual de creación.
 
 ## Jugar al prototipo
 
@@ -132,6 +132,18 @@ La fase 3 trae el resto de la historia, región a región. Este primer paso abre
 - **Más detalles**: los objetos raros y épicos del bosque tienen nombres de bosque («Garra del Robledal», «Cierzo»); una casa o un árbol solo se ve a través cuando tapa de verdad la cabeza o el pecho del personaje; y los avisos ya no pisan el letrero grande de cada sitio. En Robledo se oyen los pájaros y las hojas, y suena la melodía de aldea de la Costa (la música propia del bosque llegará con la guarida de la Bestia).
 - **Y además**: dos logros nuevos (veintiuno en total) y las partidas se guardan en la versión 8; las que habían acabado el bosque siguen por la alcaldesa.
 
+## Qué añade la fase 3c: el Robledal Negro y la Bestia de Robledo
+
+- **El portón del este de Robledo ya se abre** y lleva al **Robledal Negro**, la guarida de la Bestia: un robledal tan cerrado que no entra la luz, a oscuras como las cuevas, con sus claros unidos por sendas de tierra. Cada vez que se entra andando desde Robledo es otro: la entrada, el campamento de Miguel y dos claros al azar (los huesos, la charca con telarañas o las raíces), la antesala y, al fondo, la guarida; de un lado cuelga el escondite de los bandidos, con un élite y un cofre. Hay setas que brillan, luciérnagas y dos balizas (las dos, en el mapa de viaje; si se viaja a ellas, el robledal sigue siendo el mismo). Los enemigos son lobos, bandidos y arañas de los niveles 14 a 16, y a oscuras se les ven los ojos.
+- **El campamento de Miguel**: las cenizas de su hoguera, su chubasquero amarillo clavado en una estaca, su farol roto y **una página de su cuaderno**, sujeta con una piedra. Se lee como una charla (con ruido de papel): la Bestia es Lobo Viejo, el que guiaba la manada; Tomás la calma y se va hacia las Cumbres Blancas; Miguel apunta cómo pelear con ella... y termina con «Cuida de Chispa».
+- **La Bestia de Robledo**, el jefe del bosque (capítulos 4 y 9): un lobo gigante corrompido por la Bruma, con la crin erizada y los ojos como brasas. Espera en la boca de un roble hueco enorme; al entrar en la guarida, unas zarzas cierran la senda y sale aullando, con su frase. Da zarpazos (un arco rojo en el suelo avisa) y embiste en línea recta (se agacha y el carril se marca con flechas): si se da contra uno de los troncos gruesos de la guarida, se queda aturdida. Por debajo del 65 % de vida aúlla y llama a la manada (dos lobos); por debajo del 30 % se enfurece: va más deprisa, embiste dos veces seguidas y llama a tres. Si caes, se secan las zarzas y todo vuelve a empezar. La pelea dura unos tres minutos y pide alguna poción.
+- **Su caída**: el último golpe va a cámara lenta, dice sus últimas palabras (el hombre de la capa negra le dio de beber Bruma; Miguel se le escapó), se deshace en bruma y suelta de cuatro a seis objetos, con el **Colmillo de la Bestia** y otro raro o épico; suena la sirena del faro, se retira la Bruma del bosque y **Tomás aparece entre la bruma**, junto al roble hueco: cita al nieto en las Cumbres. Esa noche, la luz de la isla vuelve a parpadear: Miguel sigue vivo.
+- **El Colmillo de la Bestia**, un legendario nuevo: una daga de hueso (se ve en la mano) cuyos golpes críticos curan un 4 % de la vida.
+- **Tres misiones nuevas**: buscar el rastro de Miguel en el Robledal Negro, vencer a la Bestia y contárselo a Doña Eulalia, que cierra el bosque con su recompensa y el resumen del final del Bosque de Robledo. Lo siguiente son las Cumbres Blancas.
+- **Música propia del bosque**, con cuerdas graves y tambores como pide el manual, compuesta para el juego: «Bajo los robles» para pasear por el bosque y el robledal, «Colmillos en la espesura» para las peleas y «Lobo Viejo» para la Bestia. Sonidos nuevos: el aullido de la Bestia, su zarpazo, las zarzas, el papel y el robledal a oscuras.
+- **Arreglos de antes, gracias al jugador automático**: con las Botas del Fugitivo (o la bomba de humo), cada esquiva curaba a Doña Ochopatas y a los élite que peleaban junto a su nido (ahora solo se curan si caes o te alejas); si el personaje queda con los pies donde no se pisa, el juego lo pone en el sitio libre más cercano; y lo que no se puede volver a conseguir (el botín propio de un jefe, los regalos de las misiones) ya no se pierde si se queda en el suelo al irte: va a la bolsa o, si no cabe, al baúl del abuelo.
+- **Y además**: un logro nuevo (veintidós en total); las partidas que acabaron en el portón del este siguen por el rastro de Miguel.
+
 ## Cómo está hecho
 
 Código JavaScript sin librerías, dibujado en un lienzo de unos 270 píxeles de alto que se amplía por números enteros.
@@ -148,8 +160,10 @@ Código JavaScript sin librerías, dibujado en un lienzo de unos 270 píxeles de
 | `prototipo/js/mapa_cuevas.js` | Genera las cuevas marinas: salas hechas a mano unidas al azar por pasillos, a oscuras |
 | `prototipo/js/mapa_bosque.js` | Genera el Bosque de Robledo: la espesura, los robles, el Camino Real, el arroyo y su puente, el aserradero, las ruinas, el cementerio, el campamento de Bartolo y la empalizada de Robledo |
 | `prototipo/js/mapa_robledo.js` | Genera Robledo: la empalizada y sus portones, las casas, la plaza con el pozo y la baliza, el mercado, el huerto y los vecinos |
+| `prototipo/js/mapa_robledal.js` | Genera el Robledal Negro con el motor de las cuevas: claros al azar unidos por sendas, a oscuras, el campamento de Miguel, el escondite de los bandidos y la guarida con su roble hueco, sus troncos y las zarzas |
 | `prototipo/js/bosque.js` | Los enemigos del bosque (lobos de sombra, bandidos poseídos, arañas gigantes y Doña Ochopatas): sus dibujos, cómo atacan, las saetas, la tela y el veneno |
-| `prototipo/js/capitan.js` | El Capitán Ahogado: su dibujo, sus tres fases, las olas y la marea |
+| `prototipo/js/capitan.js` | El Capitán Ahogado: su dibujo, sus tres fases, las olas y la marea (y lo que comparten los jefes: la barra de arriba y lo que dicen) |
+| `prototipo/js/bestia.js` | La Bestia de Robledo: su dibujo, sus tres fases, los avisos de sus golpes, la manada, su caída y su botín |
 | `prototipo/js/vecinos.js` | Los vecinos: dibujos, voces, frases, charlas de las misiones y lo que ofrece cada uno |
 | `prototipo/js/juego.js` | Las reglas: personaje, Chispa, enemigos, combate, botín, niveles, atributos, viajes, misiones y guardado |
 | `prototipo/js/objetos.js` | Los objetos: cómo se crea cada uno con su rareza y sus bonificaciones, lo que da puesto, lo que cae y las tiendas |
@@ -161,13 +175,14 @@ Código JavaScript sin librerías, dibujado en un lienzo de unos 270 píxeles de
 | `prototipo/js/paneles.js` | Charlas con los vecinos (con «Saltar» y páginas para la letra grande), tiendas y baúl |
 | `prototipo/js/opciones.js` | El menú de pausa, las opciones (con el volumen de la música y el de los efectos), mover los botones y el modo foto |
 | `prototipo/js/musica.js` | La música: el tema de cada zona, el paso al de pelea y al del jefe con fundidos, y la pantalla de créditos |
-| `prototipo/js/escena.js` | Las escenas hechas con el juego (la noche de la tormenta, Tomás, la luz de la isla y Bartolo tras Doña Ochopatas), los dibujos de Miguel y de Tomás, y la pantalla del final de la Costa |
+| `prototipo/js/escena.js` | Las escenas hechas con el juego (la noche de la tormenta, Tomás en el barco y en el robledal, la luz de la isla y Bartolo tras Doña Ochopatas), los dibujos de Miguel y de Tomás, y las pantallas del final de la Costa y del bosque |
 | `prototipo/js/misiones.js` | Los encargos de Anselmo y el diario de misiones |
-| `prototipo/js/logros.js` | Los veintiún logros, su cartelito y su panel |
+| `prototipo/js/logros.js` | Los veintidós logros, su cartelito y su panel |
 | `prototipo/js/cartas.js` | Los mapas dibujados: el de la zona y el de viaje entre balizas |
 | `prototipo/js/portada.js` | El dibujo de la portada: el faro, el mar y Chispa |
 | `prototipo/js/principal.js` | Arranque, portada con las tres partidas, nombre del personaje, tamaño de pantalla, cámara y bucle del juego |
-| `prototipo/musica/` | Los seis temas de música (MP3) y `CREDITOS.txt`, con el autor y la licencia de cada uno |
+| `prototipo/musica/` | Los nueve temas de música (MP3) y `CREDITOS.txt`, con el autor y la licencia de cada uno |
+| `musica_fuentes/` | Cómo se compusieron los tres temas del bosque: el sintetizador y las partituras, en Python con NumPy |
 
 ## Capturas
 
@@ -189,10 +204,14 @@ Código JavaScript sin librerías, dibujado en un lienzo de unos 270 píxeles de
 | ![Robledo: la plaza, el mercado y la herrería](prototipo/capturas/robledo.png) | ![Doña Eulalia, la alcaldesa de Robledo](prototipo/capturas/eulalia.png) |
 | ![La herrería de Fermín](prototipo/capturas/fermin.png) | ![El Conjunto del Contrabandista, puesto entero](prototipo/capturas/conjunto.png) |
 | ![El portón del este, hacia el Robledal Negro](prototipo/capturas/porton-este.png) | ![La burbuja del Anillo del Náufrago](prototipo/capturas/burbuja.png) |
+| ![El campamento de Miguel en el Robledal Negro](prototipo/capturas/robledal.png) | ![La página del cuaderno de Miguel](prototipo/capturas/cuaderno.png) |
+| ![La Bestia de Robledo se agacha para embestir: el carril se marca en el suelo](prototipo/capturas/bestia.png) | ![La Bestia, aturdida tras darse contra un tronco](prototipo/capturas/bestia-aturdida.png) |
+| ![Las últimas palabras de la Bestia](prototipo/capturas/despedida.png) | ![Tomás aparece entre la bruma, junto al roble hueco](prototipo/capturas/tomas-robledal.png) |
+| ![La ficha del Colmillo de la Bestia: sus críticos curan](prototipo/capturas/colmillo.png) | ![El final del Bosque de Robledo](prototipo/capturas/fin-bosque.png) |
 
 ## Música
 
-Los temas son de [OpenGameArt.org](https://opengameart.org), con licencias Creative Commons de atribución. Para el juego se han recortado los silencios del principio y del final, se ha igualado su volumen y se han pasado a MP3; no se han cambiado de ninguna otra forma. La misma lista está en `prototipo/musica/CREDITOS.txt` y en la pantalla de créditos del juego.
+Los temas de Calanieve, la Costa y las cuevas son de [OpenGameArt.org](https://opengameart.org), con licencias Creative Commons de atribución. Para el juego se han recortado los silencios del principio y del final, se ha igualado su volumen y se han pasado a MP3; no se han cambiado de ninguna otra forma. Los tres del Bosque de Robledo se han compuesto para el juego. La misma lista está en `prototipo/musica/CREDITOS.txt` y en la pantalla de créditos del juego.
 
 | Dónde suena | Tema | Autor | Licencia |
 |---|---|---|---|
@@ -200,8 +219,16 @@ Los temas son de [OpenGameArt.org](https://opengameart.org), con licencias Creat
 | La Costa y Robledo | [Peasant Kingdom](https://opengameart.org/content/peasant-kingdom) | Spring Spring | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
 | Peleas en la Costa | [Bagpipes](https://opengameart.org/content/bagpipes) | Spring Spring | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
 | Cuevas marinas | Siren's Call, del [Ocean music pack](https://opengameart.org/content/ocean-music-pack) | leohpaz | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| Peleas en las cuevas y en el Bosque de Robledo | The Kraken, del [Ocean music pack](https://opengameart.org/content/ocean-music-pack) | leohpaz | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Peleas en las cuevas | The Kraken, del [Ocean music pack](https://opengameart.org/content/ocean-music-pack) | leohpaz | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | El Capitán Ahogado | [Blackmoor Tides (Epic Pirate Battle Theme)](https://opengameart.org/content/blackmoor-tides-epic-pirate-battle-theme), sin coros | Matthew Pablo ([matthewpablo.com](http://www.matthewpablo.com)) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+
+Compuestos para el juego (fase 3c), con cuerdas graves y tambores, como pide el manual para el bosque. Se hicieron nota a nota con un sintetizador propio (las fuentes están en `musica_fuentes/`), se igualaron a −18 LUFS y se pasaron a MP3. No llevan licencia de terceros.
+
+| Dónde suena | Tema | Cómo es |
+|---|---|---|
+| El Bosque de Robledo y el Robledal Negro | Bajo los robles | Re menor, lento: cuerdas graves, flauta de madera, un violonchelo solo y un pandero |
+| Peleas en el bosque | Colmillos en la espesura | Re menor, rápido: tambores grandes, cuerdas saltadas y trompas |
+| La Bestia de Robledo | Lobo Viejo | Mi menor: un galope de tambores, cuerdas en trémolo, metales, coro y un aullido |
 
 Los efectos de sonido no son archivos: el juego los crea en el momento.
 

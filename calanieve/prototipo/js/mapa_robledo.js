@@ -202,14 +202,15 @@ const GenRobledo = {
     }
     for (let x = D.x0 + 0.5; x < D.x1; x += 1) poner('cerca', x, D.y1 + 0.15, PropsRobledo.cerca('x'), 0);
     for (let y = D.y0 + 0.5; y < D.y1; y += 1) poner('cerca', D.x1 + 0.15, y, PropsRobledo.cerca('y'), 0);
-    // el portón del oeste (abierto: por él se llega del bosque) y el del este (cerrado hasta la fase 3c)
+    // el portón del oeste (abierto: por él se llega del bosque) y el del este, hacia el Robledal Negro
     poner('porton', D.portonOeste.x - 0.1, D.portonOeste.y - 0.95, PropsRobledo.hojaPorton('y'), 0);
     poner('porton', D.portonOeste.x - 0.1, D.portonOeste.y + 1.15, PropsRobledo.hojaPorton('y'), 0);
     for (const s of [-1.6, 1.6]) {
       const o = poner('torre', D.portonOeste.x - 0.3, D.portonOeste.y + s, PropsBosque.torre(), 0, { tapa: true, brillos: [[-8, -40, 9, '#ffd79a', 1]] });
       luz(o.x + 0.8, o.y, 40, '#ffc870', 1);
     }
-    poner('porton', D.portonEste.x, D.portonEste.y - 0.1, PropsBosque.porton(), 0);
+    // (atrancado hasta que Gaspar te da su permiso y Bartolo su pañuelo: Juego.prepararRobledo lo abre)
+    poner('porton', D.portonEste.x, D.portonEste.y - 0.1, PropsBosque.porton(), 0, { este: true });
     {
       const [x, y] = [D.portonOeste.x + 1.2, D.portonOeste.y];
       this.salidas.push({ x: D.portonOeste.x - 0.4, y, r: 1.1, destino: 'bosque', entrada: 'robledo', nombre: 'Bosque de Robledo' });
